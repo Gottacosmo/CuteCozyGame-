@@ -1,0 +1,1448 @@
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+export const CUSTOMIZATION_OPTIONS = {
+  skinTones: [
+    { id: 'porcelain', label: 'Porcelain', color: '#ffe0d4' },
+    { id: 'peach', label: 'Peach', color: '#ffcfb8' },
+    { id: 'classicYellow', label: 'Roblox Classic', color: '#f5cd30' },
+    { id: 'honey', label: 'Warm Honey', color: '#e8b88e' },
+    { id: 'caramel', label: 'Caramel', color: '#c4835b' },
+    { id: 'cocoa', label: 'Cocoa', color: '#845038' },
+  ],
+  hairStyles: [
+    { id: 'twintails', label: 'Twin Tails' },
+    { id: 'bob', label: 'Fluffy Bob' },
+    { id: 'long', label: 'Long Waves' },
+    { id: 'buns', label: 'Space Buns' },
+    { id: 'spiky', label: 'Fluffy Spiky' },
+  ],
+  hairColors: [
+    { id: 'strawberry', label: 'Strawberry', color: '#ff8ec4' },
+    { id: 'bubblegum', label: 'Bubblegum', color: '#ff52a3' },
+    { id: 'lavender', label: 'Lavender', color: '#c5a3ff' },
+    { id: 'blonde', label: 'Blonde', color: '#ffe099' },
+    { id: 'espresso', label: 'Dark Brown', color: '#4d323a' },
+    { id: 'mint', label: 'Mint', color: '#9cf0d5' },
+  ],
+  topStyles: [
+    { id: 'tee', label: 'Graphic Tee' },
+    { id: 'hoodie', label: 'Cozy Hoodie' },
+    { id: 'cardigan', label: 'Cardigan' },
+    { id: 'sailor', label: 'Sailor Top' },
+    { id: 'overalls', label: 'Overalls' },
+  ],
+  topColors: [
+    { id: 'pink', label: 'Bubblegum', color: '#ff7fbe' },
+    { id: 'babypink', label: 'Baby Pink', color: '#ffc2df' },
+    { id: 'lavender', label: 'Lavender', color: '#cbb0ff' },
+    { id: 'white', label: 'White', color: '#fff7fb' },
+    { id: 'berry', label: 'Hot Pink', color: '#ff3e96' },
+    { id: 'sky', label: 'Pastel Blue', color: '#a8d8ff' },
+  ],
+  sleeveStyles: [
+    { id: 'long', label: 'Long Sleeves' },
+    { id: 'short', label: 'Short Sleeves' },
+    { id: 'striped', label: 'Striped Sleeves' },
+  ],
+  bottomStyles: [
+    { id: 'skirt', label: 'Pleated Skirt' },
+    { id: 'shorts', label: 'Cute Shorts' },
+    { id: 'pants', label: 'Cozy Pants' },
+  ],
+  bottomColors: [
+    { id: 'white', label: 'White', color: '#fff8fc' },
+    { id: 'pink', label: 'Bubblegum', color: '#ff8ec7' },
+    { id: 'lavender', label: 'Lavender', color: '#cbb0ff' },
+    { id: 'denim', label: 'Pastel Denim', color: '#9bbcff' },
+    { id: 'charcoal', label: 'Soft Dark', color: '#4b3648' },
+  ],
+  decals: [
+    { id: 'heart', label: 'Heart' },
+    { id: 'strawberry', label: 'Strawberry' },
+    { id: 'star', label: 'Sparkle Star' },
+    { id: 'kitty', label: 'Kitty Face' },
+    { id: 'none', label: 'Plain' },
+  ],
+  expressions: [
+    { id: 'smile', label: 'Classic :)' },
+    { id: 'grin', label: 'Happy :D' },
+    { id: 'kawaii', label: 'Kawaii ^o^' },
+    { id: 'wink', label: 'Wink ;)' },
+    { id: 'chill', label: 'Cool B)' },
+  ],
+  accessories: [
+    { id: 'catEars', label: 'Cat Ears' },
+    { id: 'pinkBow', label: 'Ribbon Bow' },
+    { id: 'glasses', label: 'Heart Shades' },
+    { id: 'wings', label: 'Angel Wings' },
+    { id: 'halo', label: 'Star Halo' },
+    { id: 'headphones', label: 'Pink Headphones' },
+  ],
+  headShapes: [
+    { id: 'roblox', label: 'Roblox Cylinder' },
+    { id: 'round', label: 'Chibi Round' },
+    { id: 'blocky', label: 'Classic Block' },
+  ],
+  torsoShapes: [
+    { id: 'slim', label: 'Slim Petite' },
+    { id: 'classic', label: 'Classic Blocky' },
+    { id: 'tapered', label: 'Hourglass' },
+    { id: 'chubby', label: 'Plush Soft' },
+  ],
+  armShapes: [
+    { id: 'slim', label: 'Slim Blocky' },
+    { id: 'classic', label: 'Classic Blocky' },
+    { id: 'rounded', label: 'Rounded Smooth' },
+    { id: 'puffy', label: 'Puffy Sleeves' },
+  ],
+  legShapes: [
+    { id: 'slim', label: 'Slim Blocky' },
+    { id: 'classic', label: 'Classic Blocky' },
+    { id: 'rounded', label: 'Rounded Smooth' },
+    { id: 'flare', label: 'Leg Warmer Flare' },
+  ],
+};
+
+// Classic Roblox cylinder-bevel head geometry (cached)
+let cachedRobloxHeadGeo = null;
+function getRobloxHeadGeometry() {
+  if (cachedRobloxHeadGeo) return cachedRobloxHeadGeo;
+  const pts = [];
+  const r = 0.275;
+  const halfH = 0.255;
+  const bevel = 0.085;
+
+  // Bottom center to bottom bevel
+  pts.push(new THREE.Vector2(0, -halfH));
+  pts.push(new THREE.Vector2(r - bevel, -halfH));
+  const segs = 8;
+  for (let i = 0; i <= segs; i++) {
+    const a = -Math.PI / 2 + (i / segs) * (Math.PI / 2);
+    pts.push(
+      new THREE.Vector2(
+        r - bevel + Math.cos(a) * bevel,
+        -halfH + bevel + Math.sin(a) * bevel
+      )
+    );
+  }
+  // Vertical cylinder wall
+  pts.push(new THREE.Vector2(r, halfH - bevel));
+  // Top bevel to top center
+  for (let i = 0; i <= segs; i++) {
+    const a = (i / segs) * (Math.PI / 2);
+    pts.push(
+      new THREE.Vector2(
+        r - bevel + Math.cos(a) * bevel,
+        halfH - bevel + Math.sin(a) * bevel
+      )
+    );
+  }
+  pts.push(new THREE.Vector2(0, halfH));
+
+  const geo = new THREE.LatheGeometry(pts, 28);
+  // Rotate so UV seam is in the back (-Z) and U=0.5 faces +Z front!
+  geo.rotateY(-Math.PI / 2);
+  geo.computeVertexNormals();
+  cachedRobloxHeadGeo = geo;
+  return geo;
+}
+
+function shadeHex(hex, amount) {
+  const c = new THREE.Color(hex);
+  c.offsetHSL(0, 0, amount);
+  return `#${c.getHexString()}`;
+}
+
+function createRobloxFaceTexture(expression, skinHex) {
+  const w = 512;
+  const h = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = skinHex;
+  ctx.fillRect(0, 0, w, h);
+
+  // Center of front (+Z) on LatheGeometry after rotateY(-PI/2) is around u = 0.5 (x = 256)
+  // Actually let's draw the face centered cleanly at x = 256, y = 132
+  const cx = 256;
+  const cy = 128;
+
+  // Soft cutecore cheek blush
+  ctx.fillStyle = 'rgba(255, 114, 174, 0.45)';
+  ctx.beginPath();
+  ctx.ellipse(cx - 52, cy + 22, 16, 9, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(cx + 52, cy + 22, 16, 9, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const ink = '#1f1621';
+
+  function drawRobloxOvalEye(ex, ey) {
+    ctx.fillStyle = ink;
+    ctx.beginPath();
+    ctx.ellipse(ex, ey, 9, 15, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(ex - 2.5, ey - 5, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawHappyArc(ex, ey) {
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(ex, ey + 5, 12, Math.PI * 1.15, Math.PI * 1.85);
+    ctx.stroke();
+  }
+
+  if (expression === 'grin') {
+    drawRobloxOvalEye(cx - 28, cy - 10);
+    drawRobloxOvalEye(cx + 28, cy - 10);
+    // Open happy Roblox :D mouth
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(cx, cy + 16, 22, 0.05, Math.PI - 0.05);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else if (expression === 'kawaii') {
+    drawHappyArc(cx - 28, cy - 8);
+    drawHappyArc(cx + 28, cy - 8);
+    // Cute ":3" mouth
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 4.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(cx - 8, cy + 18, 8, 0.1, Math.PI - 0.1);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx + 8, cy + 18, 8, 0.1, Math.PI - 0.1);
+    ctx.stroke();
+  } else if (expression === 'wink') {
+    drawRobloxOvalEye(cx - 28, cy - 10);
+    drawHappyArc(cx + 28, cy - 8);
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 4.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(cx, cy + 12, 18, 0.25, Math.PI - 0.25);
+    ctx.stroke();
+  } else if (expression === 'chill') {
+    // Cool Roblox shades / chill brow + smirk
+    ctx.fillStyle = '#25172b';
+    ctx.fillRect(cx - 48, cy - 22, 42, 22);
+    ctx.fillRect(cx + 6, cy - 22, 42, 22);
+    ctx.fillRect(cx - 8, cy - 16, 16, 6);
+    ctx.fillStyle = 'rgba(255, 168, 220, 0.45)';
+    ctx.fillRect(cx - 42, cy - 18, 12, 6);
+    ctx.fillRect(cx + 12, cy - 18, 12, 6);
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 4.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(cx + 2, cy + 14, 16, 0.2, Math.PI * 0.78);
+    ctx.stroke();
+  } else {
+    // Classic Roblox :) smile
+    drawRobloxOvalEye(cx - 28, cy - 10);
+    drawRobloxOvalEye(cx + 28, cy - 10);
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 4.8;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(cx, cy + 11, 20, 0.22, Math.PI - 0.22);
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function drawDecal(ctx, decal, cx, cy, size) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  if (decal === 'heart') {
+    ctx.fillStyle = '#ff3e96';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    const s = size * 0.55;
+    ctx.moveTo(0, s * 0.65);
+    ctx.bezierCurveTo(-s * 1.3, -s * 0.1, -s * 0.75, -s * 1.1, 0, -s * 0.35);
+    ctx.bezierCurveTo(s * 0.75, -s * 1.1, s * 1.3, -s * 0.1, 0, s * 0.65);
+    ctx.fill();
+    ctx.stroke();
+  } else if (decal === 'strawberry') {
+    ctx.fillStyle = '#ff427c';
+    ctx.beginPath();
+    ctx.arc(0, 4, size * 0.42, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#7ed99b';
+    ctx.beginPath();
+    ctx.moveTo(-16, -14);
+    ctx.lineTo(0, -28);
+    ctx.lineTo(16, -14);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#fff5b8';
+    [[-8, 0], [8, 2], [0, 14], [-6, 18], [8, 16]].forEach(([sx, sy]) => {
+      ctx.beginPath();
+      ctx.arc(sx, sy, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  } else if (decal === 'star') {
+    ctx.fillStyle = '#fff3b0';
+    ctx.strokeStyle = '#ff70b8';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 === 0 ? size * 0.52 : size * 0.22;
+      const a = (i * Math.PI) / 5 - Math.PI / 2;
+      const x = Math.cos(a) * r;
+      const y = Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else if (decal === 'kitty') {
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#ff66b2';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.ellipse(0, 4, size * 0.44, size * 0.34, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Ears
+    [[-1, -1], [1, 1]].forEach(([s]) => {
+      ctx.beginPath();
+      ctx.moveTo(s * 12, -16);
+      ctx.lineTo(s * 26, -34);
+      ctx.lineTo(s * 30, -8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    });
+    // Eyes & nose
+    ctx.fillStyle = '#381e2c';
+    ctx.beginPath();
+    ctx.arc(-11, 2, 3.5, 0, Math.PI * 2);
+    ctx.arc(11, 2, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffb838';
+    ctx.beginPath();
+    ctx.ellipse(0, 9, 4.5, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function createTorsoTextures(state, customShirtImg, customMadeImages = {}) {
+  function makeFace(isFront) {
+    const size = 256;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+
+    const paintedImg = isFront ? customMadeImages.shirtFront : customMadeImages.shirtBack;
+    if (paintedImg) {
+      ctx.drawImage(paintedImg, 0, 0, size, size);
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    ctx.fillStyle = state.topColor;
+    ctx.fillRect(0, 0, size, size);
+
+    // Subtle smooth-plastic shading border
+    ctx.strokeStyle = shadeHex(state.topColor, -0.07);
+    ctx.lineWidth = 8;
+    ctx.strokeRect(4, 4, size - 8, size - 8);
+
+    // Neckline cutout
+    if (isFront) {
+      ctx.fillStyle = state.headColor || state.skinTone;
+      ctx.beginPath();
+      ctx.arc(128, 0, 38, 0, Math.PI);
+      ctx.fill();
+
+      // White collar trim
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.arc(128, 0, 40, 0.1, Math.PI - 0.1);
+      ctx.stroke();
+    }
+
+    if (state.topStyle === 'hoodie' && isFront) {
+      // Drawstrings + kangaroo pocket
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 6;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(108, 42);
+      ctx.lineTo(108, 96);
+      ctx.moveTo(148, 42);
+      ctx.lineTo(148, 96);
+      ctx.stroke();
+
+      ctx.fillStyle = shadeHex(state.topColor, -0.08);
+      ctx.beginPath();
+      ctx.moveTo(46, 256);
+      ctx.lineTo(66, 182);
+      ctx.lineTo(190, 182);
+      ctx.lineTo(210, 256);
+      ctx.closePath();
+      ctx.fill();
+    } else if (state.topStyle === 'cardigan' && isFront) {
+      // White button placket & cute buttons
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(116, 36, 24, 220);
+      ctx.fillStyle = '#d8b8ff';
+      [68, 118, 168, 218].forEach((by) => {
+        ctx.beginPath();
+        ctx.arc(128, by, 8, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    } else if (state.topStyle === 'sailor' && isFront) {
+      // Sailor collar + ribbon bow
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(36, 0);
+      ctx.lineTo(128, 92);
+      ctx.lineTo(220, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#ff4da6';
+      ctx.beginPath();
+      ctx.moveTo(128, 72);
+      ctx.lineTo(96, 54);
+      ctx.lineTo(96, 90);
+      ctx.closePath();
+      ctx.moveTo(128, 72);
+      ctx.lineTo(160, 54);
+      ctx.lineTo(160, 90);
+      ctx.closePath();
+      ctx.fill();
+    } else if (state.topStyle === 'overalls' && isFront) {
+      // Overalls bib & straps over shirt
+      ctx.fillStyle = state.bottomColor;
+      ctx.fillRect(62, 0, 26, 96);
+      ctx.fillRect(168, 0, 26, 96);
+      ctx.fillRect(58, 92, 140, 164);
+      ctx.fillStyle = '#ffe680';
+      ctx.beginPath();
+      ctx.arc(75, 106, 7, 0, Math.PI * 2);
+      ctx.arc(181, 106, 7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Front graphic or custom uploaded shirt decal
+    if (isFront) {
+      if (customShirtImg) {
+        ctx.drawImage(customShirtImg, 54, 68, 148, 148);
+      } else if (state.decal !== 'none') {
+        const decalY = state.topStyle === 'overalls' ? 170 : 132;
+        drawDecal(ctx, state.decal, 128, decalY, 82);
+      }
+    }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  const frontMat = new THREE.MeshStandardMaterial({ map: makeFace(true), roughness: 0.34 });
+  const backMat = new THREE.MeshStandardMaterial({ map: makeFace(false), roughness: 0.34 });
+  const sideMat = new THREE.MeshStandardMaterial({ color: state.topColor, roughness: 0.34 });
+
+  // BoxGeometry order: +X, -X, +Y, -Y, +Z (front), -Z (back)
+  return [sideMat, sideMat, sideMat, sideMat, frontMat, backMat];
+}
+
+function createSleeveTexture(state, armSkinColor, customSleeveImg) {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+
+  if (customSleeveImg) {
+    ctx.drawImage(customSleeveImg, 0, 0, size, size);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  // Skin base
+  ctx.fillStyle = armSkinColor || state.skinTone;
+  ctx.fillRect(0, 0, size, size);
+
+  if (state.sleeveStyle === 'short') {
+    ctx.fillStyle = state.topColor;
+    ctx.fillRect(0, 0, size, 105);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 96, size, 10);
+  } else if (state.sleeveStyle === 'striped') {
+    for (let y = 0; y < 210; y += 35) {
+      ctx.fillStyle = (y / 35) % 2 === 0 ? state.topColor : '#ffffff';
+      ctx.fillRect(0, y, size, 35);
+    }
+  } else {
+    ctx.fillStyle = state.topColor;
+    ctx.fillRect(0, 0, size, 212);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 198, size, 16);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createLegTexture(state, legSkinColor, customPantsImg) {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+
+  if (customPantsImg) {
+    ctx.drawImage(customPantsImg, 0, 0, size, size);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  // Base skin
+  ctx.fillStyle = legSkinColor || state.skinTone;
+  ctx.fillRect(0, 0, size, size);
+
+  if (state.bottomStyle === 'skirt') {
+    // Pleated skirt top + thigh-high white socks + pastel Mary Jane shoes
+    ctx.fillStyle = state.bottomColor;
+    ctx.fillRect(0, 0, size, 88);
+    ctx.fillStyle = shadeHex(state.bottomColor, -0.1);
+    for (let x = 24; x < size; x += 44) {
+      ctx.fillRect(x, 0, 8, 88);
+    }
+    // White knee/thigh socks
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 128, size, 94);
+    ctx.fillStyle = state.topColor;
+    ctx.fillRect(0, 134, size, 12);
+  } else if (state.bottomStyle === 'shorts') {
+    ctx.fillStyle = state.bottomColor;
+    ctx.fillRect(0, 0, size, 112);
+    ctx.fillStyle = shadeHex(state.bottomColor, -0.1);
+    ctx.fillRect(0, 102, size, 10);
+    // Cute ankle socks
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 184, size, 38);
+  } else {
+    // Full cozy pants
+    ctx.fillStyle = state.bottomColor;
+    ctx.fillRect(0, 0, size, 218);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 204, size, 14);
+  }
+
+  // Cute shoes at the bottom
+  ctx.fillStyle = state.topColor;
+  ctx.fillRect(0, 216, size, 40);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 244, size, 12);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createNameplateTexture(name, chatText, isSpeaking = false) {
+  const w = 512;
+  const h = 192;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, w, h);
+
+  // Chat bubble above name if present
+  if (chatText) {
+    ctx.font = '700 24px Nunito, sans-serif';
+    const textW = Math.min(440, ctx.measureText(chatText).width + 36);
+    const bx = (w - textW) / 2;
+    const by = 14;
+    const bh = 54;
+    ctx.fillStyle = 'rgba(255, 246, 251, 0.96)';
+    ctx.strokeStyle = '#ff7fbe';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, textW, bh, 22);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#5c2844';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(chatText, w / 2, by + bh / 2, textW - 24);
+  }
+
+  // Roblox-style floating nameplate pill
+  const label = isSpeaking ? `🎙 ${name}` : name;
+  ctx.font = '700 25px Fredoka, Nunito, sans-serif';
+  const nameW = Math.min(360, Math.max(120, ctx.measureText(label).width + 36));
+  const nx = (w - nameW) / 2;
+  const ny = 112;
+  const nh = 44;
+
+  ctx.fillStyle = isSpeaking ? 'rgba(255, 62, 150, 0.85)' : 'rgba(72, 28, 54, 0.56)';
+  ctx.beginPath();
+  ctx.roundRect(nx, ny, nameW, nh, 20);
+  ctx.fill();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, w / 2, ny + nh / 2 + 1, nameW - 20);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+export class RobloxAvatar {
+  constructor(scene, options = {}) {
+    this.scene = scene;
+    this.isRemote = Boolean(options.isRemote);
+    this.displayName = options.name || 'Player';
+    this.root = new THREE.Group();
+    this.root.name = this.isRemote ? `Remote_${this.displayName}` : 'LocalPlayer';
+    this.root.position.set(0, 0, 5.2);
+    this.scene.add(this.root);
+
+    this.state = {
+      skinTone: '#ffe0d4',
+      headColor: null,
+      leftArmColor: null,
+      rightArmColor: null,
+      leftLegColor: null,
+      rightLegColor: null,
+      headShape: 'roblox',
+      torsoShape: 'slim',
+      armShape: 'slim',
+      legShape: 'slim',
+      heightScale: 1.0,
+      widthScale: 1.0,
+      headScale: 1.0,
+      hairStyle: 'twintails',
+      hairColor: '#ff8ec4',
+      topStyle: 'tee',
+      topColor: '#ff7fbe',
+      sleeveStyle: 'short',
+      bottomStyle: 'skirt',
+      bottomColor: '#fff8fc',
+      decal: 'heart',
+      customShirtDataUrl: null,
+      customShirtFrontUrl: null,
+      customShirtBackUrl: null,
+      customSleeveUrl: null,
+      customPantsUrl: null,
+      expression: 'kawaii',
+      accessories: ['catEars', 'pinkBow'],
+    };
+
+    this._customShirtImg = null;
+    this._customMadeImages = {
+      shirtFront: null,
+      shirtBack: null,
+      sleeves: null,
+      pants: null,
+    };
+    this.chatFilterFn = options.chatFilterFn || null;
+    this.rawChatText = '';
+
+    // Physics / animation state
+    this.velocityY = 0;
+    this.isGrounded = true;
+    this.facingAngle = Math.PI;
+    this.walkTime = 0;
+    this.idleTime = Math.random() * 5;
+    this.poseTimer = 0;
+    this.currentAnim = 'idle';
+
+    // Seat state
+    this.seatedOn = null;
+
+    // Remote interpolation targets
+    this.remoteTargetPos = new THREE.Vector3(0, 0, 5.2);
+    this.remoteTargetRotY = Math.PI;
+    this.remoteAnim = 'idle';
+
+    // Chat bubble & voice speaking state
+    this.chatText = '';
+    this.chatExpiresAt = 0;
+    this.isSpeaking = false;
+
+    this.rig = {};
+    this._buildAvatar();
+  }
+
+  _plastic(color, roughness = 0.3, extra = {}) {
+    return new THREE.MeshStandardMaterial({
+      color,
+      roughness,
+      metalness: 0.02,
+      ...extra,
+    });
+  }
+
+  _buildAvatar() {
+    while (this.root.children.length > 0) {
+      this.root.remove(this.root.children[0]);
+    }
+
+    const hairMat = this._plastic(this.state.hairColor, 0.32);
+    const whiteMat = this._plastic('#ffffff', 0.28);
+    const lavMat = this._plastic('#d8c2ff', 0.3);
+
+    const bodyRoot = new THREE.Group();
+    const hScale = THREE.MathUtils.clamp(Number(this.state.heightScale) || 1.0, 0.75, 1.3);
+    const wScale = THREE.MathUtils.clamp(Number(this.state.widthScale) || 1.0, 0.75, 1.3);
+    bodyRoot.scale.set(wScale, hScale, wScale);
+    this.root.add(bodyRoot);
+    this.rig.bodyRoot = bodyRoot;
+
+    // BODY PART DIMENSIONS BASED ON CUSTOM AVATAR STYLE
+    const torsoShape = this.state.torsoShape || 'slim';
+    const torsoDims =
+      torsoShape === 'classic'
+        ? { w: 0.68, h: 0.74, d: 0.34, r: 0.025 }
+        : torsoShape === 'tapered'
+        ? { w: 0.54, h: 0.72, d: 0.27, r: 0.05 }
+        : torsoShape === 'chubby'
+        ? { w: 0.70, h: 0.72, d: 0.38, r: 0.12 }
+        : { w: 0.56, h: 0.72, d: 0.28, r: 0.025 };
+
+    const torsoGroup = new THREE.Group();
+    torsoGroup.position.y = 1.08;
+    bodyRoot.add(torsoGroup);
+    this.rig.torso = torsoGroup;
+
+    const torsoMats = createTorsoTextures(this.state, this._customShirtImg, this._customMadeImages);
+    let torsoMesh;
+    if (torsoShape === 'tapered') {
+      torsoMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(torsoDims.w * 0.52, torsoDims.w * 0.44, torsoDims.h, 8),
+        torsoMats[4]
+      );
+      torsoMesh.scale.set(1, 1, 0.56);
+    } else {
+      torsoMesh = new THREE.Mesh(
+        new RoundedBoxGeometry(torsoDims.w, torsoDims.h, torsoDims.d, 2, torsoDims.r),
+        torsoMats
+      );
+    }
+    torsoMesh.castShadow = true;
+    torsoMesh.receiveShadow = true;
+    torsoGroup.add(torsoMesh);
+
+    // Optional pleated skirt flare for extra cutecore silhouette
+    if (this.state.bottomStyle === 'skirt' && !this._customMadeImages.pants) {
+      const skirtFlare = new THREE.Mesh(
+        new THREE.CylinderGeometry(torsoDims.w * 0.5, torsoDims.w * 0.72, 0.20, 20),
+        this._plastic(this.state.bottomColor, 0.35)
+      );
+      skirtFlare.position.y = -0.38;
+      skirtFlare.castShadow = true;
+      torsoGroup.add(skirtFlare);
+    }
+
+    // CUSTOM HEAD SHAPE & SCALE
+    const headPivot = new THREE.Group();
+    headPivot.position.set(0, torsoDims.h / 2, 0);
+    const hdScale = THREE.MathUtils.clamp(Number(this.state.headScale) || 1.0, 0.78, 1.32);
+    headPivot.scale.setScalar(hdScale);
+    torsoGroup.add(headPivot);
+    this.rig.head = headPivot;
+
+    const headTone = this.state.headColor || this.state.skinTone;
+    const faceTex = createRobloxFaceTexture(this.state.expression, headTone);
+    const headMat = new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.34 });
+    const headShape = this.state.headShape || 'roblox';
+    let headMesh;
+    if (headShape === 'round') {
+      headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.255, 24, 18), headMat);
+      headMesh.rotation.y = -Math.PI / 2;
+      headMesh.position.y = 0.23;
+      headMesh.scale.set(0.92, 0.9, 0.92);
+    } else if (headShape === 'blocky') {
+      const skinHeadMat = this._plastic(headTone, 0.34);
+      headMesh = new THREE.Mesh(
+        new RoundedBoxGeometry(0.46, 0.44, 0.44, 2, 0.04),
+        [skinHeadMat, skinHeadMat, skinHeadMat, skinHeadMat, headMat, skinHeadMat]
+      );
+      headMesh.position.y = 0.23;
+    } else {
+      headMesh = new THREE.Mesh(getRobloxHeadGeometry(), headMat);
+      headMesh.position.y = 0.23;
+      headMesh.scale.set(0.86, 0.86, 0.84);
+    }
+    headMesh.castShadow = true;
+    headPivot.add(headMesh);
+
+    // ROBLOX HAIR & ACCESSORIES (proportionally scaled to smaller head)
+    const hairGroup = new THREE.Group();
+    hairGroup.position.y = 0.23;
+    hairGroup.scale.setScalar(0.84);
+    headPivot.add(hairGroup);
+
+    // Sleek hair cap wrapping upper head
+    const cap = new THREE.Mesh(
+      new RoundedBoxGeometry(0.62, 0.26, 0.58, 3, 0.08),
+      hairMat
+    );
+    cap.position.set(0, 0.19, -0.03);
+    cap.castShadow = true;
+    hairGroup.add(cap);
+
+    // Bangs across forehead
+    const bangs = new THREE.Mesh(
+      new RoundedBoxGeometry(0.56, 0.13, 0.12, 2, 0.04),
+      hairMat
+    );
+    bangs.position.set(0, 0.16, 0.24);
+    hairGroup.add(bangs);
+
+    // Back hair block
+    const backHair = new THREE.Mesh(
+      new RoundedBoxGeometry(0.6, 0.46, 0.16, 3, 0.05),
+      hairMat
+    );
+    backHair.position.set(0, -0.02, -0.25);
+    backHair.castShadow = true;
+    hairGroup.add(backHair);
+
+    if (this.state.hairStyle === 'twintails') {
+      [-1, 1].forEach((side) => {
+        const tie = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), lavMat);
+        tie.position.set(side * 0.34, 0.14, -0.06);
+        hairGroup.add(tie);
+
+        const tail = new THREE.Mesh(
+          new RoundedBoxGeometry(0.18, 0.58, 0.18, 3, 0.06),
+          hairMat
+        );
+        tail.position.set(side * 0.42, -0.1, -0.08);
+        tail.rotation.z = side * 0.18;
+        tail.castShadow = true;
+        hairGroup.add(tail);
+      });
+    } else if (this.state.hairStyle === 'buns') {
+      [-1, 1].forEach((side) => {
+        const bun = new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 12), hairMat);
+        bun.position.set(side * 0.28, 0.33, -0.03);
+        bun.castShadow = true;
+        hairGroup.add(bun);
+
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.028, 8, 16), lavMat);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.set(side * 0.28, 0.25, -0.03);
+        hairGroup.add(ring);
+      });
+    } else if (this.state.hairStyle === 'long') {
+      const longPanel = new THREE.Mesh(
+        new RoundedBoxGeometry(0.62, 0.72, 0.16, 3, 0.06),
+        hairMat
+      );
+      longPanel.position.set(0, -0.32, -0.24);
+      longPanel.castShadow = true;
+      hairGroup.add(longPanel);
+
+      [-1, 1].forEach((side) => {
+        const lock = new THREE.Mesh(
+          new RoundedBoxGeometry(0.12, 0.46, 0.14, 2, 0.04),
+          hairMat
+        );
+        lock.position.set(side * 0.3, -0.12, 0.06);
+        hairGroup.add(lock);
+      });
+    } else if (this.state.hairStyle === 'spiky') {
+      for (let i = -2; i <= 2; i++) {
+        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.24, 5), hairMat);
+        spike.position.set(i * 0.11, 0.32, 0.04 + (i % 2) * 0.05);
+        spike.rotation.z = -i * 0.16;
+        hairGroup.add(spike);
+      }
+    } else {
+      // Fluffy bob
+      [-1, 1].forEach((side) => {
+        const sidePuff = new THREE.Mesh(
+          new RoundedBoxGeometry(0.14, 0.42, 0.38, 3, 0.06),
+          hairMat
+        );
+        sidePuff.position.set(side * 0.31, -0.02, -0.04);
+        hairGroup.add(sidePuff);
+      });
+    }
+
+    // Accessories
+    const accSet = new Set(this.state.accessories || []);
+    if (accSet.has('catEars')) {
+      [-1, 1].forEach((side) => {
+        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.2, 4), whiteMat);
+        ear.position.set(side * 0.19, 0.38, 0.04);
+        ear.rotation.z = -side * 0.22;
+        ear.rotation.y = Math.PI / 4;
+        hairGroup.add(ear);
+      });
+    }
+    if (accSet.has('pinkBow')) {
+      const bow = new THREE.Group();
+      bow.position.set(0.22, 0.28, 0.16);
+      bow.rotation.z = -0.25;
+      const bowMat = this._plastic('#ff4da6', 0.28);
+      const wL = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.15, 8), bowMat);
+      wL.rotation.z = -Math.PI / 2;
+      wL.position.x = -0.065;
+      const wR = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.15, 8), bowMat);
+      wR.rotation.z = Math.PI / 2;
+      wR.position.x = 0.065;
+      const knot = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), whiteMat);
+      bow.add(wL, wR, knot);
+      hairGroup.add(bow);
+    }
+    if (accSet.has('glasses')) {
+      const fMat = this._plastic('#ff5cb0', 0.2);
+      const lMat = new THREE.MeshPhysicalMaterial({
+        color: 0xffb3da,
+        transparent: true,
+        opacity: 0.6,
+        roughness: 0.1,
+      });
+      [-0.11, 0.11].forEach((gx) => {
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.016, 8, 18), fMat);
+        rim.position.set(gx, 0.0, 0.28);
+        hairGroup.add(rim);
+        const lens = new THREE.Mesh(new THREE.CircleGeometry(0.072, 16), lMat);
+        lens.position.set(gx, 0.0, 0.278);
+        hairGroup.add(lens);
+      });
+    }
+    if (accSet.has('halo')) {
+      const halo = new THREE.Mesh(
+        new THREE.TorusGeometry(0.24, 0.022, 8, 24),
+        new THREE.MeshStandardMaterial({
+          color: 0xffe4f3,
+          emissive: 0xff8ed0,
+          emissiveIntensity: 1.8,
+        })
+      );
+      halo.rotation.x = Math.PI / 2;
+      halo.position.set(0, 0.5, -0.02);
+      hairGroup.add(halo);
+    }
+    if (accSet.has('headphones')) {
+      const hpMat = this._plastic('#ff8cc6', 0.25);
+      const band = new THREE.Mesh(
+        new THREE.TorusGeometry(0.32, 0.032, 8, 20, Math.PI),
+        hpMat
+      );
+      band.position.set(0, 0.14, 0);
+      hairGroup.add(band);
+      [-0.33, 0.33].forEach((hx) => {
+        const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.08, 16), whiteMat);
+        cup.rotation.z = Math.PI / 2;
+        cup.position.set(hx, 0.02, 0);
+        hairGroup.add(cup);
+      });
+    }
+    if (accSet.has('wings')) {
+      [-1, 1].forEach((side) => {
+        const wing = new THREE.Mesh(
+          new RoundedBoxGeometry(0.34, 0.44, 0.06, 3, 0.03),
+          whiteMat
+        );
+        wing.position.set(side * 0.25, 0.08, -0.18);
+        wing.rotation.set(0.12, -side * 0.38, -side * 0.22);
+        torsoGroup.add(wing);
+      });
+    }
+
+    // CUSTOMIZABLE ARMS (shape + per-limb color + custom sleeves)
+    const armShape = this.state.armShape || 'slim';
+    const armW = armShape === 'classic' ? 0.30 : armShape === 'puffy' ? 0.31 : 0.24;
+    const armD = armShape === 'classic' ? 0.30 : armShape === 'puffy' ? 0.31 : 0.26;
+    const armGeo =
+      armShape === 'rounded'
+        ? new THREE.CapsuleGeometry(0.12, 0.48, 8, 12)
+        : armShape === 'puffy'
+        ? new RoundedBoxGeometry(armW, 0.72, armD, 3, 0.08)
+        : new RoundedBoxGeometry(armW, 0.72, armD, 2, 0.02);
+
+    const lArmMat = new THREE.MeshStandardMaterial({
+      map: createSleeveTexture(this.state, this.state.leftArmColor, this._customMadeImages.sleeves),
+      roughness: 0.34,
+    });
+    const rArmMat = new THREE.MeshStandardMaterial({
+      map: createSleeveTexture(this.state, this.state.rightArmColor, this._customMadeImages.sleeves),
+      roughness: 0.34,
+    });
+    const armOffset = torsoDims.w / 2 + armW / 2 + 0.01;
+
+    this.rig.leftArm = new THREE.Group();
+    this.rig.leftArm.position.set(-armOffset, 0.30, 0);
+    const lArmMesh = new THREE.Mesh(armGeo, lArmMat);
+    lArmMesh.position.y = -0.30;
+    lArmMesh.castShadow = true;
+    this.rig.leftArm.add(lArmMesh);
+    torsoGroup.add(this.rig.leftArm);
+
+    this.rig.rightArm = new THREE.Group();
+    this.rig.rightArm.position.set(armOffset, 0.30, 0);
+    const rArmMesh = new THREE.Mesh(armGeo, rArmMat);
+    rArmMesh.position.y = -0.30;
+    rArmMesh.castShadow = true;
+    this.rig.rightArm.add(rArmMesh);
+    torsoGroup.add(this.rig.rightArm);
+
+    // CUSTOMIZABLE LEGS (shape + per-limb color + custom pants)
+    const legShape = this.state.legShape || 'slim';
+    const legW = legShape === 'classic' ? 0.31 : 0.25;
+    const legD = legShape === 'classic' ? 0.31 : 0.27;
+    const legGeo =
+      legShape === 'rounded'
+        ? new THREE.CapsuleGeometry(0.125, 0.48, 8, 12)
+        : legShape === 'flare'
+        ? new THREE.CylinderGeometry(0.12, 0.19, 0.72, 12)
+        : new RoundedBoxGeometry(legW, 0.72, legD, 2, 0.02);
+
+    const lLegMat = new THREE.MeshStandardMaterial({
+      map: createLegTexture(this.state, this.state.leftLegColor, this._customMadeImages.pants),
+      roughness: 0.34,
+    });
+    const rLegMat = new THREE.MeshStandardMaterial({
+      map: createLegTexture(this.state, this.state.rightLegColor, this._customMadeImages.pants),
+      roughness: 0.34,
+    });
+    const legOffset = legShape === 'classic' ? 0.17 : 0.145;
+
+    this.rig.leftLeg = new THREE.Group();
+    this.rig.leftLeg.position.set(-legOffset, 0.72, 0);
+    const lLegMesh = new THREE.Mesh(legGeo, lLegMat);
+    lLegMesh.position.y = -0.36;
+    lLegMesh.castShadow = true;
+    this.rig.leftLeg.add(lLegMesh);
+    bodyRoot.add(this.rig.leftLeg);
+
+    this.rig.rightLeg = new THREE.Group();
+    this.rig.rightLeg.position.set(legOffset, 0.72, 0);
+    const rLegMesh = new THREE.Mesh(legGeo, rLegMat);
+    rLegMesh.position.y = -0.36;
+    rLegMesh.castShadow = true;
+    this.rig.rightLeg.add(rLegMesh);
+    bodyRoot.add(this.rig.rightLeg);
+
+    // Floating Nameplate & Chat Bubble Sprite
+    const displayBubble = this.chatFilterFn ? this.chatFilterFn(this.chatText) : this.chatText;
+    const spriteMat = new THREE.SpriteMaterial({
+      map: createNameplateTexture(this.displayName, displayBubble, this.isSpeaking),
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+    });
+    const nameSprite = new THREE.Sprite(spriteMat);
+    nameSprite.position.set(0, 2.15 * hScale + (hdScale - 1) * 0.4, 0);
+    nameSprite.scale.set(2.15, 0.82, 1);
+    nameSprite.renderOrder = 20;
+    this.root.add(nameSprite);
+    this.rig.nameSprite = nameSprite;
+
+    this.root.rotation.y = this.facingAngle;
+  }
+
+  _refreshNameplate() {
+    if (!this.rig.nameSprite) return;
+    const mat = this.rig.nameSprite.material;
+    if (mat.map) mat.map.dispose();
+    const displayBubble = this.chatFilterFn ? this.chatFilterFn(this.chatText) : this.chatText;
+    mat.map = createNameplateTexture(this.displayName, displayBubble, this.isSpeaking);
+    mat.needsUpdate = true;
+  }
+
+  setChatFilterFn(fn) {
+    this.chatFilterFn = fn;
+    this._refreshNameplate();
+  }
+
+  setSpeaking(speaking) {
+    const next = Boolean(speaking);
+    if (this.isSpeaking !== next) {
+      this.isSpeaking = next;
+      this._refreshNameplate();
+    }
+  }
+
+  setDisplayName(name) {
+    const clean = (name || '').trim().slice(0, 20) || 'Player';
+    this.displayName = clean;
+    this._refreshNameplate();
+  }
+
+  showChatBubble(text) {
+    this.chatText = text.slice(0, 80);
+    this.chatExpiresAt = performance.now() + 6500;
+    this._refreshNameplate();
+  }
+
+  setCustomShirtImage(dataUrl) {
+    this.state.customShirtDataUrl = dataUrl || null;
+    if (!dataUrl) {
+      this._customShirtImg = null;
+      this._buildAvatar();
+      return;
+    }
+    const img = new Image();
+    img.onload = () => {
+      this._customShirtImg = img;
+      this._buildAvatar();
+    };
+    img.src = dataUrl;
+  }
+
+  setCustomMadeOutfit(urls) {
+    const mapKeys = [
+      ['customShirtFrontUrl', 'shirtFront'],
+      ['customShirtBackUrl', 'shirtBack'],
+      ['customSleeveUrl', 'sleeves'],
+      ['customPantsUrl', 'pants'],
+    ];
+    let pending = 0;
+    mapKeys.forEach(([stateKey, imgKey]) => {
+      const url = urls ? urls[stateKey] : null;
+      this.state[stateKey] = url || null;
+      if (!url) {
+        this._customMadeImages[imgKey] = null;
+      } else {
+        pending++;
+        const img = new Image();
+        img.onload = () => {
+          this._customMadeImages[imgKey] = img;
+          pending--;
+          if (pending <= 0) this._buildAvatar();
+        };
+        img.src = url;
+      }
+    });
+    if (pending === 0) this._buildAvatar();
+  }
+
+  clearCustomMadeOutfit() {
+    this.setCustomMadeOutfit(null);
+  }
+
+  applyCustomization(partial) {
+    const directKeys = [
+      'skinTone', 'headColor', 'leftArmColor', 'rightArmColor', 'leftLegColor', 'rightLegColor',
+      'headShape', 'torsoShape', 'armShape', 'legShape',
+      'heightScale', 'widthScale', 'headScale',
+      'hairStyle', 'hairColor', 'topStyle', 'topColor', 'sleeveStyle',
+      'bottomStyle', 'bottomColor', 'decal', 'expression',
+    ];
+    directKeys.forEach((k) => {
+      if (partial[k] !== undefined) this.state[k] = partial[k];
+    });
+    if (partial.toggleAccessory) {
+      const set = new Set(this.state.accessories);
+      if (set.has(partial.toggleAccessory)) set.delete(partial.toggleAccessory);
+      else set.add(partial.toggleAccessory);
+      this.state.accessories = Array.from(set);
+    }
+    this._buildAvatar();
+  }
+
+  getSerializableState() {
+    return { ...this.state, accessories: [...this.state.accessories] };
+  }
+
+  applySerializableState(data) {
+    if (!data) return;
+    Object.assign(this.state, data);
+    if (!Array.isArray(this.state.accessories)) this.state.accessories = [];
+    if (data.customShirtDataUrl) {
+      this.setCustomShirtImage(data.customShirtDataUrl);
+    } else {
+      this._customShirtImg = null;
+    }
+    if (
+      data.customShirtFrontUrl ||
+      data.customShirtBackUrl ||
+      data.customSleeveUrl ||
+      data.customPantsUrl
+    ) {
+      this.setCustomMadeOutfit(data);
+    } else {
+      this._customMadeImages = { shirtFront: null, shirtBack: null, sleeves: null, pants: null };
+      this._buildAvatar();
+    }
+  }
+
+  randomize() {
+    const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+    this.state.skinTone = pick(CUSTOMIZATION_OPTIONS.skinTones).color;
+    this.state.hairStyle = pick(CUSTOMIZATION_OPTIONS.hairStyles).id;
+    this.state.hairColor = pick(CUSTOMIZATION_OPTIONS.hairColors).color;
+    this.state.topStyle = pick(CUSTOMIZATION_OPTIONS.topStyles).id;
+    this.state.topColor = pick(CUSTOMIZATION_OPTIONS.topColors).color;
+    this.state.sleeveStyle = pick(CUSTOMIZATION_OPTIONS.sleeveStyles).id;
+    this.state.bottomStyle = pick(CUSTOMIZATION_OPTIONS.bottomStyles).id;
+    this.state.bottomColor = pick(CUSTOMIZATION_OPTIONS.bottomColors).color;
+    this.state.decal = pick(CUSTOMIZATION_OPTIONS.decals).id;
+    this.state.expression = pick(CUSTOMIZATION_OPTIONS.expressions).id;
+    this.state.accessories = CUSTOMIZATION_OPTIONS.accessories
+      .filter(() => Math.random() > 0.58)
+      .map((a) => a.id);
+    this._buildAvatar();
+  }
+
+  sitOn(seat) {
+    if (!seat) return;
+    if (this.seatedOn && this.seatedOn !== seat) {
+      this.seatedOn.mesh.scale.copy(this.seatedOn.baseScale);
+    }
+    this.seatedOn = seat;
+    this.velocityY = 0;
+    this.isGrounded = true;
+    this.root.position.set(seat.seatPos.x, seat.seatPos.y - 0.52, seat.seatPos.z);
+    this.facingAngle = seat.facingAngle;
+    this.root.rotation.y = this.facingAngle;
+    seat.mesh.scale.set(1.06, 0.88, 1.06);
+    this.currentAnim = 'sit';
+  }
+
+  standUp() {
+    if (!this.seatedOn) return;
+    const seat = this.seatedOn;
+    seat.mesh.scale.copy(seat.baseScale);
+    this.seatedOn = null;
+    const forward = new THREE.Vector3(Math.sin(this.facingAngle), 0, Math.cos(this.facingAngle));
+    this.root.position.set(
+      seat.seatPos.x + forward.x * 0.9,
+      0.12,
+      seat.seatPos.z + forward.z * 0.9
+    );
+    this.isGrounded = true;
+    this.currentAnim = 'idle';
+  }
+
+  triggerPose() {
+    this.poseTimer = 2.0;
+    if (this.isGrounded && !this.seatedOn) {
+      this.velocityY = 3.2;
+      this.isGrounded = false;
+    }
+  }
+
+  update(dt, input, cameraYaw, roomData) {
+    if (this.chatText && performance.now() > this.chatExpiresAt) {
+      this.chatText = '';
+      this._refreshNameplate();
+    }
+
+    const moveVec = new THREE.Vector2(0, 0);
+    if (input.forward) moveVec.y -= 1;
+    if (input.backward) moveVec.y += 1;
+    if (input.left) moveVec.x -= 1;
+    if (input.right) moveVec.x += 1;
+
+    const isMovingInput = moveVec.lengthSq() > 0;
+    if (this.seatedOn && isMovingInput) {
+      this.standUp();
+    }
+
+    if (this.poseTimer > 0) {
+      this.poseTimer = Math.max(0, this.poseTimer - dt);
+    }
+
+    if (this.seatedOn) {
+      this.currentAnim = this.poseTimer > 0 ? 'pose' : 'sit';
+      this._animateByName(dt, this.currentAnim);
+      return;
+    }
+
+    if (isMovingInput) {
+      moveVec.normalize();
+      const sin = Math.sin(cameraYaw);
+      const cos = Math.cos(cameraYaw);
+      const worldX = moveVec.x * cos + moveVec.y * sin;
+      const worldZ = -moveVec.x * sin + moveVec.y * cos;
+
+      const speed = input.sprint ? 5.8 : 3.9;
+      this.root.position.x += worldX * speed * dt;
+      this.root.position.z += worldZ * speed * dt;
+
+      const targetYaw = Math.atan2(worldX, worldZ);
+      let diff = targetYaw - this.facingAngle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      this.facingAngle += diff * Math.min(1, dt * 12);
+      this.root.rotation.y = this.facingAngle;
+
+      this.walkTime += dt * (input.sprint ? 12 : 8.5);
+    }
+
+    if (input.jump && this.isGrounded) {
+      this.velocityY = 5.7;
+      this.isGrounded = false;
+    }
+
+    const distFromCenter = Math.hypot(this.root.position.x, this.root.position.z);
+    const groundY = distFromCenter < 3.75 ? 0.1 : 0;
+
+    if (!this.isGrounded || this.root.position.y > groundY) {
+      this.velocityY -= 16.5 * dt;
+      this.root.position.y += this.velocityY * dt;
+      if (this.root.position.y <= groundY) {
+        this.root.position.y = groundY;
+        this.velocityY = 0;
+        this.isGrounded = true;
+      }
+    } else {
+      this.root.position.y = groundY;
+    }
+
+    // Room & furniture collisions
+    const charRadius = 0.42;
+    const { bounds, colliders } = roomData;
+    this.root.position.x = THREE.MathUtils.clamp(this.root.position.x, bounds.minX, bounds.maxX);
+    this.root.position.z = THREE.MathUtils.clamp(this.root.position.z, bounds.minZ, bounds.maxZ);
+
+    for (const col of colliders) {
+      const dx = this.root.position.x - col.x;
+      const dz = this.root.position.z - col.z;
+      const dist = Math.hypot(dx, dz);
+      const minDist = col.radius + charRadius;
+      if (dist < minDist && dist > 0.0001) {
+        const push = (minDist - dist) / dist;
+        this.root.position.x += dx * push;
+        this.root.position.z += dz * push;
+      }
+    }
+
+    if (this.poseTimer > 0) this.currentAnim = 'pose';
+    else if (!this.isGrounded) this.currentAnim = 'jump';
+    else if (isMovingInput) this.currentAnim = input.sprint ? 'run' : 'walk';
+    else this.currentAnim = 'idle';
+
+    this._animateByName(dt, this.currentAnim);
+  }
+
+  updateRemote(dt) {
+    if (this.chatText && performance.now() > this.chatExpiresAt) {
+      this.chatText = '';
+      this._refreshNameplate();
+    }
+
+    this.root.position.lerp(this.remoteTargetPos, Math.min(1, dt * 12));
+
+    let diff = this.remoteTargetRotY - this.facingAngle;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    this.facingAngle += diff * Math.min(1, dt * 12);
+    this.root.rotation.y = this.facingAngle;
+
+    if (this.remoteAnim === 'walk' || this.remoteAnim === 'run') {
+      this.walkTime += dt * (this.remoteAnim === 'run' ? 12 : 8.5);
+    }
+    this._animateByName(dt, this.remoteAnim);
+  }
+
+  _animateByName(dt, anim) {
+    this.idleTime += dt;
+
+    if (anim === 'sit') {
+      this.rig.bodyRoot.position.y = 0;
+      this.rig.leftLeg.rotation.x = -Math.PI * 0.46;
+      this.rig.rightLeg.rotation.x = -Math.PI * 0.46;
+      this.rig.leftArm.rotation.x = -0.35;
+      this.rig.rightArm.rotation.x = -0.35;
+      this.rig.leftArm.rotation.z = -0.08;
+      this.rig.rightArm.rotation.z = 0.08;
+      this.rig.head.rotation.z = Math.sin(this.idleTime * 1.4) * 0.03;
+      return;
+    }
+
+    if (anim === 'pose') {
+      this.rig.leftArm.rotation.x = -2.45;
+      this.rig.rightArm.rotation.x = -2.45;
+      this.rig.leftArm.rotation.z = -0.35 - Math.sin(this.idleTime * 10) * 0.12;
+      this.rig.rightArm.rotation.z = 0.35 + Math.sin(this.idleTime * 10) * 0.12;
+      this.rig.leftLeg.rotation.x = 0.12;
+      this.rig.rightLeg.rotation.x = -0.12;
+      this.rig.head.rotation.z = Math.sin(this.idleTime * 5) * 0.06;
+      return;
+    }
+
+    if (anim === 'jump') {
+      this.rig.leftArm.rotation.x = -2.1;
+      this.rig.rightArm.rotation.x = -2.1;
+      this.rig.leftArm.rotation.z = -0.25;
+      this.rig.rightArm.rotation.z = 0.25;
+      this.rig.leftLeg.rotation.x = 0.25;
+      this.rig.rightLeg.rotation.x = -0.25;
+      return;
+    }
+
+    if (anim === 'walk' || anim === 'run') {
+      const swing = Math.sin(this.walkTime) * 0.72;
+      this.rig.leftLeg.rotation.x = swing;
+      this.rig.rightLeg.rotation.x = -swing;
+      this.rig.leftArm.rotation.x = -swing * 0.82;
+      this.rig.rightArm.rotation.x = swing * 0.82;
+      this.rig.leftArm.rotation.z = -0.04;
+      this.rig.rightArm.rotation.z = 0.04;
+      this.rig.bodyRoot.position.y = Math.abs(Math.sin(this.walkTime)) * 0.04;
+      this.rig.head.rotation.z = Math.sin(this.walkTime) * 0.03;
+      return;
+    }
+
+    // Classic Roblox gentle breathing idle
+    const breath = Math.sin(this.idleTime * 2.2);
+    this.rig.leftLeg.rotation.x = THREE.MathUtils.lerp(this.rig.leftLeg.rotation.x, 0, dt * 10);
+    this.rig.rightLeg.rotation.x = THREE.MathUtils.lerp(this.rig.rightLeg.rotation.x, 0, dt * 10);
+    this.rig.leftArm.rotation.x = THREE.MathUtils.lerp(this.rig.leftArm.rotation.x, 0, dt * 10);
+    this.rig.rightArm.rotation.x = THREE.MathUtils.lerp(this.rig.rightArm.rotation.x, 0, dt * 10);
+    this.rig.leftArm.rotation.z = -0.05 - breath * 0.025;
+    this.rig.rightArm.rotation.z = 0.05 + breath * 0.025;
+    this.rig.bodyRoot.position.y = breath * 0.012;
+    this.rig.head.rotation.z = Math.sin(this.idleTime * 1.1) * 0.025;
+  }
+
+  dispose() {
+    this.scene.remove(this.root);
+    if (this.seatedOn) {
+      this.seatedOn.mesh.scale.copy(this.seatedOn.baseScale);
+      this.seatedOn = null;
+    }
+  }
+}
