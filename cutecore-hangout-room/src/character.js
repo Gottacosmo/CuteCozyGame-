@@ -1263,7 +1263,7 @@ export class RobloxAvatar {
     }
   }
 
-  update(dt, input, cameraYaw, roomData) {
+  update(dt, input, cameraYaw, roomData, obbyCallbacks = null) {
     if (this.chatText && performance.now() > this.chatExpiresAt) {
       this.chatText = '';
       this._refreshNameplate();
@@ -1274,8 +1274,13 @@ export class RobloxAvatar {
     if (input.backward) moveVec.y += 1;
     if (input.left) moveVec.x -= 1;
     if (input.right) moveVec.x += 1;
+    if (typeof input.analogX === 'number' && typeof input.analogY === 'number') {
+      moveVec.x += input.analogX;
+      moveVec.y += input.analogY;
+    }
 
-    const isMovingInput = moveVec.lengthSq() > 0;
+    const rawMag = moveVec.length();
+    const isMovingInput = rawMag > 0.08;
     if (this.seatedOn && isMovingInput) {
       this.standUp();
     }
@@ -1291,13 +1296,14 @@ export class RobloxAvatar {
     }
 
     if (isMovingInput) {
+      const mag = Math.min(1, rawMag);
       moveVec.normalize();
       const sin = Math.sin(cameraYaw);
       const cos = Math.cos(cameraYaw);
       const worldX = moveVec.x * cos + moveVec.y * sin;
       const worldZ = -moveVec.x * sin + moveVec.y * cos;
 
-      const speed = input.sprint ? 5.8 : 3.9;
+      const speed = (input.sprint ? 6.0 : 4.2) * mag;
       this.root.position.x += worldX * speed * dt;
       this.root.position.z += worldZ * speed * dt;
 
@@ -1312,23 +1318,95 @@ export class RobloxAvatar {
     }
 
     if (input.jump && this.isGrounded) {
-      this.velocityY = 5.7;
+      this.velocityY = roomData.isObby ? 7.2 : 5.7;
       this.isGrounded = false;
+      if (obbyCallbacks && obbyCallbacks.onJump) obbyCallbacks.onJump();
     }
 
-    const distFromCenter = Math.hypot(this.root.position.x, this.root.position.z);
-    const groundY = distFromCenter < 3.75 ? 0.1 : 0;
+    if (roomData.isObby && Array.isArray(roomData.platforms)) {
+      const prevY = this.root.position.y;
+      this.velocityY -= 17.5 * dt;
+      const nextY = prevY + this.velocityY * dt;
 
-    if (!this.isGrounded || this.root.position.y > groundY) {
-      this.velocityY -= 16.5 * dt;
-      this.root.position.y += this.velocityY * dt;
-      if (this.root.position.y <= groundY) {
-        this.root.position.y = groundY;
-        this.velocityY = 0;
-        this.isGrounded = true;
+      let landedPlat = null;
+      let highestY = -999;
+
+      for (const p of roomData.platforms) {
+        if (!p.active) continue;
+        const margin = 0.22;
+        if (
+          Math.abs(this.root.position.x - p.x) <= p.hw + margin &&
+          Math.abs(this.root.position.z - p.z) <= p.hd + margin
+        ) {
+          if (this.velocityY <= 0 && prevY >= p.y - 0.35 && nextY <= p.y + 0.08 && p.y > highestY) {
+            highestY = p.y;
+            landedPlat = p;
+          }
+        }
+      }
+
+      if (landedPlat) {
+        this.root.position.y = landedPlat.y;
+        this.root.position.x += landedPlat.deltaX || 0;
+        this.root.position.z += landedPlat.deltaZ || 0;
+
+        if (landedPlat.bounce) {
+          this.velocityY = 10.8;
+          this.isGrounded = false;
+          if (obbyCallbacks && obbyCallbacks.onBounce) obbyCallbacks.onBounce();
+        } else {
+          this.velocityY = 0;
+          this.isGrounded = true;
+        }
+
+        if (landedPlat.checkpointIndex !== null && obbyCallbacks && obbyCallbacks.onCheckpoint) {
+          obbyCallbacks.onCheckpoint(landedPlat.checkpointIndex, landedPlat.isFinish);
+        }
+      } else {
+        this.root.position.y = nextY;
+        this.isGrounded = false;
+      }
+
+      // Check spinning neon sweeper hazards
+      if (Array.isArray(roomData.hazards) && obbyCallbacks && obbyCallbacks.onHazard) {
+        for (const h of roomData.hazards) {
+          if (Math.abs(this.root.position.y - (h.y - 0.55)) < 0.7) {
+            const dx = this.root.position.x - h.x;
+            const dz = this.root.position.z - h.z;
+            const dist = Math.hypot(dx, dz);
+            if (dist < h.halfLen + 0.25) {
+              // Project onto bar axis (bar points along local X rotated by h.angle around Y)
+              const bx = Math.cos(-h.angle);
+              const bz = Math.sin(-h.angle);
+              const perp = Math.abs(dx * -bz + dz * bx);
+              if (perp < 0.32) {
+                obbyCallbacks.onHazard();
+                break;
+              }
+            }
+          }
+        }
+      }
+
+      // Fall off sky obby
+      if (this.root.position.y < -6 && obbyCallbacks && obbyCallbacks.onFall) {
+        obbyCallbacks.onFall();
       }
     } else {
-      this.root.position.y = groundY;
+      const distFromCenter = Math.hypot(this.root.position.x, this.root.position.z);
+      const groundY = distFromCenter < 3.4 ? 0.1 : 0;
+
+      if (!this.isGrounded || this.root.position.y > groundY) {
+        this.velocityY -= 16.5 * dt;
+        this.root.position.y += this.velocityY * dt;
+        if (this.root.position.y <= groundY) {
+          this.root.position.y = groundY;
+          this.velocityY = 0;
+          this.isGrounded = true;
+        }
+      } else {
+        this.root.position.y = groundY;
+      }
     }
 
     // Room & furniture collisions

@@ -5,12 +5,13 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-import { buildMainLobby, buildPlayerHouse } from './room.js';
+import { buildMainLobby, buildPlayerHouse, buildObbyCourse } from './room.js';
 import { RobloxAvatar } from './character.js';
 import { CutePet } from './pet.js';
 import { VoiceChatManager } from './voice.js';
 import { MultiplayerClient } from './multiplayer.js';
 import { DreamyMusicPlayer } from './audio.js';
+import { MinigamesManager } from './minigames.js';
 import { filterChatText } from './moderation.js';
 import { setupUI } from './ui.js';
 
@@ -338,7 +339,60 @@ ui = setupUI({
       }
     }
   },
+  onJoinObby: () => multiplayer && multiplayer.joinServer('obby-sky'),
+  onObbyRespawn: () => respawnAtObbyCheckpoint(),
+  onObbyExit: () => multiplayer && multiplayer.joinLobby(),
 });
+
+const minigames = new MinigamesManager({
+  musicPlayer,
+  onStarsChange: (n) => ui.setStarsCount(n),
+});
+
+let obbyCheckpoint = 0;
+let obbyStartTime = performance.now();
+let obbyFinishSec = null;
+
+function respawnAtObbyCheckpoint() {
+  if (!roomData.isObby || !roomData.checkpoints) return;
+  const cp = roomData.checkpoints.find((c) => c.index === obbyCheckpoint) || roomData.checkpoints[0];
+  character.velocityY = 0;
+  character.isGrounded = true;
+  if (cp) {
+    character.root.position.set(cp.x, cp.y + 0.1, cp.z);
+  } else {
+    character.root.position.set(0, 0.2, 0);
+  }
+}
+
+const obbyCallbacks = {
+  onJump: () => {},
+  onBounce: () => musicPlayer.playSfx('bounce'),
+  onCheckpoint: (idx, isFinish) => {
+    if (idx > obbyCheckpoint) {
+      obbyCheckpoint = idx;
+      const cp = roomData.checkpoints && roomData.checkpoints.find((c) => c.index === idx);
+      if (cp && cp.padMat) cp.padMat.emissive.setHex(0x66f2b2);
+      if (isFinish && obbyFinishSec === null) {
+        obbyFinishSec = (performance.now() - obbyStartTime) / 1000;
+        minigames.addStars(10);
+        musicPlayer.playSfx('win');
+        ui.showToast(`Obby Complete in ${obbyFinishSec.toFixed(1)}s! +10 Cutie Stars!`);
+      } else {
+        musicPlayer.playSfx('checkpoint');
+        ui.showToast(`Checkpoint ${idx} / 6 reached!`);
+      }
+    }
+  },
+  onHazard: () => {
+    musicPlayer.playSfx('miss');
+    respawnAtObbyCheckpoint();
+  },
+  onFall: () => {
+    musicPlayer.playSfx('miss');
+    respawnAtObbyCheckpoint();
+  },
+};
 
 multiplayer = new MultiplayerClient({
   scene,
@@ -361,14 +415,27 @@ multiplayer = new MultiplayerClient({
 
     if (!house) {
       isHouseOwner = false;
-      roomData = buildMainLobby(scene);
+      const isObby = roomId === 'obby-sky' || Boolean(serverInfo && serverInfo.isObby);
+      if (isObby) {
+        roomData = buildObbyCourse(scene);
+        obbyCheckpoint = 0;
+        obbyStartTime = performance.now();
+        obbyFinishSec = null;
+        character.root.position.set(0, 0.2, 0);
+        localPet.root.position.set(-0.8, 0.2, -0.4);
+        ui.setObbyHudVisible(true);
+      } else {
+        roomData = buildMainLobby(scene);
+        character.root.position.set(0, 0, 7.2);
+        localPet.root.position.set(-0.8, 0, 6.8);
+        ui.setObbyHudVisible(false);
+      }
       applyLightingMood((serverInfo && serverInfo.mood) || 'sunset');
-      character.root.position.set(0, 0, 7.2);
-      localPet.root.position.set(-0.8, 0, 6.8);
       ui.showToast(`Joined ${(serverInfo && serverInfo.name) || 'Main Lobby'}!`);
     } else {
       isHouseOwner = Boolean(isOwner);
       roomData = buildPlayerHouse(scene, house);
+      ui.setObbyHudVisible(false);
       applyLightingMood((house.theme && house.theme.lighting) || 'sunset');
       character.root.position.set(0, 0, 6.2);
       localPet.root.position.set(-0.8, 0, 5.8);
@@ -407,7 +474,121 @@ const input = {
   right: false,
   sprint: false,
   jump: false,
+  analogX: 0,
+  analogY: 0,
 };
+
+// Mobile Touch Controls (auto-enabled on touch screens + manual toggle)
+const mobileControlsEl = document.getElementById('mobile-controls');
+const toggleMobileBtn = document.getElementById('toggle-mobile-btn');
+const joystickEl = document.getElementById('touch-joystick');
+const joystickKnobEl = document.getElementById('joystick-knob');
+const touchJumpBtn = document.getElementById('touch-jump-btn');
+const touchSprintBtn = document.getElementById('touch-sprint-btn');
+const touchSitBtn = document.getElementById('touch-sit-btn');
+const touchPoseBtn = document.getElementById('touch-pose-btn');
+
+let mobileControlsOn =
+  window.matchMedia('(pointer: coarse)').matches ||
+  'ontouchstart' in window ||
+  window.innerWidth <= 840;
+
+function syncMobileControlsUI() {
+  mobileControlsEl.classList.toggle('hidden', !mobileControlsOn);
+  toggleMobileBtn.classList.toggle('voice-btn', mobileControlsOn);
+  toggleMobileBtn.classList.toggle('live', mobileControlsOn);
+}
+syncMobileControlsUI();
+
+toggleMobileBtn.addEventListener('click', () => {
+  mobileControlsOn = !mobileControlsOn;
+  if (!mobileControlsOn) {
+    input.analogX = 0;
+    input.analogY = 0;
+    joystickKnobEl.style.transform = 'translate(0px, 0px)';
+  }
+  syncMobileControlsUI();
+});
+
+let joyPointerId = null;
+const maxJoyRadius = 38;
+
+function updateJoystickFromPointer(clientX, clientY) {
+  const rect = joystickEl.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  let dx = clientX - cx;
+  let dy = clientY - cy;
+  const dist = Math.hypot(dx, dy);
+  if (dist > maxJoyRadius) {
+    dx = (dx / dist) * maxJoyRadius;
+    dy = (dy / dist) * maxJoyRadius;
+  }
+  joystickKnobEl.style.transform = `translate(${dx}px, ${dy}px)`;
+  input.analogX = dx / maxJoyRadius;
+  input.analogY = dy / maxJoyRadius;
+}
+
+joystickEl.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  joyPointerId = e.pointerId;
+  joystickEl.setPointerCapture(e.pointerId);
+  updateJoystickFromPointer(e.clientX, e.clientY);
+});
+
+joystickEl.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== joyPointerId) return;
+  e.preventDefault();
+  e.stopPropagation();
+  updateJoystickFromPointer(e.clientX, e.clientY);
+});
+
+function releaseJoystick(e) {
+  if (e.pointerId !== joyPointerId) return;
+  joyPointerId = null;
+  input.analogX = 0;
+  input.analogY = 0;
+  joystickKnobEl.style.transform = 'translate(0px, 0px)';
+}
+joystickEl.addEventListener('pointerup', releaseJoystick);
+joystickEl.addEventListener('pointercancel', releaseJoystick);
+
+touchJumpBtn.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  input.jump = true;
+  if (character.seatedOn) character.standUp();
+});
+touchJumpBtn.addEventListener('pointerup', () => {
+  input.jump = false;
+});
+touchJumpBtn.addEventListener('pointercancel', () => {
+  input.jump = false;
+});
+
+touchSprintBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  input.sprint = !input.sprint;
+  touchSprintBtn.classList.toggle('active', input.sprint);
+});
+
+touchSitBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (character.seatedOn) {
+    character.standUp();
+  } else {
+    const seat = findNearestSeat();
+    if (seat) character.sitOn(seat);
+    else ui.showToast('Walk closer to a chair or beanbag to sit!', 1800);
+  }
+});
+
+touchPoseBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (isNearPhotoBooth()) takePhotoBoothSnapshot();
+  else character.triggerPose();
+});
 
 function findNearestSeat(maxDist = 1.85) {
   let nearest = null;
@@ -619,7 +800,7 @@ function animate() {
   const cameraYaw = Math.atan2(camForward.x, camForward.z) + Math.PI;
 
   prevCharPos.copy(character.root.position);
-  character.update(dt, input, cameraYaw, roomData);
+  character.update(dt, input, cameraYaw, roomData, roomData.isObby ? obbyCallbacks : null);
   localPet.update(dt, character.root.position, character.facingAngle);
   multiplayer.update(dt);
 
@@ -641,10 +822,19 @@ function animate() {
 
   camera.position.x = THREE.MathUtils.clamp(camera.position.x, roomData.bounds.minX, roomData.bounds.maxX);
   camera.position.z = THREE.MathUtils.clamp(camera.position.z, roomData.bounds.minZ, roomData.bounds.maxZ);
-  camera.position.y = THREE.MathUtils.clamp(camera.position.y, 0.55, 5.85);
+  camera.position.y = THREE.MathUtils.clamp(
+    camera.position.y,
+    roomData.isObby ? -4 : 0.55,
+    roomData.isObby ? 26 : 5.85
+  );
 
   controls.update();
-  roomData.update(elapsed);
+  roomData.update(elapsed, dt);
+
+  if (roomData.isObby) {
+    const obbySec = obbyFinishSec !== null ? obbyFinishSec : (performance.now() - obbyStartTime) / 1000;
+    ui.updateObbyHud(obbyCheckpoint, 6, obbySec);
+  }
 
   const mAttr = moteGeo.attributes.position;
   for (let i = 0; i < moteCount; i++) {

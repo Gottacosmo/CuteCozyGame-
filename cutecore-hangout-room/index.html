@@ -51,9 +51,16 @@
     <!-- Top-right action buttons -->
     <div class="hud-top-right">
       <div class="action-btn-row">
+        <div id="stars-badge" class="stars-badge" title="Cutie Stars from Obbies &amp; Minigames">&#11088; <span id="stars-count">0</span></div>
         <button id="voice-toggle-btn" class="pastel-pill-btn voice-btn" type="button">
           <span id="voice-icon">&#127908;</span>
           <span id="voice-label">Voice: Off</span>
+        </button>
+        <button id="join-obby-btn" class="pastel-pill-btn" type="button">
+          <span>&#129495;</span> Obby
+        </button>
+        <button id="toggle-minigames-btn" class="pastel-pill-btn" type="button">
+          <span>&#127918;</span> Minigames
         </button>
         <button id="toggle-houses-btn" class="pastel-pill-btn" type="button">
           <span>&#127760;</span> Servers &amp; Houses
@@ -67,6 +74,9 @@
         <button id="toggle-customizer-btn" class="pastel-pill-btn" type="button">
           <span>&#10024;</span> Avatar Studio
         </button>
+        <button id="toggle-mobile-btn" class="pastel-pill-btn" type="button" title="Toggle On-Screen Mobile Touch Controls">
+          <span>&#128241;</span> Touch
+        </button>
       </div>
 
       <div class="camera-presets">
@@ -74,6 +84,14 @@
         <button class="cam-btn" data-cam="overview" type="button">Room View</button>
         <button class="cam-btn" data-cam="photobooth" type="button">Photo Booth</button>
       </div>
+    </div>
+
+    <!-- Obby HUD Bar (shown when in Sky Obby) -->
+    <div id="obby-hud" class="obby-hud hidden">
+      <span id="obby-stage-text">Checkpoint 0 / 6</span>
+      <span id="obby-timer-text">00:00.0</span>
+      <button id="obby-respawn-btn" class="chip-btn active" type="button">Respawn</button>
+      <button id="obby-exit-btn" class="chip-btn" type="button">Lobby</button>
     </div>
 
     <!-- Bottom-left Multiplayer Chat with Local Moderation Toggle -->
@@ -226,8 +244,16 @@
         </section>
 
         <section class="custom-section">
-          <h3>Add Furniture</h3>
-          <div class="chip-row" id="furniture-catalog-chips"></div>
+          <h3>Add Furniture (<span id="catalog-count">480</span> Items)</h3>
+          <input
+            id="furniture-search-input"
+            class="name-input"
+            type="text"
+            placeholder="Search sofas, beds, neon, boba..."
+            autocomplete="off"
+          />
+          <div class="chip-row" id="furniture-category-chips" style="margin: 8px 0;"></div>
+          <div class="furniture-scroll-list" id="furniture-catalog-chips"></div>
         </section>
       </div>
     </aside>
@@ -449,11 +475,41 @@
       </div>
     </div>
 
-    <!-- Bottom-right rounded pastel pink mute/unmute button with white text -->
-    <button id="music-toggle-btn" class="music-btn" type="button" aria-pressed="true">
-      <span id="music-icon">&#127925;</span>
-      <span id="music-label">Music: On</span>
-    </button>
+    <!-- Fun Minigames Hub Modal -->
+    <div id="minigames-modal" class="polaroid-modal hidden">
+      <div class="minigames-frame">
+        <div class="polaroid-header">
+          <span>&#127918; Cutecore Minigames</span>
+          <button id="close-minigames-btn" class="icon-close-btn" type="button">&times;</button>
+        </div>
+        <div id="minigame-stage"></div>
+      </div>
+    </div>
+
+    <!-- Mobile Touch Controls (auto-shown on touch screens or via Touch button) -->
+    <div id="mobile-controls" class="mobile-controls hidden">
+      <div id="touch-joystick" class="touch-joystick" aria-label="Move Joystick">
+        <div id="joystick-knob" class="joystick-knob"></div>
+      </div>
+
+      <div class="touch-actions">
+        <button id="touch-sit-btn" class="touch-circle-btn secondary" type="button">Sit / E</button>
+        <button id="touch-pose-btn" class="touch-circle-btn secondary" type="button">Pose</button>
+        <button id="touch-sprint-btn" class="touch-circle-btn secondary" type="button">Skip</button>
+        <button id="touch-jump-btn" class="touch-circle-btn primary" type="button">&#11014; Jump</button>
+      </div>
+    </div>
+
+    <!-- Bottom-right Music Jukebox + rounded pastel pink mute/unmute button with white text -->
+    <div class="music-dock">
+      <button id="music-next-btn" class="music-track-btn" type="button" title="Switch Music Track">
+        &#127926; <span id="music-track-name">Rosy Sunset Lo-Fi</span> &#9197;
+      </button>
+      <button id="music-toggle-btn" class="music-btn" type="button" aria-pressed="true">
+        <span id="music-icon">&#127925;</span>
+        <span id="music-label">Music: On</span>
+      </button>
+    </div>
 
     <div id="flash-overlay" class="flash-overlay"></div>
   </div>

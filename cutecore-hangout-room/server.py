@@ -71,6 +71,14 @@ public_servers = {
         'maxPlayers': 24,
         'isOfficial': True,
     },
+    'obby-sky': {
+        'id': 'obby-sky',
+        'name': 'Pastel Sky Obby Course',
+        'mood': 'cotton_candy',
+        'maxPlayers': 24,
+        'isOfficial': True,
+        'isObby': True,
+    },
 }
 
 
@@ -529,7 +537,7 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
                     return
                 new_room = target_room
                 server_info = srv
-                spawn_pos = [0, 0, 7.2]
+                spawn_pos = [0, 0, 0] if srv.get('isObby') else [0, 0, 7.2]
             else:
                 with houses_lock:
                     h = houses.get(code)

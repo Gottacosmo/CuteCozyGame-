@@ -1,6 +1,6 @@
 import { CUSTOMIZATION_OPTIONS } from './character.js';
 import { PET_OPTIONS } from './pet.js';
-import { FURNITURE_CATALOG, HOUSE_THEMES } from './room.js';
+import { FURNITURE_CATALOG, FURNITURE_CATEGORIES, HOUSE_THEMES } from './room.js';
 import { ClothesMaker } from './clothesMaker.js';
 import { filterChatText } from './moderation.js';
 
@@ -27,6 +27,9 @@ export function setupUI({
   onDeselectFurniture,
   onToggleDecorateMode,
   onToggleVoice,
+  onJoinObby,
+  onObbyRespawn,
+  onObbyExit,
 }) {
   const panels = [
     document.getElementById('customizer-panel'),
@@ -526,11 +529,69 @@ export function setupUI({
     joinCodeInput.blur();
   });
 
-  // DECORATE CONTROLS
+  // DECORATE CONTROLS (480+ FURNITURE CATALOG WITH CATEGORY & SEARCH)
   const selectedControls = document.getElementById('selected-furniture-controls');
-  renderChips('furniture-catalog-chips', FURNITURE_CATALOG, () => false, (typeId) => {
-    if (onAddFurniture) onAddFurniture(typeId);
+  const furnitureSearchInput = document.getElementById('furniture-search-input');
+  const catalogCountEl = document.getElementById('catalog-count');
+  let activeFurnCategory = 'All';
+  let furnSearchQuery = '';
+
+  function renderFurnitureCatalog() {
+    renderChips(
+      'furniture-category-chips',
+      FURNITURE_CATEGORIES.map((c) => ({ id: c, label: c })),
+      (id) => activeFurnCategory === id,
+      (id) => {
+        activeFurnCategory = id;
+        renderFurnitureCatalog();
+      }
+    );
+
+    const q = furnSearchQuery.trim().toLowerCase();
+    const filtered = FURNITURE_CATALOG.filter((item) => {
+      if (activeFurnCategory !== 'All' && item.category !== activeFurnCategory) return false;
+      if (q && !item.label.toLowerCase().includes(q) && !item.category.toLowerCase().includes(q)) {
+        return false;
+      }
+      return true;
+    });
+
+    catalogCountEl.textContent = String(filtered.length);
+    renderChips('furniture-catalog-chips', filtered, () => false, (typeId) => {
+      if (onAddFurniture) onAddFurniture(typeId);
+    });
+  }
+  renderFurnitureCatalog();
+
+  furnitureSearchInput.addEventListener('input', () => {
+    furnSearchQuery = furnitureSearchInput.value;
+    renderFurnitureCatalog();
   });
+
+  // OBBY HUD & BUTTONS
+  const obbyHudEl = document.getElementById('obby-hud');
+  const obbyStageText = document.getElementById('obby-stage-text');
+  const obbyTimerText = document.getElementById('obby-timer-text');
+  document.getElementById('join-obby-btn').addEventListener('click', () => {
+    panels.forEach((p) => p.classList.add('collapsed'));
+    if (onJoinObby) onJoinObby();
+  });
+  document.getElementById('obby-respawn-btn').addEventListener('click', () => {
+    if (onObbyRespawn) onObbyRespawn();
+  });
+  document.getElementById('obby-exit-btn').addEventListener('click', () => {
+    if (onObbyExit) onObbyExit();
+  });
+
+  function setObbyHudVisible(visible) {
+    obbyHudEl.classList.toggle('hidden', !visible);
+  }
+  function updateObbyHud(stage, total, sec) {
+    obbyStageText.textContent = `Checkpoint ${stage} / ${total}`;
+    const mins = String(Math.floor(sec / 60)).padStart(2, '0');
+    const rem = (sec % 60).toFixed(1).padStart(4, '0');
+    obbyTimerText.textContent = `${mins}:${rem}`;
+  }
 
   document.getElementById('rotate-furniture-btn').addEventListener('click', () => {
     if (onRotateSelectedFurniture) onRotateSelectedFurniture();
@@ -596,10 +657,21 @@ export function setupUI({
     });
   });
 
-  // MUSIC BUTTON (Bottom-right Rounded Pastel Pink with White Text)
+  // MUSIC JUKEBOX & MUTE BUTTON (Bottom-right Rounded Pastel Pink with White Text)
   const musicBtn = document.getElementById('music-toggle-btn');
   const musicIcon = document.getElementById('music-icon');
   const musicLabel = document.getElementById('music-label');
+  const musicNextBtn = document.getElementById('music-next-btn');
+  const musicTrackName = document.getElementById('music-track-name');
+
+  musicTrackName.textContent = musicPlayer.getCurrentTrack().name;
+  musicNextBtn.addEventListener('click', () => {
+    audioUnlocked = true;
+    if (!musicPlayer.isStarted && !musicPlayer.isMuted) musicPlayer.start();
+    const tr = musicPlayer.nextTrack();
+    musicTrackName.textContent = tr.name;
+    showToast(`Now Playing: ${tr.name}`);
+  });
 
   function updateMusicBtnUI(muted) {
     musicBtn.classList.toggle('muted', muted);
@@ -739,6 +811,11 @@ export function setupUI({
     promptEl.classList.remove('hidden');
   }
 
+  const starsCountEl = document.getElementById('stars-count');
+  function setStarsCount(n) {
+    starsCountEl.textContent = String(n);
+  }
+
   return {
     showToast,
     setActiveCamPreset,
@@ -751,6 +828,9 @@ export function setupUI({
     setServersList,
     setSelectedFurnitureVisible,
     setVoiceUI,
+    setObbyHudVisible,
+    updateObbyHud,
+    setStarsCount,
     isModerationEnabled: () => moderationEnabled,
   };
 }

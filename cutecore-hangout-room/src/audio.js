@@ -1,36 +1,119 @@
 /**
- * Procedural dreamy cutecore background music using the Web Audio API.
- * Plays a soft looping pastel chord progression + music-box sparkles
- * without requiring external audio files.
+ * Multi-track procedural Cutecore Jukebox & SFX synthesizer using Web Audio API.
  */
+export const MUSIC_TRACKS = [
+  {
+    id: 'sunset_lofi',
+    name: 'Rosy Sunset Lo-Fi',
+    stepMs: 375, // 80 BPM eighth notes
+    chords: [
+      [349.23, 440.0, 523.25, 659.25, 783.99],
+      [329.63, 392.0, 493.88, 587.33],
+      [293.66, 349.23, 440.0, 523.25, 659.25],
+      [261.63, 329.63, 392.0, 493.88, 587.33],
+    ],
+    melody: [
+      1046.5, 0, 1318.5, 1174.66, 0, 880.0, 1046.5, 0,
+      987.77, 0, 1174.66, 987.77, 0, 783.99, 880.0, 0,
+      880.0, 0, 1046.5, 1318.5, 0, 1174.66, 1046.5, 0,
+      783.99, 0, 987.77, 1046.5, 0, 1318.5, 0, 0,
+    ],
+    percussion: false,
+    leadType: 'sine',
+  },
+  {
+    id: 'strawberry_pop',
+    name: 'Strawberry Milkshake Pop',
+    stepMs: 268, // ~112 BPM
+    chords: [
+      [261.63, 329.63, 392.0, 493.88],
+      [220.0, 261.63, 329.63, 392.0],
+      [349.23, 440.0, 523.25, 659.25],
+      [392.0, 493.88, 587.33, 698.46],
+    ],
+    melody: [
+      523.25, 659.25, 783.99, 0, 1046.5, 0, 783.99, 659.25,
+      880.0, 0, 783.99, 659.25, 523.25, 659.25, 783.99, 0,
+      698.46, 880.0, 1046.5, 0, 1174.66, 1046.5, 880.0, 0,
+      783.99, 987.77, 1174.66, 1318.5, 1046.5, 0, 783.99, 0,
+    ],
+    percussion: true,
+    leadType: 'triangle',
+  },
+  {
+    id: 'lavender_waltz',
+    name: 'Lavender Starlight Waltz',
+    stepMs: 320,
+    chords: [
+      [293.66, 349.23, 440.0, 523.25],
+      [392.0, 493.88, 587.33, 659.25],
+      [261.63, 329.63, 392.0, 493.88],
+      [220.0, 261.63, 329.63, 440.0],
+    ],
+    melody: [
+      880.0, 1046.5, 1318.5, 1174.66, 1046.5, 880.0, 783.99, 0,
+      987.77, 1174.66, 1567.98, 1318.5, 1174.66, 987.77, 880.0, 0,
+      1046.5, 1318.5, 1567.98, 1318.5, 1046.5, 783.99, 659.25, 0,
+      880.0, 1046.5, 1174.66, 1046.5, 880.0, 0, 0, 0,
+    ],
+    percussion: false,
+    leadType: 'sine',
+  },
+  {
+    id: 'boba_chill',
+    name: 'Boba Cafe Chillhop',
+    stepMs: 348, // ~86 BPM
+    chords: [
+      [329.63, 392.0, 493.88, 587.33],
+      [220.0, 261.63, 329.63, 392.0],
+      [293.66, 349.23, 440.0, 523.25],
+      [392.0, 493.88, 587.33, 659.25],
+    ],
+    melody: [
+      783.99, 0, 659.25, 783.99, 987.77, 0, 880.0, 0,
+      659.25, 0, 523.25, 659.25, 783.99, 0, 0, 0,
+      880.0, 0, 1046.5, 880.0, 698.46, 0, 659.25, 0,
+      587.33, 783.99, 987.77, 0, 783.99, 0, 0, 0,
+    ],
+    percussion: true,
+    leadType: 'sine',
+  },
+  {
+    id: 'arcade_kawaii',
+    name: 'Arcade Kawaii Rush',
+    stepMs: 215, // ~139 BPM
+    chords: [
+      [261.63, 329.63, 392.0],
+      [392.0, 493.88, 587.33],
+      [220.0, 261.63, 329.63],
+      [349.23, 440.0, 523.25],
+    ],
+    melody: [
+      1046.5, 1318.5, 1567.98, 1318.5, 1046.5, 1567.98, 1318.5, 0,
+      1174.66, 1479.98, 1567.98, 1479.98, 1174.66, 987.77, 783.99, 0,
+      880.0, 1046.5, 1318.5, 1046.5, 880.0, 1318.5, 1046.5, 0,
+      698.46, 880.0, 1046.5, 1318.5, 1567.98, 0, 1318.5, 0,
+    ],
+    percussion: true,
+    leadType: 'triangle',
+  },
+];
+
 export class DreamyMusicPlayer {
   constructor() {
     this.ctx = null;
     this.masterGain = null;
     this.delayNode = null;
+    this.inputBus = null;
     this.isMuted = false;
     this.isStarted = false;
     this.loopTimer = null;
     this.stepIndex = 0;
+    this.trackIndex = 0;
+  }
 
-    // 80 BPM -> 16th note ~ 187.5 ms, 8th note ~ 375 ms
-    this.stepMs = 375;
-
-    // Dreamy cutecore progression: Fmaj9 -> Em7 -> Dm9 -> Cmaj9
-    this.chords = [
-      [349.23, 440.0, 523.25, 659.25, 783.99], // Fmaj9
-      [329.63, 392.0, 493.88, 587.33],         // Em7
-      [293.66, 349.23, 440.0, 523.25, 659.25], // Dm9
-      [261.63, 329.63, 392.0, 493.88, 587.33], // Cmaj9
-    ];
-
-    // Gentle pastel melody notes (Hz) across 32 eighth-note steps (0 = rest)
-    this.melody = [
-      1046.5, 0, 1318.5, 1174.66, 0, 880.0, 1046.5, 0,
-      987.77, 0, 1174.66, 987.77, 0, 783.99, 880.0, 0,
-      880.0, 0, 1046.5, 1318.5, 0, 1174.66, 1046.5, 0,
-      783.99, 0, 987.77, 1046.5, 0, 1318.5, 0, 0,
-    ];
+  getCurrentTrack() {
+    return MUSIC_TRACKS[this.trackIndex];
   }
 
   ensureContext() {
@@ -41,19 +124,17 @@ export class DreamyMusicPlayer {
     this.masterGain = this.ctx.createGain();
     this.masterGain.gain.value = this.isMuted ? 0 : 0.24;
 
-    // Warm low-pass filter so everything sounds cozy and rounded
     const warmthFilter = this.ctx.createBiquadFilter();
     warmthFilter.type = 'lowpass';
-    warmthFilter.frequency.value = 2600;
+    warmthFilter.frequency.value = 2800;
     warmthFilter.Q.value = 0.6;
 
-    // Soft stereo-feel echo
     this.delayNode = this.ctx.createDelay(1.0);
-    this.delayNode.delayTime.value = 0.36;
+    this.delayNode.delayTime.value = 0.34;
     const delayFeedback = this.ctx.createGain();
-    delayFeedback.gain.value = 0.28;
+    delayFeedback.gain.value = 0.26;
     const delayWet = this.ctx.createGain();
-    delayWet.gain.value = 0.24;
+    delayWet.gain.value = 0.22;
 
     this.delayNode.connect(delayFeedback);
     delayFeedback.connect(this.delayNode);
@@ -74,8 +155,27 @@ export class DreamyMusicPlayer {
     }
     if (this.isStarted) return;
     this.isStarted = true;
+    this._scheduleLoop();
+  }
+
+  _scheduleLoop() {
+    if (this.loopTimer) clearInterval(this.loopTimer);
+    const track = this.getCurrentTrack();
     this._tick();
-    this.loopTimer = window.setInterval(() => this._tick(), this.stepMs);
+    this.loopTimer = window.setInterval(() => this._tick(), track.stepMs);
+  }
+
+  setTrack(idx) {
+    this.trackIndex = ((idx % MUSIC_TRACKS.length) + MUSIC_TRACKS.length) % MUSIC_TRACKS.length;
+    this.stepIndex = 0;
+    if (this.isStarted) {
+      this._scheduleLoop();
+    }
+    return this.getCurrentTrack();
+  }
+
+  nextTrack() {
+    return this.setTrack(this.trackIndex + 1);
   }
 
   setMuted(muted) {
@@ -98,6 +198,39 @@ export class DreamyMusicPlayer {
     return this.isMuted;
   }
 
+  playSfx(type) {
+    if (this.isMuted) return;
+    this.ensureContext();
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+    const now = this.ctx.currentTime;
+
+    if (type === 'checkpoint') {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        this._playBellNote(f, now + i * 0.06, 0.35, 0.09, 'triangle');
+      });
+    } else if (type === 'bounce') {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(280, now);
+      osc.frequency.exponentialRampToValueAtTime(720, now + 0.18);
+      gain.gain.setValueAtTime(0.11, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(now);
+      osc.stop(now + 0.24);
+    } else if (type === 'win') {
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+        this._playBellNote(f, now + i * 0.08, 0.65, 0.11, 'triangle');
+      });
+    } else if (type === 'pop') {
+      this._playBellNote(880, now, 0.14, 0.08, 'sine');
+    } else if (type === 'miss') {
+      this._playBellNote(220, now, 0.22, 0.08, 'triangle');
+    }
+  }
+
   _tick() {
     if (!this.ctx || this.ctx.state !== 'running' || this.isMuted) {
       this.stepIndex = (this.stepIndex + 1) % 32;
@@ -106,24 +239,54 @@ export class DreamyMusicPlayer {
 
     const now = this.ctx.currentTime;
     const step = this.stepIndex;
+    const track = this.getCurrentTrack();
 
-    // Trigger soft pad chord every 8 steps (one bar)
     if (step % 8 === 0) {
-      const chordIdx = Math.floor(step / 8) % this.chords.length;
-      const chord = this.chords[chordIdx];
+      const chordIdx = Math.floor(step / 8) % track.chords.length;
+      const chord = track.chords[chordIdx];
       chord.forEach((freq, i) => {
-        // Slight gentle arpeggiated strum
-        this._playPadNote(freq * 0.5, now + i * 0.035, 2.9, 0.065);
+        this._playPadNote(freq * 0.5, now + i * 0.03, (track.stepMs / 1000) * 7.8, 0.055);
       });
     }
 
-    // Trigger soft music-box melody note
-    const melodyFreq = this.melody[step % this.melody.length];
+    const melodyFreq = track.melody[step % track.melody.length];
     if (melodyFreq > 0) {
-      this._playBellNote(melodyFreq, now, 1.1, 0.055);
+      this._playBellNote(melodyFreq, now, 0.85, 0.05, track.leadType);
+    }
+
+    if (track.percussion) {
+      if (step % 4 === 0) this._playSoftKick(now);
+      if (step % 4 === 2) this._playSoftHat(now);
     }
 
     this.stepIndex = (this.stepIndex + 1) % 32;
+  }
+
+  _playSoftKick(startTime) {
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(115, startTime);
+    osc.frequency.exponentialRampToValueAtTime(42, startTime + 0.12);
+    gain.gain.setValueAtTime(0.08, startTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.14);
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(startTime);
+    osc.stop(startTime + 0.16);
+  }
+
+  _playSoftHat(startTime) {
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(4200, startTime);
+    gain.gain.setValueAtTime(0.015, startTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.045);
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(startTime);
+    osc.stop(startTime + 0.05);
   }
 
   _playPadNote(freq, startTime, duration, peakGain) {
@@ -133,7 +296,6 @@ export class DreamyMusicPlayer {
 
     osc.type = 'sine';
     osc.frequency.setValueAtTime(freq, startTime);
-
     osc2.type = 'triangle';
     osc2.frequency.setValueAtTime(freq * 1.002, startTime);
 
@@ -141,7 +303,7 @@ export class DreamyMusicPlayer {
     subGain.gain.value = 0.25;
 
     gain.gain.setValueAtTime(0.0001, startTime);
-    gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.22);
+    gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.18);
     gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
 
     osc.connect(gain);
@@ -155,15 +317,15 @@ export class DreamyMusicPlayer {
     osc2.stop(startTime + duration + 0.05);
   }
 
-  _playBellNote(freq, startTime, duration, peakGain) {
+  _playBellNote(freq, startTime, duration, peakGain, wave = 'sine') {
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
 
-    osc.type = 'sine';
+    osc.type = wave;
     osc.frequency.setValueAtTime(freq, startTime);
 
     gain.gain.setValueAtTime(0.0001, startTime);
-    gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.025);
+    gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.02);
     gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
 
     osc.connect(gain);
