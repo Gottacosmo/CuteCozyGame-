@@ -1021,12 +1021,86 @@ export function buildObbyCourse(scene) {
   trophy.position.set(0, 13.0, -94.8);
   obbyGroup.add(trophy);
 
-  // Decorative floating pastel clouds around the obby sky
+  // Checkpoint Checkered Arches (CP 1..6)
+  checkpoints.forEach((cp, idx) => {
+    if (idx === 0) return;
+    const archGroup = new THREE.Group();
+    archGroup.position.set(cp.x, cp.y, cp.z);
+    const col = pinkColors[idx % pinkColors.length];
+    [-1.9, 1.9].forEach((px) => {
+      const colMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.12, 0.14, 3.0, 10),
+        plasticMat(0xffffff, 0.25)
+      );
+      colMesh.position.set(px, 1.5, 0);
+      const orb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.22, 10, 10),
+        new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.2 })
+      );
+      orb.position.set(px, 3.1, 0);
+      archGroup.add(colMesh, orb);
+    });
+    const banner = new THREE.Mesh(
+      new RoundedBoxGeometry(4.2, 0.36, 0.26, 2, 0.06),
+      new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.85 })
+    );
+    banner.position.set(0, 3.0, 0);
+    archGroup.add(banner);
+    obbyGroup.add(archGroup);
+  });
+
+  // Side Scenic Sky Hangout Decks with real Cozy Furniture
+  const obbySeats = [];
+  const obbyColliders = [];
+  [
+    { x: -6.2, y: 2.7, z: -33.0, furn: 'sofa_blush', rug: 'rug_babypink' },
+    { x: 6.2, y: 6.2, z: -57.5, furn: 'beanbag_lavender', rug: 'rug_lavender' },
+    { x: -6.5, y: 11.0, z: -93.0, furn: 'sofa_cream', rug: 'rug_blush' },
+  ].forEach((island, idx) => {
+    addPlatform({ x: island.x, y: island.y, z: island.z, w: 4.8, d: 4.8, color: 0xfff0f7 });
+    const rMesh = createFurnitureByType(island.rug);
+    rMesh.position.set(island.x, island.y + 0.01, island.z);
+    obbyGroup.add(rMesh);
+    const fMesh = createFurnitureByType(island.furn);
+    fMesh.position.set(island.x, island.y, island.z);
+    fMesh.rotation.y = island.x < 0 ? Math.PI / 2 : -Math.PI / 2;
+    obbyGroup.add(fMesh);
+    const prevS = obbySeats.length;
+    registerSeatsForItem({ uid: `obby-seat-${idx}`, type: island.furn, x: island.x, z: island.z, rotY: fMesh.rotation.y }, fMesh, obbySeats);
+    for (let s = prevS; s < obbySeats.length; s++) obbySeats[s].seatPos.y += island.y;
+    const lp = createFurnitureByType('floorlamp_blush');
+    lp.position.set(island.x + (island.x < 0 ? -1.4 : 1.4), island.y, island.z - 1.4);
+    obbyGroup.add(lp);
+  });
+
+  // Rotating Golden Star Crystals & Rainbow Guide Pillars along the course
+  const starMeshes = [];
+  for (let i = 0; i < 18; i++) {
+    const pz = -i * 5.2 - 3;
+    const py = i * 0.6 + 1.8;
+    const side = i % 2 === 0 ? -4.2 : 4.2;
+    const star = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.42, 0),
+      new THREE.MeshStandardMaterial({ color: 0xffe066, emissive: 0xffaa33, emissiveIntensity: 1.1 })
+    );
+    star.position.set(side * 0.7, py + 0.4, pz);
+    obbyGroup.add(star);
+    starMeshes.push(star);
+
+    const pillar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.16, 0.2, 2.4, 8),
+      new THREE.MeshStandardMaterial({ color: pinkColors[i % pinkColors.length], emissive: pinkColors[i % pinkColors.length], emissiveIntensity: 0.55 })
+    );
+    pillar.position.set(side * 1.45, py - 1.5, pz);
+    obbyGroup.add(pillar);
+  }
+
+  // Lush Fluffy Pastel Clouds framing the Sky Course (32 clouds)
   const cloudMat = plasticMat(0xffd6eb, 0.9, { emissive: 0xffa8ce, emissiveIntensity: 0.25 });
-  for (let i = 0; i < 14; i++) {
-    const c = new THREE.Mesh(new THREE.SphereGeometry(2.6 + (i % 3), 12, 10), cloudMat);
-    c.scale.set(1.6, 0.6, 1.2);
-    c.position.set((i % 2 === 0 ? -1 : 1) * (10 + (i % 4) * 3), (i % 5) * 2.5 - 2, -i * 7);
+  for (let i = 0; i < 32; i++) {
+    const c = new THREE.Mesh(new THREE.SphereGeometry(2.4 + (i % 4) * 0.65, 12, 10), cloudMat);
+    c.scale.set(1.7, 0.62, 1.25);
+    c.position.set((i % 2 === 0 ? -1 : 1) * (8 + (i % 5) * 3.2), (i % 6) * 2.2 - 2.5, -i * 3.2);
     obbyGroup.add(c);
   }
 
@@ -1038,8 +1112,8 @@ export function buildObbyCourse(scene) {
     group: obbyGroup,
     isHouse: false,
     isObby: true,
-    seats: [],
-    colliders: [],
+    seats: obbySeats,
+    colliders: obbyColliders,
     platforms,
     hazards,
     checkpoints,
@@ -1048,6 +1122,10 @@ export function buildObbyCourse(scene) {
     update(elapsed, dt) {
       trophy.rotation.y = elapsed * 1.4;
       trophy.position.y = 13.0 + Math.sin(elapsed * 2.2) * 0.25;
+      starMeshes.forEach((st, idx) => {
+        st.rotation.y = elapsed * 1.8 + idx;
+        st.position.y += Math.sin(elapsed * 2.4 + idx) * 0.004;
+      });
       sparkles.update(elapsed);
 
       for (const p of platforms) {

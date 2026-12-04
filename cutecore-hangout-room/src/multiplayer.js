@@ -364,7 +364,7 @@ export class MultiplayerClient {
   }
 
   joinServer(serverId) {
-    this._send({ type: 'join_room', roomId: serverId || 'sakura_pond' });
+    this._send({ type: 'join_room', roomId: serverId || 'lobby' });
   }
 
   createPublicServer(name, aesthetic = 'cutecore', mood = 'sunset') {
@@ -372,7 +372,7 @@ export class MultiplayerClient {
   }
 
   joinLobby() {
-    this._send({ type: 'join_room', roomId: 'sakura_pond' });
+    this._send({ type: 'join_room', roomId: 'lobby' });
   }
 
   joinHouseByCode(code) {

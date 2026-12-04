@@ -985,6 +985,320 @@ function addApartmentTower(parent, x, z, accentColor, apartmentZones, colliders)
   apartmentZones.push({ x, z: z + 6.8, radius: 4.5, label: 'Apartment Lobby & Visit Friends' });
 }
 
+function addCityBuilding(parent, { x, z, w = 9, h = 16, d = 9, bodyColor = '#e6eaf2', accentColor = '#ff8ec7', trimColor = '#ffffff', windowColor = '#ffe4f2', hasAwning = false, hasClock = false, colliders }) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+
+  const body = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 2, 0.12), mat(bodyColor, 0.45));
+  body.position.set(0, h / 2, 0);
+  body.castShadow = true;
+  body.receiveShadow = true;
+  g.add(body);
+
+  const roof = new THREE.Mesh(new RoundedBoxGeometry(w + 0.5, 0.5, d + 0.5, 2, 0.08), mat(accentColor, 0.35));
+  roof.position.set(0, h + 0.25, 0);
+  g.add(roof);
+
+  // Illuminated rooftop marquee & storefront entrance facing inward/road
+  const marquee = new THREE.Mesh(new RoundedBoxGeometry(w * 0.65, 0.65, 0.25, 2, 0.05), glowMat(accentColor, 1.3));
+  marquee.position.set(0, Math.min(h - 1.2, 4.6), d / 2 + 0.12);
+  g.add(marquee);
+
+  const door = new THREE.Mesh(new RoundedBoxGeometry(2.6, 3.0, 0.22, 2, 0.05), glowMat(windowColor, 0.85));
+  door.position.set(0, 1.5, d / 2 + 0.06);
+  g.add(door);
+
+  if (hasAwning) {
+    const awning = new THREE.Mesh(new RoundedBoxGeometry(w * 0.82, 0.28, 1.8, 2, 0.06), mat(accentColor, 0.4));
+    awning.position.set(0, 3.4, d / 2 + 0.85);
+    awning.rotation.x = 0.22;
+    g.add(awning);
+  }
+
+  // Front & Side Glowing Windows
+  const floors = Math.max(1, Math.floor((h - 3.6) / 3.1));
+  for (let fl = 0; fl < floors; fl++) {
+    const wy = 4.5 + fl * 3.0;
+    for (let cx = -1; cx <= 1; cx++) {
+      if (Math.abs(cx * (w * 0.28)) > w * 0.38) continue;
+      const win = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.4, 0.12), glowMat(windowColor, 0.72));
+      win.position.set(cx * (w * 0.28), wy, d / 2 + 0.05);
+      g.add(win);
+    }
+  }
+
+  if (hasClock) {
+    const spire = new THREE.Mesh(new THREE.ConeGeometry(w * 0.45, 5.5, 4), mat(accentColor, 0.4));
+    spire.rotation.y = Math.PI / 4;
+    spire.position.set(0, h + 3.0, 0);
+    g.add(spire);
+    [[0, 0, d / 2 + 0.14, 0], [0, 0, -d / 2 - 0.14, Math.PI], [w / 2 + 0.14, 0, 0, Math.PI / 2], [-w / 2 - 0.14, 0, 0, -Math.PI / 2]].forEach(([cx, _, cz, ry]) => {
+      const dial = new THREE.Mesh(new THREE.CircleGeometry(1.4, 20), glowMat('#fff6d6', 1.2));
+      dial.position.set(cx, h - 2.6, cz);
+      dial.rotation.y = ry;
+      g.add(dial);
+    });
+  }
+
+  parent.add(g);
+  if (colliders) colliders.push({ x, z, radius: Math.max(w, d) * 0.56 });
+  return g;
+}
+
+function addGazebo(parent, platforms, seats, colliders, { x, z, color = '#ffffff', accent = '#ff8ec7', edition = 'cream' }) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.6, 0.24, 16), mat(color, 0.5));
+  base.position.y = 0.12;
+  base.receiveShadow = true;
+  g.add(base);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 3.4, 8), mat(color, 0.45));
+    pil.position.set(Math.cos(a) * 2.8, 1.8, Math.sin(a) * 2.8);
+    g.add(pil);
+  }
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(3.8, 1.5, 6), mat(accent, 0.42));
+  roof.position.y = 4.25;
+  const pendant = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 10), glowMat('#ffe8a8', 1.8));
+  pendant.position.y = 3.25;
+  g.add(roof, pendant);
+  parent.add(g);
+
+  platforms.push({ x, y: 0.24, z, hw: 3.1, hd: 3.1, active: true });
+  placeOutdoorFurniture(parent, `coffeetable_${edition}`, x, z, 0, seats, colliders, 0.24, '-gaz');
+  placeOutdoorFurniture(parent, `beanbag_${edition}`, x - 1.5, z + 0.6, 0.9, seats, colliders, 0.24, '-gaz1');
+  placeOutdoorFurniture(parent, `beanbag_${edition}`, x + 1.5, z - 0.6, -2.1, seats, colliders, 0.24, '-gaz2');
+}
+
+function addBiomeRichEnrichment(parent, place, { seats, colliders, platforms, actionZones, animatedObjects, hasWater }) {
+  const isSafe = (px, pz, minClear = 2.5) => {
+    if (Math.hypot(px, pz - 7.2) < 4.5) return false;
+    if (Math.abs(px) < 4.5 && Math.abs(pz) < 4.5) return false;
+    for (const c of colliders) {
+      if (Math.hypot(px - c.x, pz - c.z) < (c.radius || 1.1) + minClear) return false;
+    }
+    return true;
+  };
+
+  const ed =
+    place.id === 'cyberpunk_city' ? 'cyber_cyan'
+    : place.id === 'nordic_pine' || place.id === 'winter_rink' ? 'warm_oak'
+    : place.id === 'cairo_oasis' ? 'cairo_sand'
+    : place.id === 'gothic_manor' ? 'gothic_velvet'
+    : place.id === 'space_outpost' ? 'space_chrome'
+    : place.id === 'kyoto_garden' || place.id === 'hot_springs' ? 'zen_sage'
+    : place.id === 'academia_quad' ? 'academia_oak'
+    : 'cream';
+
+  // 1. Pick clearest corner for a scenic Covered Gazebo Pavilion
+  const gazeboCandidates = [[-22, 22], [22, -22], [23, 21], [-23, -22], [0, 23], [-24, 2]];
+  for (const [gx, gz] of gazeboCandidates) {
+    if (isSafe(gx, gz, 3.8)) {
+      addGazebo(parent, platforms, seats, colliders, { x: gx, z: gz, accent: place.wallAccent || '#ff8ec7', edition: ed });
+      break;
+    }
+  }
+
+  // 2. Sculpted Biome Landmark Monument + Interactive Action
+  const monCandidates = [[0, -6], [-7, 11], [7, 11], [0, 17], [-12, 0], [12, 0]];
+  for (const [mx, mz] of monCandidates) {
+    if (isSafe(mx, mz, 2.8)) {
+      const mGroup = new THREE.Group();
+      mGroup.position.set(mx, 0, mz);
+      const step1 = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.3, 0.25, 16), mat('#e8e2dc', 0.55));
+      step1.position.y = 0.125;
+      const step2 = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.5, 0.35, 16), mat(place.wallAccent || '#ff8ec7', 0.45));
+      step2.position.y = 0.42;
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.56, 1.6, 12), mat('#ffffff', 0.35));
+      pillar.position.y = 1.35;
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.62, 0), glowMat(place.wallAccent || '#ff8ec7', 1.4));
+      gem.position.y = 2.65;
+      mGroup.add(step1, step2, pillar, gem);
+      parent.add(mGroup);
+      colliders.push({ x: mx, z: mz, radius: 1.9 });
+      animatedObjects.push((el) => {
+        gem.rotation.y = el * 1.4;
+        gem.position.y = 2.65 + Math.sin(el * 2.2) * 0.14;
+      });
+      actionZones.push({
+        id: `monument-${place.id}`,
+        x: mx,
+        z: mz,
+        radius: 3.4,
+        kind: 'stargaze',
+        label: `Touch ✨ ${place.name} Monument`,
+        cooldownSec: 12,
+        lastUsedAt: -999999,
+        onTrigger: () => ({
+          toast: `✨ Touched the ${place.name} Monument! (+2 ★)`,
+          rewardStars: 2,
+          pose: true,
+          sfx: 'checkpoint',
+        }),
+      });
+      break;
+    }
+  }
+
+  // 3. 16 Ornate Biome Lanterns / Festive Light Poles around perimeter & paths
+  let lampsPlaced = 0;
+  for (let i = 0; i < 64 && lampsPlaced < 16; i++) {
+    const a = i * 2.39996 + 0.15;
+    const rad = i % 2 === 0 ? 18.5 : 27.5;
+    const lx = Math.cos(a) * rad;
+    const lz = Math.sin(a) * rad;
+    if (!isSafe(lx, lz, 1.2)) continue;
+    addLampPost(parent, lx, lz, place.wallAccent || '#ffe4a8');
+    const baseRing = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 0.22, 10), mat(place.pathColor || '#d8d2cb', 0.6));
+    baseRing.position.set(lx, 0.11, lz);
+    parent.add(baseRing);
+    lampsPlaced++;
+  }
+
+  // 4. 28 Biome Environmental Props (Planter Boxes, Rocks, Hedges, Lily Pads / Crystals / Crates)
+  const isSciFi = ['cyberpunk_city', 'space_outpost', 'vaporwave_pier'].includes(place.id);
+  const isWinter = ['nordic_pine', 'winter_rink'].includes(place.id);
+  const propColors = isSciFi
+    ? ['#00e5ff', '#ff2e93', '#7898ff']
+    : isWinter
+    ? ['#ffffff', '#a8e0ff', '#5d8a68']
+    : ['#ff9ecb', '#ffe082', '#70d69b', '#b8a8ff'];
+
+  let propsPlaced = 0;
+  for (let i = 0; i < 72 && propsPlaced < 28; i++) {
+    const a = i * 2.39996 + 0.4;
+    const rad = 9.5 + (i % 9) * 3.1;
+    const px = Math.cos(a) * rad;
+    const pz = Math.sin(a) * rad;
+    if (!isSafe(px, pz, 1.15)) continue;
+
+    const pGroup = new THREE.Group();
+    pGroup.position.set(px, 0, pz);
+    const col = propColors[i % propColors.length];
+
+    if (i % 4 === 0) {
+      // Planter Bed with Blooming Bush
+      const box = new THREE.Mesh(new RoundedBoxGeometry(1.5, 0.42, 0.9, 2, 0.05), mat('#d9c2ad', 0.7));
+      box.position.y = 0.21;
+      const bush = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 8), mat(isSciFi ? '#2b3659' : '#58b366', 0.72));
+      bush.scale.set(1.2, 0.75, 0.9);
+      bush.position.y = 0.56;
+      const bloom = new THREE.Mesh(new THREE.SphereGeometry(0.18, 6, 6), glowMat(col, isSciFi ? 1.1 : 0.2));
+      bloom.position.set(0.25, 0.85, 0);
+      pGroup.add(box, bush, bloom);
+    } else if (i % 4 === 1) {
+      // Sculpted Rock / Crystal / Snowdrift Cluster
+      const r1 = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(0.62, 0),
+        mat(isWinter ? '#eef6fc' : isSciFi ? '#343c59' : '#858a94', 0.82)
+      );
+      r1.scale.set(1.25, 0.7, 1.0);
+      r1.position.y = 0.28;
+      const r2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.38, 0), glowMat(col, isSciFi ? 0.9 : 0.05));
+      r2.position.set(0.45, 0.2, 0.22);
+      pGroup.add(r1, r2);
+    } else if (i % 4 === 2) {
+      // Glowing Mini Bollard / Shrine Lantern / Crate Stack
+      const c1 = new THREE.Mesh(new RoundedBoxGeometry(0.75, 0.72, 0.75, 2, 0.05), mat(isSciFi ? '#1f2640' : '#b88354', 0.55));
+      c1.position.y = 0.36;
+      const c2 = new THREE.Mesh(new RoundedBoxGeometry(0.46, 0.46, 0.46, 2, 0.04), glowMat(col, 0.45));
+      c2.position.set(0.12, 0.95, 0);
+      c2.rotation.y = 0.4;
+      pGroup.add(c1, c2);
+    } else {
+      // Ornate Garden Hedge / Sign Marker / Bollard Post
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 1.1, 8), mat('#ffffff', 0.4));
+      post.position.y = 0.55;
+      const top = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 8), glowMat(col, 0.75));
+      top.position.y = 1.18;
+      pGroup.add(post, top);
+    }
+    parent.add(pGroup);
+    propsPlaced++;
+  }
+
+  // 5. Water Surface Floating Lily Pads / Glow Buoys (if water present) OR Extra Sculpture Hedge Ring
+  if (hasWater) {
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const lx = -16 + Math.cos(a) * (4.2 + (i % 3) * 1.9);
+      const lz = -13 + Math.sin(a) * (4.2 + (i % 3) * 1.9);
+      const pad = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.65, 0.65, 0.06, 12),
+        mat(isWinter ? '#dff3ff' : isSciFi ? '#ff71ce' : '#5ac974', 0.45)
+      );
+      pad.position.set(lx, 0.14, lz);
+      const bud = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), glowMat(place.wallAccent || '#ffb8da', 0.9));
+      bud.position.set(lx, 0.25, lz);
+      parent.add(pad, bud);
+    }
+  } else {
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const rx = Math.cos(a) * 32;
+      const rz = Math.sin(a) * 32;
+      if (!isSafe(rx, rz, 1.2)) continue;
+      const hedge = new THREE.Mesh(new RoundedBoxGeometry(2.6, 0.95, 0.9, 2, 0.1), mat(isSciFi ? '#232b47' : '#57ab60', 0.7));
+      hedge.position.set(rx, 0.47, rz);
+      hedge.rotation.y = a + Math.PI / 2;
+      parent.add(hedge);
+    }
+  }
+
+  // 6. Extra Cozy Rest Benches + Bonus Interactive Star Cache
+  let benchesAdded = 0;
+  for (const [bx, bz, rot] of [[-8.5, 16, 0.2], [8.5, 16, -0.2], [-22, -6, 1.57], [22, 6, -1.57]]) {
+    if (benchesAdded < 3 && isSafe(bx, bz, 1.8)) {
+      addBench(parent, bx, bz, rot, place.wallAccent || '#ff9ecb', '#ffffff', seats, colliders);
+      benchesAdded++;
+    }
+  }
+
+  // Bonus Spinning Star Cache Collectible in an open pocket
+  for (const [sx, sz] of [[19, -20], [-19, 19], [20, 19], [-20, -19], [8, -15]]) {
+    if (isSafe(sx, sz, 2.0)) {
+      const starMesh = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.55, 0),
+        glowMat('#ffe066', 1.6)
+      );
+      starMesh.position.set(sx, 1.25, sz);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.2, 24), glowMat('#ffe066', 1.1));
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(sx, 0.04, sz);
+      parent.add(starMesh, ring);
+
+      let starReadyAt = 0;
+      animatedObjects.push((el) => {
+        const up = performance.now() >= starReadyAt;
+        starMesh.scale.setScalar(up ? 1.0 : 0.2);
+        starMesh.rotation.y = el * 2.1;
+        starMesh.position.y = 1.25 + Math.sin(el * 2.8) * 0.18;
+      });
+      actionZones.push({
+        id: `starcache-${place.id}`,
+        x: sx,
+        z: sz,
+        radius: 2.8,
+        kind: 'pick_fruit',
+        label: 'Collect ⭐ Hidden World Star',
+        cooldownSec: 20,
+        lastUsedAt: -999999,
+        onTrigger: () => {
+          starReadyAt = performance.now() + 20000;
+          return {
+            toast: `⭐ Found the ${place.name} Hidden Star! (+3 ★)`,
+            rewardStars: 3,
+            holdItem: 'gem',
+            sfx: 'win',
+          };
+        },
+      });
+      break;
+    }
+  }
+}
+
 /**
  * Builds any of the 21 Giant Outdoor Open-World Places (84 x 84), each with
  * bespoke terrain, furnished hangout decks, grass/flowers/fruit orchards,
@@ -1029,6 +1343,98 @@ export function buildOutdoorPlace(scene, placeId) {
   };
 
   switch (place.id) {
+    case 'lobby': {
+      // Grand Open-Space House-Styled Atrium (Open Sky overhead, pastel trim perimeter & 4 full furnished rooms!)
+      const floorTile = new THREE.Mesh(new RoundedBoxGeometry(64, 0.16, 64, 2, 0.06), mat('#fff6f0', 0.45));
+      floorTile.position.set(0, 0.08, 0);
+      floorTile.receiveShadow = true;
+      group.add(floorTile);
+
+      // House-style Pastel Border Trim & Low Open Courtyard Balustrades
+      const trimBorder = new THREE.Mesh(new THREE.BoxGeometry(64.4, 0.24, 64.4), mat('#ffffff', 0.3));
+      trimBorder.position.set(0, 0.04, 0);
+      group.add(trimBorder);
+      [[-31.8, 0, 0.4, 64], [31.8, 0, 0.4, 64], [0, -31.8, 64, 0.4], [0, 31.8, 64, 0.4]].forEach(([bx, bz, bw, bd]) => {
+        const rail = new THREE.Mesh(new RoundedBoxGeometry(bw, 0.9, bd, 2, 0.05), mat('#f9d0e2', 0.4));
+        rail.position.set(bx, 0.45, bz);
+        group.add(rail);
+      });
+      for (let i = -3; i <= 3; i++) {
+        [[-31.6, i * 10], [31.6, i * 10], [i * 10, -31.6], [i * 10, 31.6]].forEach(([px, pz]) => {
+          const col = new THREE.Mesh(new THREE.BoxGeometry(0.75, 4.2, 0.75), mat('#ffffff', 0.3));
+          col.position.set(px, 2.1, pz);
+          const orb = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), glowMat('#ff8ec7', 1.5));
+          orb.position.set(px, 4.4, pz);
+          group.add(col, orb);
+        });
+      }
+
+      // Glowing Central Atrium Reflecting Pool & Lotus Fountain
+      waterMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(5.6, 5.6, 0.14, 32),
+        new THREE.MeshPhysicalMaterial({ color: '#70e0eb', transparent: true, opacity: 0.8, roughness: 0.08 })
+      );
+      waterMesh.position.set(0, 0.14, -3.5);
+      group.add(waterMesh);
+
+      // House Zone 1 (NW): Cozy Living Room Lounge Deck
+      addHangoutDeck(group, platforms, seats, colliders, {
+        x: -14, z: -13, w: 12.0, d: 10.0, deckColor: '#f5dec9', trimColor: '#ff9ecb',
+        items: [
+          { type: 'rug_babypink', dx: 0, dz: 0, rotY: 0 },
+          { type: 'sectional_blush', dx: -2.0, dz: -2.0, rotY: 0.15 },
+          { type: 'coffeetable_cream', dx: -0.4, dz: 0.5, rotY: 0 },
+          { type: 'fireplace_cream', dx: 3.6, dz: -1.8, rotY: -1.57 },
+          { type: 'tvstand_blush', dx: 3.6, dz: 2.0, rotY: -1.57 },
+          { type: 'armchair_lavender', dx: -3.2, dz: 2.2, rotY: 0.9 },
+          { type: 'indoor_tree_blush', dx: -4.6, dz: -3.4, rotY: 0 },
+          { type: 'floorlamp_blush', dx: 4.4, dz: -3.4, rotY: 0 },
+        ],
+      });
+
+      // House Zone 2 (NE): Open Kitchenette & Boba Bar Deck
+      addHangoutDeck(group, platforms, seats, colliders, {
+        x: 14, z: -13, w: 12.0, d: 10.0, deckColor: '#f5dec9', trimColor: '#d8c2ff',
+        items: [
+          { type: 'rug_cream', dx: 0, dz: 0, rotY: 0 },
+          { type: 'kitchenette_cream', dx: -2.6, dz: -3.0, rotY: 0 },
+          { type: 'fridge_cream', dx: 1.5, dz: -3.0, rotY: 0 },
+          { type: 'bobacounter_blush', dx: 2.2, dz: 1.6, rotY: Math.PI },
+          { type: 'diningtable_warm_oak', dx: -2.4, dz: 1.6, rotY: 0 },
+          { type: 'diningchair_peach', dx: -4.0, dz: 1.6, rotY: 1.57 },
+          { type: 'diningchair_peach', dx: -0.8, dz: 1.6, rotY: -1.57 },
+        ],
+      });
+
+      // House Zone 3 (SW): Bedroom, Vanity & Reading Sanctuary
+      addHangoutDeck(group, platforms, seats, colliders, {
+        x: -14, z: 12, w: 11.2, d: 9.2, deckColor: '#f7dce8', trimColor: '#ff8ec7',
+        items: [
+          { type: 'rug_lavender', dx: 0, dz: 0, rotY: 0 },
+          { type: 'canopybed_blush', dx: -2.5, dz: -1.8, rotY: 0 },
+          { type: 'vanity_blush', dx: 3.0, dz: -2.2, rotY: -0.4 },
+          { type: 'bookshelf_cream', dx: 3.4, dz: 2.2, rotY: -1.57 },
+          { type: 'eggchair_cream', dx: -3.4, dz: 2.4, rotY: 0.8 },
+          { type: 'beanbag_bubblegum', dx: 0.4, dz: 2.6, rotY: 3.0 },
+        ],
+      });
+
+      // Interactive Lobby Features: Music Stage, Arcade Hall, Snack Bar, Bounce Pad, Orchard, Telescope & Arrows
+      addMusicStage(group, platforms, animatedObjects, actionZones, colliders, { x: 14, z: 12, mode: 'piano', accent: '#ff8ec7', edition: 'blush' });
+      addArcadePod(group, animatedObjects, actionZones, colliders, { x: 16, z: 2.5, rotY: -1.57, accent: '#ff5eb8' });
+      addSnackStand(group, actionZones, seats, colliders, { x: -16, z: 1.5, rotY: 1.57, awningColor: '#ff8ec7', emoji: '🧋', itemName: 'Lobby Berry Boba' });
+      addBouncePad(group, platforms, animatedObjects, { x: 0, z: 17.5, radius: 2.0, color: '#ff5eb8', bounceVel: 12.2 });
+      addBoostStrip(group, platforms, animatedObjects, { x: 0, z: -15, w: 3.4, d: 8.5, color: '#ff8ec7' });
+      addFruitHarvestZone(group, animatedObjects, actionZones, colliders, { x: -24, z: -24, treeStyle: 'sakura', fruitColor: '#ff427b', fruitEmoji: '🍒', fruitName: 'Atrium Cherries' });
+      addTelescopeStation(group, animatedObjects, actionZones, colliders, { x: 24, z: -24, rotY: -0.6 });
+      addDirectionSign(group, 4.2, 6.2, -0.3, [
+        { label: 'Lounge', color: '#ffe0ef', tipColor: '#ff5eb8', dir: -1 },
+        { label: 'Arcade', color: '#e3f7ff', tipColor: '#00bcd4', dir: 1 },
+      ], colliders);
+      addGrassAndFlowers(group, 50, 12, 29, '#6fc977', ['#ffb8da', '#ffffff', '#ffe875']);
+      break;
+    }
+
     case 'sakura_pond': {
       addPath(0, 8, 5.2, 34, '#f7e6df');
       addPath(0, -10, 44, 4.6, '#f7e6df');
@@ -1070,29 +1476,55 @@ export function buildOutdoorPlace(scene, placeId) {
     }
 
     case 'city_market': {
-      // Asphalt city boulevard + crosswalk stripes
-      addPath(0, 0, 12, 76, '#363b47');
-      addPath(0, 0, 76, 12, '#363b47');
+      // Sunset City with 10 Distinct Named Buildings & Bustling Avenues!
+      addPath(0, 0, 11.5, 78, '#343844');
+      addPath(0, 0, 78, 11.5, '#343844');
       for (let i = -3; i <= 3; i++) {
-        const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.05, 3.2), mat('#f2f4f8', 0.5));
-        stripe.position.set(i * 1.8, 0.03, 9.5);
-        group.add(stripe);
+        const s1 = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.05, 3.0), mat('#f2f4f8', 0.5));
+        s1.position.set(i * 1.6, 0.03, 9.2);
+        const s2 = s1.clone();
+        s2.position.z = -9.2;
+        group.add(s1, s2);
       }
-      // Tall skyscraper facades
-      [[-26, 22, -24], [26, 24, -22], [-26, 18, 22], [26, 20, 22]].forEach(([bx, bh, bz], idx) => {
-        const b = new THREE.Mesh(new RoundedBoxGeometry(10, bh, 10, 2, 0.1), mat(idx % 2 === 0 ? '#dce2ed' : '#c9d2e3', 0.4));
-        b.position.set(bx, bh / 2, bz);
-        group.add(b);
-        colliders.push({ x: bx, z: bz, radius: 5.8 });
-      });
 
-      addGroceryStoreBuilding(group, 15, -15, '#ff6eb4', groceryZones, colliders);
-      addArcadePod(group, animatedObjects, actionZones, colliders, { x: -14, z: -13, rotY: 0.4, accent: '#ff70b3' });
-      addSnackStand(group, actionZones, seats, colliders, { x: -14, z: 12, rotY: -0.5, awningColor: '#ff8ec7', emoji: '🧋', itemName: 'City Milk Tea' });
+      // 1. Fresh Grocery Market (working store!)
+      addGroceryStoreBuilding(group, 15, -14, '#ff6eb4', groceryZones, colliders);
+      // 2. Cyber-Pink Arcade Hall
+      addCityBuilding(group, { x: -16, z: -15, w: 10, h: 14, d: 9, bodyColor: '#1f243b', accentColor: '#ff5eb8', windowColor: '#75e8ff', hasAwning: true, colliders });
+      addArcadePod(group, animatedObjects, actionZones, colliders, { x: -10, z: -12, rotY: 0.7, accent: '#ff5eb8' });
+      // 3. Rosy Boba & Pastry Cafe
+      addCityBuilding(group, { x: -16, z: 14, w: 9.5, h: 10, d: 8.5, bodyColor: '#fff2f7', accentColor: '#ff8ec7', windowColor: '#ffe0ec', hasAwning: true, colliders });
+      addSnackStand(group, actionZones, seats, colliders, { x: -10.5, z: 11, rotY: 0.7, awningColor: '#ff8ec7', emoji: '🧋', itemName: 'City Milk Tea' });
+      // 4. CozyVerse Grand Hotel
+      addCityBuilding(group, { x: -29, z: -26, w: 11, h: 26, d: 10, bodyColor: '#f7e6ee', accentColor: '#d870a8', windowColor: '#fff0c4', hasAwning: true, colliders });
+      // 5. Skyline Residences Tower
+      addCityBuilding(group, { x: 29, z: -26, w: 10, h: 23, d: 9.5, bodyColor: '#dce6f2', accentColor: '#7c9ce0', windowColor: '#dff4ff', colliders });
+      // 6. City Public Library
+      addCityBuilding(group, { x: -29, z: 25, w: 10, h: 12, d: 9, bodyColor: '#e8dfd5', accentColor: '#b87d63', windowColor: '#fff5d6', hasAwning: true, colliders });
+      addMusicStage(group, platforms, animatedObjects, actionZones, colliders, { x: -29, z: 16, mode: 'piano', accent: '#b87d63', edition: 'cream' });
+      // 7. Starlight Music & DJ Club
+      addCityBuilding(group, { x: 29, z: 24, w: 10, h: 15, d: 9, bodyColor: '#26213b', accentColor: '#00e5ff', windowColor: '#ff71ce', colliders });
+      // 8. Pastel Fashion Boutique
+      addCityBuilding(group, { x: 28, z: -9, w: 9, h: 11, d: 8, bodyColor: '#ffd9ec', accentColor: '#ff52a3', windowColor: '#ffffff', hasAwning: true, colliders });
+      // 9. Sunny Pet Care Salon
+      addCityBuilding(group, { x: -29, z: -9, w: 9, h: 9.5, d: 8, bodyColor: '#d4f5e9', accentColor: '#48b89f', windowColor: '#ffffff', hasAwning: true, colliders });
+      // 10. Grand City Clocktower
+      addCityBuilding(group, { x: 0, z: -28, w: 8.5, h: 28, d: 8.5, bodyColor: '#c9d4e3', accentColor: '#f2b84b', windowColor: '#ffe9b8', hasClock: true, colliders });
+
+      // Traffic Signals at Intersection + City Boost Taxi Lane + Bounce Plaza
+      [[-6.5, -6.5], [6.5, -6.5], [-6.5, 6.5], [6.5, 6.5]].forEach(([tx, tz], idx) => {
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 3.8, 8), mat('#2d313b', 0.4));
+        pole.position.set(tx, 1.9, tz);
+        const light = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.9, 0.4), glowMat(idx % 2 === 0 ? '#66f2a2' : '#ff5c7a', 1.5));
+        light.position.set(tx, 3.5, tz);
+        group.add(pole, light);
+      });
+      addBoostStrip(group, platforms, animatedObjects, { x: 0, z: -12, w: 3.2, d: 9.0, color: '#00e5ff' });
+      addBouncePad(group, platforms, animatedObjects, { x: 0, z: 16, radius: 1.8, color: '#ff6eb4', bounceVel: 12.2 });
 
       // Urban Pocket Park Hangout Deck
       addHangoutDeck(group, platforms, seats, colliders, {
-        x: 14, z: 13, w: 8.8, d: 7.0, deckColor: '#d9d4ce', trimColor: '#585c69',
+        x: 15, z: 13, w: 8.8, d: 7.0, deckColor: '#d9d4ce', trimColor: '#585c69',
         items: [
           { type: 'rug_slate_min', dx: 0, dz: 0, rotY: 0 },
           { type: 'sofa_mint', dx: -1.2, dz: -1.7, rotY: 0 },
@@ -1101,7 +1533,7 @@ export function buildOutdoorPlace(scene, placeId) {
           { type: 'indoor_tree_warm_oak', dx: -3.2, dz: 2.1, rotY: 0 },
         ],
       });
-      addDirectionSign(group, 5.2, 5.2, -0.3, [
+      addDirectionSign(group, 4.8, 5.2, -0.3, [
         { label: 'Grocery', color: '#ffd9ec', tipColor: '#ff4f9e', dir: 1 },
         { label: 'Arcade', color: '#d6f5ff', tipColor: '#00bcd4', dir: -1 },
       ], colliders);
@@ -1755,6 +2187,15 @@ export function buildOutdoorPlace(scene, placeId) {
       break;
     }
   }
+
+  addBiomeRichEnrichment(group, place, {
+    seats,
+    colliders,
+    platforms,
+    actionZones,
+    animatedObjects,
+    hasWater: Boolean(waterMesh),
+  });
 
   return {
     group,

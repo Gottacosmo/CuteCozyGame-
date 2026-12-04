@@ -176,10 +176,10 @@ function wireOutdoorCallbacks(rd) {
   };
 }
 
-// Initial Outdoor World ('sakura_pond'), Roblox Avatar & Pet
-let roomData = buildOutdoorPlace(scene, 'sakura_pond');
+// Initial Outdoor World ('lobby'), Roblox Avatar & Pet
+let roomData = buildOutdoorPlace(scene, 'lobby');
 wireOutdoorCallbacks(roomData);
-applyPlaceLighting(getPlace('sakura_pond'));
+applyPlaceLighting(getPlace('lobby'));
 
 let isHouseOwner = false;
 let decorateMode = false;

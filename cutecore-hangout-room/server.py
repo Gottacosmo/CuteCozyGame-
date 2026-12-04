@@ -50,8 +50,9 @@ houses = {}  # code -> house_dict
 
 servers_lock = threading.Lock()
 public_servers = {
+    'lobby': {'id': 'lobby', 'name': 'CozyVerse Grand Lobby', 'aesthetic': 'cutecore', 'mood': 'sunset', 'maxPlayers': 40, 'isOfficial': True},
     'sakura_pond': {'id': 'sakura_pond', 'name': 'Sakura River & Pond', 'aesthetic': 'cutecore', 'mood': 'sunset', 'maxPlayers': 30, 'isOfficial': True},
-    'city_market': {'id': 'city_market', 'name': 'Sunset City & Grocery', 'aesthetic': 'minimalist', 'mood': 'minimalist', 'maxPlayers': 30, 'isOfficial': True},
+    'city_market': {'id': 'city_market', 'name': 'Sunset City (10 Buildings)', 'aesthetic': 'minimalist', 'mood': 'minimalist', 'maxPlayers': 30, 'isOfficial': True},
     'apartments': {'id': 'apartments', 'name': 'Skyline Apartments', 'aesthetic': 'cutecore', 'mood': 'sunset', 'maxPlayers': 30, 'isOfficial': True},
     'cairo_oasis': {'id': 'cairo_oasis', 'name': 'Cairo Oasis & Pyramids', 'aesthetic': 'cairo', 'mood': 'cairo', 'maxPlayers': 30, 'isOfficial': True},
     'tropical_beach': {'id': 'tropical_beach', 'name': 'Tropical Sunset Beach', 'aesthetic': 'tropical', 'mood': 'tropical', 'maxPlayers': 30, 'isOfficial': True},
@@ -724,7 +725,7 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
             'player': {
                 'id': client_id,
                 'name': default_name,
-                'roomId': 'sakura_pond',
+                'roomId': 'lobby',
                 'pos': [0, 0, 7.2],
                 'rotY': 3.14159,
                 'anim': 'idle',
@@ -739,7 +740,7 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
             existing_players = [
                 c['player']
                 for cid, c in clients.items()
-                if cid != client_id and c['player']['roomId'] == 'sakura_pond'
+                if cid != client_id and c['player']['roomId'] == 'lobby'
             ]
             clients[client_id] = entry
 
@@ -747,8 +748,8 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
             send_to_client(entry, {
                 'type': 'welcome',
                 'id': client_id,
-                'roomId': 'sakura_pond',
-                'serverInfo': public_servers['sakura_pond'],
+                'roomId': 'lobby',
+                'serverInfo': public_servers['lobby'],
                 'servers': get_servers_snapshot(),
                 'myHouse': house,
                 'players': existing_players,

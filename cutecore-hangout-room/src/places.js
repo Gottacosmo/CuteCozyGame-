@@ -1,8 +1,25 @@
 /**
- * Registry of 22 Giant Outdoor & Open-World Places + Aesthetics.
+ * Registry of 23 Open-World Places + Lobby.
  */
 
 export const PLACES = [
+  {
+    id: 'lobby',
+    name: 'CozyVerse Grand Lobby',
+    category: 'Modern & Chill',
+    desc: 'Bright open-space house-styled atrium where everyone starts—lounges, cafe, arcade & portals!',
+    groundColor: '#f5e4d8',
+    pathColor: '#ffeef6',
+    waterColor: '#75d6f2',
+    wallAccent: '#ff8ec7',
+    scenery: 'lobby',
+    skyTop: '#7cb5ff',
+    skyMid: '#ffb8db',
+    skyHorizon: '#ffe4c9',
+    fogHex: '#ffe3ef',
+    sunHex: '#ffe8d6',
+    ambientHex: '#ffe3ee',
+  },
   {
     id: 'sakura_pond',
     name: 'Sakura River & Pond',
@@ -23,9 +40,9 @@ export const PLACES = [
   },
   {
     id: 'city_market',
-    name: 'Sunset City & Grocery',
+    name: 'Sunset City (10 Buildings)',
     category: 'City & Shopping',
-    desc: 'Bustling outdoor city streets with a working Grocery Market to buy food!',
+    desc: 'Bustling 10-building metropolis with Grocery Market, Arcade, Bakery Cafe, Clocktower & Hotel!',
     groundColor: '#8d929e',
     pathColor: '#d8dbe2',
     waterColor: null,

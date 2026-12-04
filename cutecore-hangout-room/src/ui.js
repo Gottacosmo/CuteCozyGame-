@@ -595,7 +595,7 @@ export function setupUI({
   });
 
   let cachedServers = [];
-  let activeRoomId = 'sakura_pond';
+  let activeRoomId = 'lobby';
   let activePlaceCategory = 'All';
   let placeSearchQuery = '';
   const PLACE_CATS = ['All', 'Nature & Fishing', 'City & Shopping', 'World Travel', 'Sci-Fi & Retro', 'Modern & Chill', 'Games & Fun'];
