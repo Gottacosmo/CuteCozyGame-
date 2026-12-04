@@ -1131,8 +1131,10 @@ export function setupUI({
 
   function refreshAvatarUI() {
     nameInput.value = character.displayName;
+    petNameInput.value = pet.state.name || 'Mochi';
     renderObjMenu();
     renderAvatarControls();
+    renderPetControls();
   }
 
   return {

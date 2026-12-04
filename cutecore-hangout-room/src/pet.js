@@ -83,6 +83,14 @@ export class CutePet {
     return { ...this.state };
   }
 
+  applySerializableState(data) {
+    if (!data) {
+      this.setState({ species: 'none' });
+      return;
+    }
+    this.setState(data);
+  }
+
   _rebuild() {
     while (this.root.children.length > 0) {
       this.root.remove(this.root.children[0]);
