@@ -1,4 +1,4 @@
-import { CUSTOMIZATION_OPTIONS, PREMADE_OBJ_AVATARS } from './character.js';
+import { CUSTOMIZATION_OPTIONS, PREMADE_OBJ_AVATARS, MAX_AVATAR_OBJ_BYTES } from './character.js';
 import { PET_OPTIONS } from './pet.js';
 import {
   FURNITURE_CATALOG,
@@ -288,7 +288,10 @@ export function setupUI({
       clearTexBtn.classList.toggle('hidden', !character.state.customObjTexUrl);
     }
     if (statusEl && activeId === 'custom_obj' && character.state.customObjText) {
-      statusEl.textContent = `Custom .OBJ active (${Math.round(character.state.customObjText.length / 1024)} KB)`;
+      const kb = Math.round(character.state.customObjText.length / 1024);
+      statusEl.textContent = kb >= 1024
+        ? `Custom .OBJ active (${(character.state.customObjText.length / (1024 * 1024)).toFixed(2)} MB)`
+        : `Custom .OBJ active (${kb} KB)`;
     }
   }
 
@@ -300,9 +303,18 @@ export function setupUI({
   objFileInput?.addEventListener('change', (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
+    if (file.size > MAX_AVATAR_OBJ_BYTES) {
+      showToast('Uploaded .OBJ must be 3 MB or smaller!', 3800);
+      objFileInput.value = '';
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       const objText = String(reader.result || '');
+      if (objText.length > MAX_AVATAR_OBJ_BYTES) {
+        showToast('Uploaded .OBJ exceeds the 3 MB limit!', 3800);
+        return;
+      }
       character.applyCustomization({
         objModelId: 'custom_obj',
         customObjText: objText,
@@ -310,9 +322,7 @@ export function setupUI({
       });
       renderObjMenu();
       showToast(`Loaded custom avatar: ${file.name}!`);
-      if (objText.length > 480000) {
-        showToast('Loaded locally (over 480 KB, too large to stream to others).', 3600);
-      } else if (onAvatarChanged) {
+      if (onAvatarChanged) {
         window.setTimeout(() => onAvatarChanged(), 60);
       }
     };

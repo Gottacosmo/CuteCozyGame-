@@ -307,7 +307,7 @@ def ws_read_frame(conn: socket.socket):
     elif length == 127:
         (length,) = struct.unpack('!Q', recv_exact(conn, 8))
 
-    if length > 6 * 1024 * 1024:
+    if length > 8 * 1024 * 1024:
         raise ValueError('Frame too large')
 
     mask_key = recv_exact(conn, 4) if masked else None
@@ -398,7 +398,7 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _read_json_body(self, max_bytes: int = 8 * 1024 * 1024) -> dict:
+    def _read_json_body(self, max_bytes: int = 10 * 1024 * 1024) -> dict:
         try:
             length = int(self.headers.get('Content-Length', '0'))
         except ValueError:

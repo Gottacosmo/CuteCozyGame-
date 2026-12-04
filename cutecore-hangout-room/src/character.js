@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { loadObjAvatarRig, PREMADE_OBJ_AVATARS } from './objAvatar.js';
 
+export const MAX_AVATAR_OBJ_BYTES = 3 * 1024 * 1024;
 export { PREMADE_OBJ_AVATARS };
 
 export const CUSTOMIZATION_OPTIONS = {
@@ -1466,8 +1467,8 @@ export class RobloxAvatar {
       copy.customObjText = null;
       copy.customObjTexUrl = null;
     } else {
-      if (copy.customObjText && copy.customObjText.length > 480000) copy.customObjText = null;
-      if (copy.customObjTexUrl && copy.customObjTexUrl.length > 220000) copy.customObjTexUrl = null;
+      if (copy.customObjText && copy.customObjText.length > MAX_AVATAR_OBJ_BYTES) copy.customObjText = null;
+      if (copy.customObjTexUrl && copy.customObjTexUrl.length > 1024 * 1024) copy.customObjTexUrl = null;
     }
     return copy;
   }

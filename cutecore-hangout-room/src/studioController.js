@@ -566,6 +566,7 @@ export function setupPlaceStudio({
 
   function open(specToEdit = null) {
     studioOpen = true;
+    document.body.classList.add('in-studio');
     if (specToEdit) draftSpec = normalizePlaceSpec(specToEdit);
     studioPageEl.classList.remove('hidden');
     onEnterStudio();
@@ -588,6 +589,7 @@ export function setupPlaceStudio({
     studioOpen = false;
     isSculpting = false;
     brushCursor.visible = false;
+    document.body.classList.remove('in-studio');
     studioPageEl.classList.add('hidden');
     controls.mouseButtons = {
       LEFT: THREE.MOUSE.ROTATE,
