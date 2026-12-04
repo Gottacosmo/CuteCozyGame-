@@ -1725,7 +1725,7 @@ export class RobloxAvatar {
       if (this.root.position.y < -6 && obbyCallbacks && obbyCallbacks.onFall) {
         obbyCallbacks.onFall();
       }
-    } else if (Array.isArray(roomData.platforms) && roomData.platforms.length > 0) {
+    } else if ((Array.isArray(roomData.platforms) && roomData.platforms.length > 0) || roomData.groundHeightAt) {
       const prevY = this.root.position.y;
       this.velocityY -= 16.8 * gravScale * dt;
       const nextY = prevY + this.velocityY * dt;
@@ -1736,7 +1736,7 @@ export class RobloxAvatar {
       let landedPlat = null;
       let highestY = baseFloor;
 
-      for (const p of roomData.platforms) {
+      for (const p of (roomData.platforms || [])) {
         if (p.active === false) continue;
         const margin = 0.24;
         if (

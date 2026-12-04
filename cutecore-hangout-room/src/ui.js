@@ -51,6 +51,11 @@ export function setupUI({
   onObbyExit,
   onBuyGrocery,
   onHoldGrocery,
+  onOpenPlaceStudio,
+  onAuthLogin,
+  onAuthRegister,
+  onAuthLogout,
+  onAccountSaveNow,
 }) {
   const panels = [
     document.getElementById('customizer-panel'),
@@ -1036,12 +1041,115 @@ export function setupUI({
   const starsCountEl = document.getElementById('stars-count');
   function setStarsCount(n) { starsCountEl.textContent = String(n); }
 
+  // ACCOUNT MODAL & PLACE STUDIO TRIGGER
+  document.getElementById('open-place-studio-btn')?.addEventListener('click', () => {
+    panels.forEach((p) => p && p.classList.add('collapsed'));
+    if (onOpenPlaceStudio) onOpenPlaceStudio();
+  });
+
+  const accountModal = document.getElementById('account-modal');
+  const accountBtnLabel = document.getElementById('account-btn-label');
+  const accountSignedOutView = document.getElementById('account-signed-out-view');
+  const accountSignedInView = document.getElementById('account-signed-in-view');
+  const authUsernameInput = document.getElementById('auth-username-input');
+  const authPasswordInput = document.getElementById('auth-password-input');
+  const authErrorEl = document.getElementById('auth-error-msg');
+  const accountUsernameDisplay = document.getElementById('account-username-display');
+
+  function setAuthError(msg) {
+    if (!authErrorEl) return;
+    if (!msg) {
+      authErrorEl.classList.add('hidden');
+      authErrorEl.textContent = '';
+    } else {
+      authErrorEl.textContent = msg;
+      authErrorEl.classList.remove('hidden');
+    }
+  }
+
+  function setAccountState(acc) {
+    if (acc && acc.username) {
+      accountBtnLabel.textContent = acc.displayName || acc.username;
+      accountUsernameDisplay.textContent = acc.displayName || acc.username;
+      accountSignedOutView.classList.add('hidden');
+      accountSignedInView.classList.remove('hidden');
+    } else {
+      accountBtnLabel.textContent = 'Sign In';
+      accountSignedOutView.classList.remove('hidden');
+      accountSignedInView.classList.add('hidden');
+    }
+    setAuthError('');
+  }
+
+  document.getElementById('account-btn')?.addEventListener('click', () => {
+    setAuthError('');
+    accountModal.classList.remove('hidden');
+  });
+  document.getElementById('close-account-btn')?.addEventListener('click', () => accountModal.classList.add('hidden'));
+  accountModal?.addEventListener('click', (e) => {
+    if (e.target === accountModal) accountModal.classList.add('hidden');
+  });
+
+  document.getElementById('auth-login-btn')?.addEventListener('click', async () => {
+    setAuthError('');
+    try {
+      if (onAuthLogin) {
+        await onAuthLogin(authUsernameInput.value, authPasswordInput.value);
+        authPasswordInput.value = '';
+        accountModal.classList.add('hidden');
+      }
+    } catch (err) {
+      setAuthError(err.message || 'Sign in failed.');
+    }
+  });
+
+  document.getElementById('auth-register-btn')?.addEventListener('click', async () => {
+    setAuthError('');
+    try {
+      if (onAuthRegister) {
+        await onAuthRegister(authUsernameInput.value, authPasswordInput.value);
+        authPasswordInput.value = '';
+        accountModal.classList.add('hidden');
+      }
+    } catch (err) {
+      setAuthError(err.message || 'Account creation failed.');
+    }
+  });
+
+  document.getElementById('account-logout-btn')?.addEventListener('click', () => {
+    if (onAuthLogout) onAuthLogout();
+  });
+
+  document.getElementById('account-save-now-btn')?.addEventListener('click', async () => {
+    if (onAccountSaveNow) await onAccountSaveNow();
+  });
+
+  document.getElementById('account-open-studio-btn')?.addEventListener('click', () => {
+    accountModal.classList.add('hidden');
+    if (onOpenPlaceStudio) onOpenPlaceStudio();
+  });
+
+  function refreshAvatarUI() {
+    nameInput.value = character.displayName;
+    renderObjMenu();
+    renderAvatarControls();
+  }
+
   return {
     showToast,
     openApartmentsTab: () => {
       panels.forEach((p) => p && p.classList.add('collapsed'));
       document.getElementById('houses-panel').classList.remove('collapsed');
       switchPlacesTab('apartments');
+    },
+    closeAllPanels: () => panels.forEach((p) => p && p.classList.add('collapsed')),
+    openAccountModal: () => { setAuthError(''); accountModal.classList.remove('hidden'); },
+    setAccountState,
+    refreshAvatarUI,
+    getSavedOutfits: () => loadSavedStyles(),
+    setSavedOutfits: (list) => {
+      saveStylesList(Array.isArray(list) ? list : []);
+      renderSavedStyles();
     },
     openGroceryModal,
     renderBag,

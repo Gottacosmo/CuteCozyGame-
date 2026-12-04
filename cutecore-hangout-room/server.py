@@ -11,10 +11,13 @@ import http.server
 import json
 import os
 import random
+import secrets
 import socket
 import socketserver
+import sqlite3
 import struct
 import threading
+import time
 import urllib.parse
 import uuid
 import webbrowser
@@ -22,6 +25,7 @@ import webbrowser
 PORT = int(os.environ.get('PORT', '8123'))
 HOST = os.environ.get('HOST', '0.0.0.0')
 ROOT = os.path.dirname(os.path.abspath(__file__))
+DB_PATH = os.environ.get('COZYVERSE_DB', os.path.join(ROOT, 'data', 'cozyverse.db'))
 WS_MAGIC = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
 
 MIME_TYPES = {
@@ -89,8 +93,129 @@ def get_servers_snapshot():
                 'players': counts.get(sid, 0),
                 'isOfficial': bool(srv.get('isOfficial')),
                 'isObby': bool(srv.get('isObby')),
+                'isCustomPlace': bool(srv.get('isCustomPlace')),
+                'customPlaceId': srv.get('customPlaceId'),
             })
         return result
+
+
+db_lock = threading.Lock()
+
+
+def _get_db():
+    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
+    conn = sqlite3.connect(DB_PATH, check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def init_db():
+    with db_lock:
+        conn = _get_db()
+        try:
+            conn.execute('PRAGMA journal_mode=WAL;')
+            conn.execute('''
+                CREATE TABLE IF NOT EXISTS accounts (
+                    username TEXT PRIMARY KEY,
+                    display_name TEXT NOT NULL,
+                    pw_salt TEXT NOT NULL,
+                    pw_hash TEXT NOT NULL,
+                    token TEXT NOT NULL,
+                    avatar_json TEXT,
+                    pet_json TEXT,
+                    house_json TEXT,
+                    bag_json TEXT,
+                    updated_at REAL NOT NULL
+                )
+            ''')
+            conn.execute('''
+                CREATE TABLE IF NOT EXISTS custom_places (
+                    id TEXT PRIMARY KEY,
+                    owner_username TEXT NOT NULL,
+                    name TEXT NOT NULL,
+                    data_json TEXT NOT NULL,
+                    is_public INTEGER NOT NULL DEFAULT 0,
+                    updated_at REAL NOT NULL
+                )
+            ''')
+            conn.commit()
+            rows = conn.execute('SELECT id, owner_username, name, data_json FROM custom_places WHERE is_public = 1').fetchall()
+            with servers_lock:
+                for r in rows:
+                    try:
+                        pdata = json.loads(r['data_json'])
+                    except Exception:
+                        pdata = {}
+                    sid = f"custom:{r['id']}"
+                    public_servers[sid] = {
+                        'id': sid,
+                        'name': f"🌟 {r['name']} (by {r['owner_username']})",
+                        'aesthetic': 'cutecore',
+                        'mood': pdata.get('skyPreset', 'sunset'),
+                        'maxPlayers': 24,
+                        'isOfficial': False,
+                        'isCustomPlace': True,
+                        'customPlaceId': r['id'],
+                    }
+        finally:
+            conn.close()
+
+
+def _hash_password(password: str, salt: str) -> str:
+    return hashlib.pbkdf2_hmac('sha256', password.encode('utf-8'), salt.encode('utf-8'), 120000).hex()
+
+
+def _normalize_username(raw: str) -> str:
+    return ''.join(ch for ch in str(raw or '').strip() if ch.isalnum() or ch in '_-.')[:20]
+
+
+def _get_account_by_token(token: str):
+    if not token:
+        return None
+    with db_lock:
+        conn = _get_db()
+        try:
+            return conn.execute('SELECT * FROM accounts WHERE token = ?', (token,)).fetchone()
+        finally:
+            conn.close()
+
+
+def _serialize_account(row) -> dict:
+    def _load(col):
+        v = row[col]
+        if not v:
+            return None
+        try:
+            return json.loads(v)
+        except Exception:
+            return None
+
+    return {
+        'username': row['username'],
+        'displayName': row['display_name'],
+        'avatar': _load('avatar_json'),
+        'pet': _load('pet_json'),
+        'house': _load('house_json'),
+        'bag': _load('bag_json'),
+    }
+
+
+def _persist_account_house(username: str, house_dict: dict):
+    if not username or not isinstance(house_dict, dict):
+        return
+    with db_lock:
+        conn = _get_db()
+        try:
+            conn.execute(
+                'UPDATE accounts SET house_json = ?, updated_at = ? WHERE username = ?',
+                (json.dumps(house_dict), time.time(), username),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+
+init_db()
 
 
 def generate_house_code():
@@ -264,9 +389,212 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         pass
 
+    def _send_json(self, status: int, payload: dict):
+        body = json.dumps(payload).encode('utf-8')
+        self.send_response(status)
+        self.send_header('Content-Type', 'application/json; charset=utf-8')
+        self.send_header('Content-Length', str(len(body)))
+        self.send_header('Cache-Control', 'no-cache')
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _read_json_body(self, max_bytes: int = 8 * 1024 * 1024) -> dict:
+        try:
+            length = int(self.headers.get('Content-Length', '0'))
+        except ValueError:
+            length = 0
+        if length <= 0 or length > max_bytes:
+            return {}
+        raw = self.rfile.read(length)
+        try:
+            return json.loads(raw.decode('utf-8'))
+        except Exception:
+            return {}
+
+    def do_POST(self):
+        clean_path = urllib.parse.unquote(self.path.split('?', 1)[0])
+        data = self._read_json_body()
+
+        if clean_path == '/api/auth/register':
+            uname = _normalize_username(data.get('username'))
+            pw = str(data.get('password') or '')
+            if len(uname) < 2:
+                self._send_json(400, {'ok': False, 'error': 'Username must be at least 2 letters/numbers.'})
+                return
+            if len(pw) < 4:
+                self._send_json(400, {'ok': False, 'error': 'Password must be at least 4 characters.'})
+                return
+            uname_key = uname.lower()
+            salt = secrets.token_hex(16)
+            pw_hash = _hash_password(pw, salt)
+            token = secrets.token_urlsafe(32)
+            starter_house = data.get('house') if isinstance(data.get('house'), dict) else create_default_house(uname_key, uname)
+            starter_house['ownerName'] = uname
+            with db_lock:
+                conn = _get_db()
+                try:
+                    exists = conn.execute('SELECT 1 FROM accounts WHERE username = ?', (uname_key,)).fetchone()
+                    if exists:
+                        self._send_json(409, {'ok': False, 'error': 'Username is already taken. Sign in instead!'})
+                        return
+                    conn.execute(
+                        '''INSERT INTO accounts (username, display_name, pw_salt, pw_hash, token, avatar_json, pet_json, house_json, bag_json, updated_at)
+                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+                        (
+                            uname_key,
+                            uname,
+                            salt,
+                            pw_hash,
+                            token,
+                            json.dumps(data.get('avatar')) if data.get('avatar') is not None else None,
+                            json.dumps(data.get('pet')) if data.get('pet') is not None else None,
+                            json.dumps(starter_house),
+                            json.dumps(data.get('bag')) if data.get('bag') is not None else None,
+                            time.time(),
+                        ),
+                    )
+                    conn.commit()
+                    row = conn.execute('SELECT * FROM accounts WHERE username = ?', (uname_key,)).fetchone()
+                finally:
+                    conn.close()
+            self._send_json(200, {'ok': True, 'token': token, 'account': _serialize_account(row)})
+            return
+
+        if clean_path == '/api/auth/login':
+            uname_key = _normalize_username(data.get('username')).lower()
+            pw = str(data.get('password') or '')
+            with db_lock:
+                conn = _get_db()
+                try:
+                    row = conn.execute('SELECT * FROM accounts WHERE username = ?', (uname_key,)).fetchone()
+                    if not row or _hash_password(pw, row['pw_salt']) != row['pw_hash']:
+                        self._send_json(401, {'ok': False, 'error': 'Invalid username or password.'})
+                        return
+                    token = secrets.token_urlsafe(32)
+                    conn.execute('UPDATE accounts SET token = ?, updated_at = ? WHERE username = ?', (token, time.time(), uname_key))
+                    conn.commit()
+                    row = conn.execute('SELECT * FROM accounts WHERE username = ?', (uname_key,)).fetchone()
+                finally:
+                    conn.close()
+            self._send_json(200, {'ok': True, 'token': token, 'account': _serialize_account(row)})
+            return
+
+        if clean_path == '/api/auth/session':
+            token = str(data.get('token') or '')
+            row = _get_account_by_token(token)
+            if not row:
+                self._send_json(401, {'ok': False, 'error': 'Session expired.'})
+                return
+            self._send_json(200, {'ok': True, 'token': token, 'account': _serialize_account(row)})
+            return
+
+        if clean_path == '/api/account/save':
+            row = _get_account_by_token(str(data.get('token') or ''))
+            if not row:
+                self._send_json(401, {'ok': False, 'error': 'Please sign in first.'})
+                return
+            with db_lock:
+                conn = _get_db()
+                try:
+                    if data.get('displayName'):
+                        conn.execute('UPDATE accounts SET display_name = ? WHERE username = ?', (str(data['displayName'])[:20], row['username']))
+                    if 'avatar' in data and data['avatar'] is not None:
+                        conn.execute('UPDATE accounts SET avatar_json = ? WHERE username = ?', (json.dumps(data['avatar']), row['username']))
+                    if 'pet' in data:
+                        conn.execute('UPDATE accounts SET pet_json = ? WHERE username = ?', (json.dumps(data['pet']), row['username']))
+                    if 'house' in data and isinstance(data['house'], dict):
+                        conn.execute('UPDATE accounts SET house_json = ? WHERE username = ?', (json.dumps(data['house']), row['username']))
+                    if 'bag' in data and data['bag'] is not None:
+                        conn.execute('UPDATE accounts SET bag_json = ? WHERE username = ?', (json.dumps(data['bag']), row['username']))
+                    conn.execute('UPDATE accounts SET updated_at = ? WHERE username = ?', (time.time(), row['username']))
+                    conn.commit()
+                finally:
+                    conn.close()
+            self._send_json(200, {'ok': True})
+            return
+
+        if clean_path == '/api/places/save':
+            row = _get_account_by_token(str(data.get('token') or ''))
+            if not row:
+                self._send_json(401, {'ok': False, 'error': 'Sign in to save places to your account!'})
+                return
+            place = data.get('place')
+            if not isinstance(place, dict):
+                self._send_json(400, {'ok': False, 'error': 'Missing place data.'})
+                return
+            pid = _normalize_username(place.get('id') or '') or f"pl_{uuid.uuid4().hex[:8]}"
+            pname = str(place.get('name') or 'My Custom Place').strip()[:40] or 'My Custom Place'
+            is_pub = 1 if place.get('isPublic') else 0
+            place['id'] = pid
+            place['name'] = pname
+            place['owner'] = row['display_name']
+            place_json = json.dumps(place)
+            with db_lock:
+                conn = _get_db()
+                try:
+                    existing = conn.execute('SELECT owner_username FROM custom_places WHERE id = ?', (pid,)).fetchone()
+                    if existing and existing['owner_username'] != row['username']:
+                        pid = f"pl_{uuid.uuid4().hex[:8]}"
+                        place['id'] = pid
+                        place_json = json.dumps(place)
+                    conn.execute(
+                        '''INSERT INTO custom_places (id, owner_username, name, data_json, is_public, updated_at)
+                           VALUES (?, ?, ?, ?, ?, ?)
+                           ON CONFLICT(id) DO UPDATE SET
+                             name = excluded.name,
+                             data_json = excluded.data_json,
+                             is_public = excluded.is_public,
+                             updated_at = excluded.updated_at''',
+                        (pid, row['username'], pname, place_json, is_pub, time.time()),
+                    )
+                    conn.commit()
+                finally:
+                    conn.close()
+            sid = f"custom:{pid}"
+            with servers_lock:
+                if is_pub:
+                    public_servers[sid] = {
+                        'id': sid,
+                        'name': f"🌟 {pname} (by {row['display_name']})",
+                        'aesthetic': 'cutecore',
+                        'mood': place.get('skyPreset', 'sunset'),
+                        'maxPlayers': 24,
+                        'isOfficial': False,
+                        'isCustomPlace': True,
+                        'customPlaceId': pid,
+                    }
+                else:
+                    public_servers.pop(sid, None)
+            broadcast_all({'type': 'servers_list', 'servers': get_servers_snapshot()})
+            self._send_json(200, {'ok': True, 'placeId': pid, 'isPublic': bool(is_pub)})
+            return
+
+        if clean_path == '/api/places/delete':
+            row = _get_account_by_token(str(data.get('token') or ''))
+            pid = _normalize_username(data.get('placeId') or '')
+            if not row or not pid:
+                self._send_json(400, {'ok': False, 'error': 'Invalid request.'})
+                return
+            with db_lock:
+                conn = _get_db()
+                try:
+                    conn.execute('DELETE FROM custom_places WHERE id = ? AND owner_username = ?', (pid, row['username']))
+                    conn.commit()
+                finally:
+                    conn.close()
+            with servers_lock:
+                public_servers.pop(f"custom:{pid}", None)
+            broadcast_all({'type': 'servers_list', 'servers': get_servers_snapshot()})
+            self._send_json(200, {'ok': True})
+            return
+
+        self.send_error(404, 'Not Found')
+
     def do_GET(self):
         upgrade = self.headers.get('Upgrade', '').lower()
-        clean_path = self.path.split('?', 1)[0]
+        raw_clean = self.path.split('?', 1)[0]
+        clean_path = urllib.parse.unquote(raw_clean)
+        query = urllib.parse.parse_qs(self.path.split('?', 1)[1]) if '?' in self.path else {}
         if upgrade == 'websocket' or clean_path == '/ws':
             if upgrade == 'websocket':
                 self._handle_websocket()
@@ -275,13 +603,53 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
             return
 
         if clean_path == '/api/servers':
-            body = json.dumps({'servers': get_servers_snapshot()}).encode('utf-8')
-            self.send_response(200)
-            self.send_header('Content-Type', 'application/json; charset=utf-8')
-            self.send_header('Content-Length', str(len(body)))
-            self.send_header('Cache-Control', 'no-cache')
-            self.end_headers()
-            self.wfile.write(body)
+            self._send_json(200, {'servers': get_servers_snapshot()})
+            return
+
+        if clean_path == '/api/places/list':
+            token = (query.get('token') or [''])[0]
+            acc = _get_account_by_token(token)
+            uname = acc['username'] if acc else None
+            with db_lock:
+                conn = _get_db()
+                try:
+                    mine = []
+                    if uname:
+                        rows = conn.execute(
+                            'SELECT id, name, owner_username, is_public, updated_at FROM custom_places WHERE owner_username = ? ORDER BY updated_at DESC',
+                            (uname,),
+                        ).fetchall()
+                        mine = [
+                            {'id': r['id'], 'name': r['name'], 'owner': r['owner_username'], 'isPublic': bool(r['is_public']), 'updatedAt': r['updated_at']}
+                            for r in rows
+                        ]
+                    pub_rows = conn.execute(
+                        'SELECT id, name, owner_username, is_public, updated_at FROM custom_places WHERE is_public = 1 ORDER BY updated_at DESC LIMIT 30'
+                    ).fetchall()
+                    pub = [
+                        {'id': r['id'], 'name': r['name'], 'owner': r['owner_username'], 'isPublic': True, 'updatedAt': r['updated_at']}
+                        for r in pub_rows
+                    ]
+                finally:
+                    conn.close()
+            self._send_json(200, {'ok': True, 'myPlaces': mine, 'publicPlaces': pub})
+            return
+
+        if clean_path == '/api/places/get':
+            pid = _normalize_username((query.get('id') or [''])[0])
+            token = (query.get('token') or [''])[0]
+            acc = _get_account_by_token(token)
+            uname = acc['username'] if acc else None
+            with db_lock:
+                conn = _get_db()
+                try:
+                    r = conn.execute('SELECT * FROM custom_places WHERE id = ?', (pid,)).fetchone()
+                finally:
+                    conn.close()
+            if not r or (not r['is_public'] and r['owner_username'] != uname):
+                self._send_json(404, {'ok': False, 'error': 'Custom place not found.'})
+                return
+            self._send_json(200, {'ok': True, 'place': json.loads(r['data_json'])})
             return
 
         if clean_path == '/health':
@@ -352,6 +720,7 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
             'conn': conn,
             'send_lock': threading.Lock(),
             'house_code': house['code'],
+            'username': None,
             'player': {
                 'id': client_id,
                 'name': default_name,
@@ -401,12 +770,33 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
         finally:
             remove_client(client_id)
 
+    def _bind_account_to_ws(self, client_id: str, entry: dict, token: str):
+        row = _get_account_by_token(token)
+        if not row:
+            return
+        entry['username'] = row['username']
+        entry['player']['name'] = row['display_name']
+        acc = _serialize_account(row)
+        if isinstance(acc.get('house'), dict) and acc['house'].get('code'):
+            saved_h = json.loads(json.dumps(acc['house']))
+            saved_h['ownerId'] = client_id
+            saved_h['ownerName'] = row['display_name']
+            with houses_lock:
+                houses[saved_h['code']] = saved_h
+            entry['house_code'] = saved_h['code']
+            try:
+                send_to_client(entry, {'type': 'my_house_sync', 'house': saved_h})
+            except Exception:
+                pass
+
     def _process_ws_message(self, client_id: str, entry: dict, msg: dict):
         mtype = msg.get('type')
         player = entry['player']
         room_id = player['roomId']
 
         if mtype == 'hello':
+            if isinstance(msg.get('token'), str) and msg['token']:
+                self._bind_account_to_ws(client_id, entry, msg['token'])
             if isinstance(msg.get('name'), str) and msg['name'].strip():
                 player['name'] = msg['name'].strip()[:20]
                 with houses_lock:
@@ -422,6 +812,12 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
             if isinstance(msg.get('rotY'), (int, float)):
                 player['rotY'] = msg['rotY']
             broadcast_room(room_id, {'type': 'player_join', 'player': player}, exclude_id=client_id)
+
+        elif mtype == 'auth_bind':
+            if isinstance(msg.get('token'), str) and msg['token']:
+                self._bind_account_to_ws(client_id, entry, msg['token'])
+            else:
+                entry['username'] = None
 
         elif mtype == 'state':
             if isinstance(msg.get('pos'), list):
@@ -590,6 +986,7 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
                     h['furniture'] = msg['furniture']
                 snapshot = json.loads(json.dumps(h))
 
+            _persist_account_house(entry.get('username'), snapshot)
             send_to_client(entry, {'type': 'my_house_sync', 'house': snapshot})
             broadcast_room(f"house:{snapshot['code']}", {
                 'type': 'house_updated',
@@ -620,7 +1017,9 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
                     h['furniture'] = [f for f in h['furniture'] if f.get('uid') != uid]
 
                 furniture_copy = json.loads(json.dumps(h['furniture']))
+                house_snapshot = json.loads(json.dumps(h))
 
+            _persist_account_house(entry.get('username'), house_snapshot)
             broadcast_room(f"house:{entry['house_code']}", {
                 'type': 'house_furniture',
                 'furniture': furniture_copy,

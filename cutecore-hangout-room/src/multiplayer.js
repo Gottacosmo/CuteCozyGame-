@@ -17,6 +17,7 @@ export class MultiplayerClient {
     onServersUpdated,
     onJoinError,
     chatFilterFn,
+    getAuthToken,
   }) {
     this.scene = scene;
     this.localAvatar = localAvatar;
@@ -32,6 +33,7 @@ export class MultiplayerClient {
     this.onServersUpdated = onServersUpdated;
     this.onJoinError = onJoinError;
     this.chatFilterFn = chatFilterFn || null;
+    this.getAuthToken = getAuthToken || null;
 
     this.ws = null;
     this.clientId = null;
@@ -65,6 +67,7 @@ export class MultiplayerClient {
     this.ws.addEventListener('open', () => {
       this._send({
         type: 'hello',
+        token: this.getAuthToken ? this.getAuthToken() : null,
         name: this.localAvatar.displayName,
         pos: this.localAvatar.root.position.toArray(),
         rotY: this.localAvatar.facingAngle,
@@ -390,6 +393,10 @@ export class MultiplayerClient {
 
   decorateHouse(action, payload) {
     this._send({ type: 'house_decorate', action, ...payload });
+  }
+
+  sendAuthBind(token) {
+    this._send({ type: 'auth_bind', token: token || null });
   }
 
   sendAvatarUpdate() {

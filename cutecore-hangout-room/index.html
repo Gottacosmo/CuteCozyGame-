@@ -43,7 +43,7 @@
       </button>
     </div>
 
-    <!-- Top-right: Decluttered 5-Button Bar -->
+    <!-- Top-right: Decluttered Bar -->
     <div class="hud-top-right">
       <div class="compact-nav-bar">
         <button id="toggle-houses-btn" class="nav-pill-btn" type="button">&#127757; Places</button>
@@ -53,6 +53,7 @@
         <button id="voice-toggle-btn" class="nav-pill-btn voice-btn" type="button">
           &#127908; <span id="voice-label">Mic</span>
         </button>
+        <button id="account-btn" class="nav-pill-btn" type="button">&#128100; <span id="account-btn-label">Sign In</span></button>
         <button id="toggle-decorate-btn" class="nav-pill-btn accent hidden" type="button">&#128715; Decorate</button>
       </div>
     </div>
@@ -105,6 +106,9 @@
       </div>
       <div class="panel-body">
         <div class="places-pane" data-ppane="places">
+          <div style="display:flex;gap:8px;margin-bottom:8px;">
+            <button id="open-place-studio-btn" class="pastel-pill-btn" style="flex:1;" type="button">&#127959; Design Your Own Place (3D Studio)</button>
+          </div>
           <input id="place-search-input" class="name-input" type="text" placeholder="Search river, cairo, city, beach..." autocomplete="off" />
           <div id="place-category-chips" class="chip-row" style="margin: 8px 0;"></div>
           <div id="public-servers-list" class="servers-list"></div>
@@ -516,7 +520,157 @@
       </div>
     </div>
 
-    <!-- Bottom-right Music Jukebox + Rounded Pastel Pink Mute/Unmute Button with White Text -->
+    <!-- ACCOUNT LOGIN / REGISTER MODAL -->
+    <div id="account-modal" class="polaroid-modal hidden">
+      <div class="minigames-frame account-frame">
+        <div class="polaroid-header">
+          <span>&#128100; CozyVerse Account</span>
+          <button id="close-account-btn" class="icon-close-btn" type="button">&times;</button>
+        </div>
+        <div id="account-signed-out-view">
+          <p class="tiny-note" style="margin-bottom:10px;">Sign in or create an account to permanently save your avatars, apartment, furniture, stars &amp; custom 3D places!</p>
+          <div class="account-form">
+            <label class="sub-label" for="auth-username-input">Username</label>
+            <input id="auth-username-input" class="name-input" type="text" maxlength="20" placeholder="Pick a username..." autocomplete="username" />
+            <label class="sub-label" for="auth-password-input">Password</label>
+            <input id="auth-password-input" class="name-input" type="password" maxlength="64" placeholder="Choose or enter password..." autocomplete="current-password" />
+            <div id="auth-error-msg" class="auth-error hidden"></div>
+            <div class="chip-row" style="margin-top:10px;">
+              <button id="auth-login-btn" class="pastel-pill-btn" style="flex:1;" type="button">&#128273; Log In</button>
+              <button id="auth-register-btn" class="chip-btn active" style="flex:1;padding:9px 12px;" type="button">&#10024; Create Account</button>
+            </div>
+          </div>
+        </div>
+        <div id="account-signed-in-view" class="hidden">
+          <div class="house-code-card">
+            <div>
+              <div class="code-caption">Signed In As</div>
+              <div id="account-username-display" class="house-code-value" style="font-size:20px;">Player</div>
+            </div>
+            <button id="account-logout-btn" class="chip-btn danger" type="button">Sign Out</button>
+          </div>
+          <p class="tiny-note" style="margin-top:10px;">Your avatar, apartment, stars, bag, outfits &amp; custom places auto-save to your account whenever you play.</p>
+          <div class="chip-row" style="margin-top:10px;">
+            <button id="account-open-studio-btn" class="pastel-pill-btn" style="flex:1;" type="button">&#127959; Open Place Studio</button>
+            <button id="account-save-now-btn" class="chip-btn active" type="button">&#128190; Save Now</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PLACES DESIGN STUDIO PAGE -->
+    <div id="place-designer-page" class="studio-page-overlay hidden">
+      <div class="studio-topbar">
+        <div class="studio-topbar-left">
+          <span style="font-family:Fredoka,sans-serif;font-weight:700;font-size:16px;color:#522a3e;">&#127959; Place Studio</span>
+          <input id="studio-place-name" class="name-input studio-name-input" type="text" maxlength="36" value="My Dream Place" placeholder="Place name..." />
+          <select id="studio-sky-select" class="pastel-select studio-sky-select"></select>
+        </div>
+        <div class="studio-topbar-actions">
+          <button id="studio-play-btn" class="pastel-pill-btn" type="button">&#9654;&#65039; Play Place</button>
+          <button id="studio-save-btn" class="chip-btn active" type="button">&#128190; Save</button>
+          <button id="studio-publish-btn" class="chip-btn" type="button">&#127760; Private</button>
+          <button id="studio-dl-json-btn" class="chip-btn" type="button">&#11015;&#65039; Download (.json)</button>
+          <button id="studio-dl-obj-btn" class="chip-btn" type="button">&#128511; Export 3D (.obj)</button>
+          <button id="studio-import-json-btn" class="chip-btn" type="button">&#128194; Load (.json)</button>
+          <input id="studio-import-json-file" type="file" accept=".json,.cozyplace.json" class="hidden" />
+          <button id="studio-exit-btn" class="chip-btn danger" type="button">Exit Studio</button>
+        </div>
+      </div>
+
+      <aside class="studio-dock">
+        <div class="studio-tabs">
+          <button class="studio-tab active" data-dtab="terrain" type="button">&#128396; Terrain Brush</button>
+          <button class="studio-tab" data-dtab="models" type="button">&#129482; 3D Models</button>
+          <button class="studio-tab" data-dtab="saved" type="button">&#128194; Saved Places</button>
+        </div>
+        <div class="panel-body">
+          <!-- TERRAIN BRUSH -->
+          <div class="studio-dpane" data-dpane="terrain">
+            <section class="custom-section">
+              <h3>Brush Tool</h3>
+              <div class="chip-row" id="studio-brush-modes">
+                <button class="chip-btn active" data-mode="raise" type="button">&#11014; Raise</button>
+                <button class="chip-btn" data-mode="lower" type="button">&#11015; Lower</button>
+                <button class="chip-btn" data-mode="smooth" type="button">&#12336; Smooth</button>
+                <button class="chip-btn" data-mode="flatten" type="button">&#128207; Flatten</button>
+                <button class="chip-btn" data-mode="paint" type="button">&#127912; Paint Color</button>
+              </div>
+              <p class="tiny-note" style="margin-top:6px;">Left-drag on terrain to sculpt or paint &bull; Right-drag to orbit camera.</p>
+            </section>
+            <section class="custom-section">
+              <h3>Brush Size &amp; Strength</h3>
+              <label class="slider-row"><span>Size</span><input id="studio-brush-size" type="range" min="1.5" max="12" step="0.5" value="5" /></label>
+              <label class="slider-row"><span>Power</span><input id="studio-brush-power" type="range" min="0.1" max="1.0" step="0.05" value="0.45" /></label>
+            </section>
+            <section class="custom-section">
+              <h3>Terrain Paint Color</h3>
+              <div class="part-color-grid" style="margin-bottom:8px;">
+                <label style="grid-column:span 2;">Custom Color <input id="studio-brush-color" type="color" value="#8cd98e" /></label>
+              </div>
+              <div class="swatch-row" id="studio-paint-swatches"></div>
+            </section>
+            <section class="custom-section">
+              <h3>Water &amp; Reset</h3>
+              <div class="chip-row" style="margin-bottom:8px;">
+                <button id="studio-water-toggle-btn" class="chip-btn active" type="button">&#128167; Water: On</button>
+                <button id="studio-reset-terrain-btn" class="chip-btn danger" type="button">Reset Terrain</button>
+              </div>
+              <label class="slider-row"><span>Water Height</span><input id="studio-water-height" type="range" min="-3.5" max="4" step="0.1" value="-0.35" /></label>
+              <div class="part-color-grid" style="margin-top:6px;">
+                <label style="grid-column:span 2;">Water Color <input id="studio-water-color" type="color" value="#5ec8f2" /></label>
+              </div>
+            </section>
+          </div>
+
+          <!-- 3D MODELS & CUSTOM .OBJ UPLOAD -->
+          <div class="studio-dpane hidden" data-dpane="models">
+            <section class="custom-section">
+              <h3>Upload Custom 3D Model (.OBJ)</h3>
+              <div class="chip-row">
+                <button id="studio-upload-obj-btn" class="chip-btn active" type="button">&#128193; Upload .OBJ Model</button>
+                <button id="studio-upload-tex-btn" class="chip-btn" type="button">&#128444; Texture</button>
+              </div>
+              <input id="studio-obj-file" type="file" accept=".obj,text/plain" class="hidden" />
+              <input id="studio-tex-file" type="file" accept="image/*" class="hidden" />
+              <div id="studio-uploaded-list" class="chip-row" style="margin-top:8px;"></div>
+            </section>
+            <section class="custom-section">
+              <h3>3D Props &amp; Furniture (Click Terrain to Place)</h3>
+              <div id="studio-prop-chips" class="chip-row"></div>
+            </section>
+            <section id="studio-selected-obj-panel" class="custom-section hidden">
+              <h3>Selected Object</h3>
+              <div class="part-color-grid" style="margin-bottom:8px;">
+                <label style="grid-column:span 2;">Object Color <input id="studio-obj-color" type="color" value="#ff9ecb" /></label>
+              </div>
+              <div class="chip-row">
+                <button id="studio-obj-rot-btn" class="chip-btn" type="button">&#8635; Rotate 45&deg;</button>
+                <button id="studio-obj-bigger-btn" class="chip-btn" type="button">+ Size</button>
+                <button id="studio-obj-smaller-btn" class="chip-btn" type="button">- Size</button>
+                <button id="studio-obj-up-btn" class="chip-btn" type="button">&#8593; Up</button>
+                <button id="studio-obj-down-btn" class="chip-btn" type="button">&#8595; Down</button>
+                <button id="studio-obj-del-btn" class="chip-btn danger" type="button">Delete</button>
+              </div>
+            </section>
+          </div>
+
+          <!-- SAVED PLACES -->
+          <div class="studio-dpane hidden" data-dpane="saved">
+            <section class="custom-section">
+              <h3>My Saved Places</h3>
+              <div class="chip-row" style="margin-bottom:8px;">
+                <button id="studio-new-place-btn" class="chip-btn active" type="button">+ New Blank Place</button>
+                <button id="studio-refresh-places-btn" class="chip-btn" type="button">&#128260; Refresh</button>
+              </div>
+              <div id="studio-saved-places-list" class="servers-list"></div>
+            </section>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- BOTTOM-RIGHT MUSIC -->
     <div class="music-dock">
       <button id="music-next-btn" class="music-track-btn" type="button" title="Next Track">
         &#127926; <span id="music-track-name">Rosy Sunset Lo-Fi</span> &#9197;

@@ -16,6 +16,9 @@ import { DreamyMusicPlayer } from './audio.js';
 import { MinigamesManager } from './minigames.js';
 import { filterChatText } from './moderation.js';
 import { setupUI } from './ui.js';
+import { AccountClient } from './accountClient.js';
+import { setupPlaceStudio } from './studioController.js';
+import { buildCustomPlace, STUDIO_SKY_PRESETS, sampleTerrainHeight } from './placeDesigner.js';
 
 const canvas = document.getElementById('scene-canvas');
 
@@ -131,6 +134,11 @@ function applyPlaceLighting(place) {
   skyUniforms.horizonColor.value.set(place.skyHorizon);
 }
 
+function applySkyPreset(skyId) {
+  const preset = STUDIO_SKY_PRESETS.find((s) => s.id === skyId) || STUDIO_SKY_PRESETS[0];
+  applyPlaceLighting({ ...preset, groundColor: '#8cd98e' });
+}
+
 function applyHouseLighting(mood) {
   const aes = AESTHETICS.find((a) => a.lighting === mood || a.id === mood) || AESTHETICS[0];
   scene.background.set(aes.bgHex);
@@ -224,6 +232,49 @@ function applyCameraPreset(mode) {
 let multiplayer = null;
 let ui = null;
 let minigames = null;
+let placeStudio = null;
+const accountClient = new AccountClient();
+
+function gatherAccountState() {
+  return {
+    displayName: character.displayName,
+    avatar: character.getSerializableState(),
+    pet: localPet.getSerializableState(),
+    house: multiplayer?.myHouse || null,
+    bag: {
+      stars: minigames ? minigames.stars : 0,
+      fishBag: fishBag.slice(0, 30),
+      groceryBag: groceryBag.slice(0, 30),
+      savedOutfits: ui ? ui.getSavedOutfits() : [],
+    },
+  };
+}
+
+function applyRestoredAccount(acc) {
+  if (!acc) return;
+  if (acc.displayName) character.setDisplayName(acc.displayName);
+  if (acc.avatar) character.applySerializableState(acc.avatar);
+  if (acc.pet) localPet.applySerializableState(acc.pet);
+  if (acc.bag && minigames) {
+    const targetStars = Number(acc.bag.stars) || 0;
+    if (targetStars !== minigames.stars) minigames.addStars(targetStars - minigames.stars);
+    fishBag.length = 0;
+    if (Array.isArray(acc.bag.fishBag)) fishBag.push(...acc.bag.fishBag);
+    groceryBag.length = 0;
+    if (Array.isArray(acc.bag.groceryBag)) groceryBag.push(...acc.bag.groceryBag);
+    if (Array.isArray(acc.bag.savedOutfits) && ui) ui.setSavedOutfits(acc.bag.savedOutfits);
+    if (ui) ui.renderBag({ fishBag, groceryBag });
+  }
+  if (ui) {
+    ui.refreshAvatarUI();
+    ui.setAccountState(acc);
+  }
+  if (multiplayer) {
+    multiplayer.sendAuthBind(accountClient.token);
+    multiplayer.sendAvatarUpdate();
+    multiplayer.sendPetUpdate();
+  }
+}
 
 const voiceManager = new VoiceChatManager({
   localAvatar: character,
@@ -238,8 +289,14 @@ ui = setupUI({
   pet: localPet,
   musicPlayer,
   onCameraPresetChange: applyCameraPreset,
-  onAvatarChanged: () => multiplayer && multiplayer.sendAvatarUpdate(),
-  onPetChanged: () => multiplayer && multiplayer.sendPetUpdate(),
+  onAvatarChanged: () => {
+    if (multiplayer) multiplayer.sendAvatarUpdate();
+    accountClient.queueSave({ displayName: character.displayName, avatar: character.getSerializableState(), bag: gatherAccountState().bag });
+  },
+  onPetChanged: () => {
+    if (multiplayer) multiplayer.sendPetUpdate();
+    accountClient.queueSave({ pet: localPet.getSerializableState() });
+  },
   onSendChat: (text) => multiplayer && multiplayer.sendChat(text),
   onChatFilterChanged: (enabled) => {
     if (multiplayer) multiplayer.setChatFilterFn((t) => filterChatText(t, enabled));
@@ -305,6 +362,7 @@ ui = setupUI({
     musicPlayer.playSfx('pop');
     ui.renderBag({ fishBag, groceryBag });
     ui.showToast(`Bought ${item.emoji} ${item.label}!`);
+    accountClient.queueSave({ bag: gatherAccountState().bag });
   },
   onHoldGrocery: (item, idx) => {
     character.setHeldItem('grocery');
@@ -313,12 +371,44 @@ ui = setupUI({
     groceryBag.splice(idx, 1);
     ui.renderBag({ fishBag, groceryBag });
     ui.showToast(`Enjoyed ${item.emoji} ${item.label}!`);
+    accountClient.queueSave({ bag: gatherAccountState().bag });
+  },
+  onOpenPlaceStudio: () => placeStudio && placeStudio.open(),
+  onAuthLogin: async (username, password) => {
+    const acc = await accountClient.login({ username, password });
+    applyRestoredAccount(acc);
+    ui.showToast(`Welcome back, ${acc.displayName}! Restored your saves.`);
+    placeStudio?.refreshSavedPlacesList();
+  },
+  onAuthRegister: async (username, password) => {
+    const acc = await accountClient.register({
+      username,
+      password,
+      initialState: gatherAccountState(),
+    });
+    applyRestoredAccount(acc);
+    ui.showToast(`Account created for ${acc.displayName}! All progress auto-saves.`);
+    placeStudio?.refreshSavedPlacesList();
+  },
+  onAuthLogout: () => {
+    accountClient.logout();
+    ui.setAccountState(null);
+    if (multiplayer) multiplayer.sendAuthBind(null);
+    ui.showToast('Signed out.');
+  },
+  onAccountSaveNow: async () => {
+    accountClient.queueSave(gatherAccountState());
+    await accountClient.flushSave();
+    ui.showToast('Saved avatar, apartment, stars & places!');
   },
 });
 
 minigames = new MinigamesManager({
   musicPlayer,
-  onStarsChange: (n) => ui.setStarsCount(n),
+  onStarsChange: (n) => {
+    ui.setStarsCount(n);
+    accountClient.queueSave({ bag: gatherAccountState().bag });
+  },
 });
 ui.renderBag({ fishBag, groceryBag });
 
@@ -398,6 +488,7 @@ multiplayer = new MultiplayerClient({
   localAvatar: character,
   localPet,
   getRoomData: () => roomData,
+  getAuthToken: () => accountClient.token,
   voiceManager,
   chatFilterFn: (t) => filterChatText(t, ui.isModerationEnabled()),
   onStatusChange: (status) => ui.setNetworkStatus(status),
@@ -425,6 +516,18 @@ multiplayer = new MultiplayerClient({
         localPet.root.position.set(-0.8, 0.2, -0.4);
         ui.setObbyHudVisible(true);
         applyPlaceLighting(getPlace('obby_sky'));
+      } else if (serverInfo && serverInfo.isCustomPlace && serverInfo.customPlaceId) {
+        roomData = buildCustomPlace(scene, null);
+        ui.setObbyHudVisible(false);
+        accountClient.getPlace(serverInfo.customPlaceId).then((customSpec) => {
+          roomData.dispose();
+          roomData = buildCustomPlace(scene, customSpec);
+          wireOutdoorCallbacks(roomData);
+          const sy = sampleTerrainHeight(customSpec, 0, 7.2);
+          character.root.position.set(0, sy, 7.2);
+          localPet.root.position.set(-0.8, sy, 6.8);
+          applySkyPreset(customSpec.skyPreset || 'sakura');
+        }).catch(() => {});
       } else {
         const placeObj = getPlace(roomId);
         roomData = buildOutdoorPlace(scene, roomId);
@@ -751,6 +854,7 @@ const raycaster = new THREE.Raycaster();
 const pointerDownPos = new THREE.Vector2();
 canvas.addEventListener('pointerdown', (e) => pointerDownPos.set(e.clientX, e.clientY));
 canvas.addEventListener('pointerup', (e) => {
+  if (placeStudio && placeStudio.isOpen()) return;
   if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 6) return;
   const ndc = new THREE.Vector2((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
   raycaster.setFromCamera(ndc, camera);
@@ -819,38 +923,47 @@ function animate() {
   camera.getWorldDirection(camForward);
   const cameraYaw = Math.atan2(camForward.x, camForward.z) + Math.PI;
 
-  prevCharPos.copy(character.root.position);
-  character.update(dt, input, cameraYaw, roomData, roomData.isObby ? obbyCallbacks : null);
-  localPet.update(dt, character.root.position, character.facingAngle);
-  multiplayer.update(dt);
+  const inStudio = Boolean(placeStudio && placeStudio.isOpen());
+  if (!inStudio) {
+    prevCharPos.copy(character.root.position);
+    character.update(dt, input, cameraYaw, roomData, roomData.isObby ? obbyCallbacks : null);
+    localPet.update(dt, character.root.position, character.facingAngle);
+    multiplayer.update(dt);
 
-  // Auto-cancel fishing if player walks away from dock
-  if (fishingState !== 'idle' && !findNearestZone(roomData.fishingSpots)) {
-    stopFishing();
+    // Auto-cancel fishing if player walks away from dock
+    if (fishingState !== 'idle' && !findNearestZone(roomData.fishingSpots)) {
+      stopFishing();
+    }
+
+    if (cameraMode === 'follow') {
+      const dx = character.root.position.x - prevCharPos.x;
+      const dy = character.root.position.y - prevCharPos.y;
+      const dz = character.root.position.z - prevCharPos.z;
+      camera.position.x += dx;
+      camera.position.y += dy;
+      camera.position.z += dz;
+
+      const targetPos = new THREE.Vector3(character.root.position.x, character.root.position.y + 1.15, character.root.position.z);
+      controls.target.lerp(targetPos, Math.min(1, dt * 10));
+    }
+
+    camera.position.x = THREE.MathUtils.clamp(camera.position.x, roomData.bounds.minX, roomData.bounds.maxX);
+    camera.position.z = THREE.MathUtils.clamp(camera.position.z, roomData.bounds.minZ, roomData.bounds.maxZ);
+    camera.position.y = THREE.MathUtils.clamp(
+      camera.position.y,
+      roomData.isObby ? -4 : 0.6,
+      roomData.isObby || roomData.isOutdoor ? 28 : 5.85
+    );
   }
-
-  if (cameraMode === 'follow') {
-    const dx = character.root.position.x - prevCharPos.x;
-    const dy = character.root.position.y - prevCharPos.y;
-    const dz = character.root.position.z - prevCharPos.z;
-    camera.position.x += dx;
-    camera.position.y += dy;
-    camera.position.z += dz;
-
-    const targetPos = new THREE.Vector3(character.root.position.x, character.root.position.y + 1.15, character.root.position.z);
-    controls.target.lerp(targetPos, Math.min(1, dt * 10));
-  }
-
-  camera.position.x = THREE.MathUtils.clamp(camera.position.x, roomData.bounds.minX, roomData.bounds.maxX);
-  camera.position.z = THREE.MathUtils.clamp(camera.position.z, roomData.bounds.minZ, roomData.bounds.maxZ);
-  camera.position.y = THREE.MathUtils.clamp(
-    camera.position.y,
-    roomData.isObby ? -4 : 0.6,
-    roomData.isObby || roomData.isOutdoor ? 28 : 5.85
-  );
 
   controls.update();
   roomData.update(elapsed, dt);
+
+  if (inStudio) {
+    ui.setInteractionPrompt(false);
+    composer.render();
+    return;
+  }
 
   if (roomData.isObby) {
     const obbySec = obbyFinishSec !== null ? obbyFinishSec : (performance.now() - obbyStartTime) / 1000;
@@ -894,5 +1007,62 @@ function animate() {
 
   composer.render();
 }
+
+placeStudio = setupPlaceStudio({
+  scene,
+  canvas,
+  camera,
+  controls,
+  raycaster,
+  getRoomData: () => roomData,
+  setRoomData: (rd) => { roomData = rd; },
+  applySkyPreset,
+  onEnterStudio: () => {
+    stopFishing();
+    character.standUp();
+    character.root.visible = false;
+    localPet.root.visible = false;
+    controls.maxDistance = 80;
+    ui.closeAllPanels();
+    ui.setObbyHudVisible(false);
+  },
+  onPlayCustomPlace: (spec) => {
+    character.root.visible = true;
+    localPet.root.visible = true;
+    controls.maxDistance = 24;
+    if (roomData && roomData.dispose) roomData.dispose();
+    roomData = buildCustomPlace(scene, spec);
+    wireOutdoorCallbacks(roomData);
+    const sy = sampleTerrainHeight(spec, 0, 7.2);
+    character.root.position.set(0, sy, 7.2);
+    localPet.root.position.set(-0.8, sy, 6.8);
+    applySkyPreset(spec.skyPreset || 'sakura');
+    ui.setRoomUI({
+      roomId: spec.id || 'custom_draft',
+      serverInfo: { name: `🌟 ${spec.name || 'My Custom Place'}` },
+      house: null,
+      isOwner: true,
+    });
+    applyCameraPreset('follow');
+    ui.setActiveCamPreset('follow');
+    ui.showToast(`Playing "${spec.name || 'My Custom Place'}"!`);
+  },
+  onExitStudio: () => {
+    character.root.visible = true;
+    localPet.root.visible = true;
+    controls.maxDistance = 24;
+    multiplayer.joinLobby();
+  },
+  accountClient,
+  showToast: (msg, ms) => ui.showToast(msg, ms),
+  openAccountModal: () => ui.openAccountModal(),
+});
+
+accountClient.restoreSession().then((acc) => {
+  if (acc) {
+    applyRestoredAccount(acc);
+    ui.showToast(`Welcome back, ${acc.displayName}!`, 2600);
+  }
+});
 
 animate();
