@@ -1,11 +1,30 @@
 import { CUSTOMIZATION_OPTIONS } from './character.js';
 import { PET_OPTIONS } from './pet.js';
-import { FURNITURE_CATALOG, FURNITURE_CATEGORIES, HOUSE_THEMES } from './room.js';
+import {
+  FURNITURE_CATALOG,
+  FURNITURE_CATEGORIES,
+  HOUSE_THEMES,
+  AESTHETICS,
+  getAesthetic,
+  getStarterFurnitureForAesthetic,
+} from './room.js';
+import { PLACES } from './places.js';
 import { ClothesMaker } from './clothesMaker.js';
 import { filterChatText } from './moderation.js';
 
 const SAVED_STYLES_KEY = 'cutecore_saved_avatar_styles_v1';
 const CHAT_MOD_KEY = 'cutecore_chat_moderation_v1';
+
+export const GROCERY_ITEMS = [
+  { id: 'milk', label: 'Strawberry Milk', emoji: '🥛', cost: 1 },
+  { id: 'croissant', label: 'Butter Croissant', emoji: '🥐', cost: 1 },
+  { id: 'berries', label: 'Fresh Strawberries', emoji: '🍓', cost: 1 },
+  { id: 'boba', label: 'Brown Sugar Boba', emoji: '🧋', cost: 1 },
+  { id: 'ramen', label: 'Hot Ramen Bowl', emoji: '🍜', cost: 2 },
+  { id: 'sushi', label: 'Salmon Sushi Box', emoji: '🍣', cost: 2 },
+  { id: 'cake', label: 'Cream Shortcake', emoji: '🍰', cost: 2 },
+  { id: 'apple', label: 'Honeycrisp Apple', emoji: '🍎', cost: 1 },
+];
 
 export function setupUI({
   character,
@@ -30,26 +49,33 @@ export function setupUI({
   onJoinObby,
   onObbyRespawn,
   onObbyExit,
+  onBuyGrocery,
+  onHoldGrocery,
 }) {
   const panels = [
     document.getElementById('customizer-panel'),
     document.getElementById('houses-panel'),
-    document.getElementById('pets-panel'),
+    document.getElementById('bag-panel'),
+    document.getElementById('play-panel'),
     document.getElementById('decorate-panel'),
   ];
 
   function openPanel(panelId) {
     panels.forEach((p) => {
+      if (!p) return;
       if (p.id === panelId) p.classList.toggle('collapsed');
       else p.classList.add('collapsed');
     });
-    const decorateOpen = !document.getElementById('decorate-panel').classList.contains('collapsed');
+    const dec = document.getElementById('decorate-panel');
+    const decorateOpen = dec && !dec.classList.contains('collapsed');
     if (onToggleDecorateMode) onToggleDecorateMode(decorateOpen);
   }
 
-  document.getElementById('toggle-customizer-btn').addEventListener('click', () => openPanel('customizer-panel'));
+  document.getElementById('place-pill-btn').addEventListener('click', () => openPanel('houses-panel'));
   document.getElementById('toggle-houses-btn').addEventListener('click', () => openPanel('houses-panel'));
-  document.getElementById('toggle-pets-btn').addEventListener('click', () => openPanel('pets-panel'));
+  document.getElementById('toggle-customizer-btn').addEventListener('click', () => openPanel('customizer-panel'));
+  document.getElementById('toggle-bag-btn').addEventListener('click', () => openPanel('bag-panel'));
+  document.getElementById('toggle-play-btn').addEventListener('click', () => openPanel('play-panel'));
   document.getElementById('toggle-decorate-btn').addEventListener('click', () => openPanel('decorate-panel'));
 
   document.querySelectorAll('.panel-close').forEach((btn) => {
@@ -62,15 +88,26 @@ export function setupUI({
     });
   });
 
-  // Studio Tabs
-  const studioTabs = document.querySelectorAll('.studio-tab');
-  const studioPanes = document.querySelectorAll('.studio-pane');
+  // Avatar Studio Tabs
+  const studioTabs = document.querySelectorAll('#customizer-panel .studio-tab');
+  const studioPanes = document.querySelectorAll('#customizer-panel .studio-pane');
   studioTabs.forEach((tab) => {
     tab.addEventListener('click', () => {
       const target = tab.dataset.tab;
       studioTabs.forEach((t) => t.classList.toggle('active', t.dataset.tab === target));
       studioPanes.forEach((p) => p.classList.toggle('hidden', p.dataset.pane !== target));
     });
+  });
+
+  // Places & Apartments Tabs
+  const placesTabs = document.querySelectorAll('#houses-panel [data-ptab]');
+  const placesPanes = document.querySelectorAll('#houses-panel .places-pane');
+  function switchPlacesTab(target) {
+    placesTabs.forEach((t) => t.classList.toggle('active', t.dataset.ptab === target));
+    placesPanes.forEach((p) => p.classList.toggle('hidden', p.dataset.ppane !== target));
+  }
+  placesTabs.forEach((tab) => {
+    tab.addEventListener('click', () => switchPlacesTab(tab.dataset.ptab));
   });
 
   // Toast Notification
@@ -83,9 +120,9 @@ export function setupUI({
     toastTimer = window.setTimeout(() => toastEl.classList.add('hidden'), ms);
   }
 
-  // Generic Swatch & Chip Renderers
   function renderSwatches(containerId, items, activeValue, onSelect) {
     const container = document.getElementById(containerId);
+    if (!container) return;
     container.innerHTML = '';
     items.forEach((item) => {
       const btn = document.createElement('button');
@@ -100,6 +137,7 @@ export function setupUI({
 
   function renderChips(containerId, items, isActiveFn, onSelect) {
     const container = document.getElementById(containerId);
+    if (!container) return;
     container.innerHTML = '';
     items.forEach((item) => {
       const btn = document.createElement('button');
@@ -111,7 +149,7 @@ export function setupUI({
     });
   }
 
-  // AVATAR STUDIO: BODY PARTS, FACE/HAIR, CLOTHES, CLOTHES MAKER, SAVED STYLES
+  // ROBLOX AVATAR EDITOR CONTROLS
   const nameInput = document.getElementById('player-name-input');
   const shirtUploadInput = document.getElementById('shirt-upload-input');
   const clearShirtUploadBtn = document.getElementById('clear-shirt-upload-btn');
@@ -215,7 +253,6 @@ export function setupUI({
     renderChips('torsoshape-chips', CUSTOMIZATION_OPTIONS.torsoShapes, (id) => st.torsoShape === id, (id) => updateAvatar({ torsoShape: id }));
     renderChips('armshape-chips', CUSTOMIZATION_OPTIONS.armShapes, (id) => st.armShape === id, (id) => updateAvatar({ armShape: id }));
     renderChips('legshape-chips', CUSTOMIZATION_OPTIONS.legShapes, (id) => st.legShape === id, (id) => updateAvatar({ legShape: id }));
-
     renderSwatches('skin-swatches', CUSTOMIZATION_OPTIONS.skinTones, st.skinTone, (c) => updateAvatar({ skinTone: c }));
     renderChips('expression-chips', CUSTOMIZATION_OPTIONS.expressions, (id) => st.expression === id, (id) => updateAvatar({ expression: id }));
     renderChips('hairstyle-chips', CUSTOMIZATION_OPTIONS.hairStyles, (id) => st.hairStyle === id, (id) => updateAvatar({ hairStyle: id }));
@@ -236,23 +273,23 @@ export function setupUI({
     if (onAvatarChanged) onAvatarChanged();
   });
 
-  // INTERACTIVE CLOTHES MAKER
+  // CLOTHES DESIGNER
   const clothesMaker = new ClothesMaker({
     canvasEl: document.getElementById('clothes-maker-canvas'),
     onApply: (urls) => {
       character.setCustomMadeOutfit(urls);
-      showToast('Custom-made clothes equipped!');
+      showToast('Custom clothes applied!');
       window.setTimeout(() => onAvatarChanged && onAvatarChanged(), 80);
     },
   });
 
   const makerColors = [
     { label: 'Hot Pink', color: '#ff3e96' },
-    { label: 'Baby Pink', color: '#ffc2df' },
-    { label: 'Lavender', color: '#cbb0ff' },
+    { label: 'Black', color: '#222228' },
     { label: 'White', color: '#ffffff' },
-    { label: 'Berry', color: '#8f2459' },
-    { label: 'Mint', color: '#9cf0d5' },
+    { label: 'Navy', color: '#2d5c88' },
+    { label: 'Sand', color: '#e6c598' },
+    { label: 'Sage', color: '#8ab892' },
   ];
   let activeMakerColor = '#ff3e96';
   const makerPicker = document.getElementById('maker-color-picker');
@@ -289,9 +326,7 @@ export function setupUI({
     });
   });
 
-  document.getElementById('maker-size-slider').addEventListener('input', (e) => {
-    clothesMaker.setBrushSize(e.target.value);
-  });
+  document.getElementById('maker-size-slider').addEventListener('input', (e) => clothesMaker.setBrushSize(e.target.value));
   document.getElementById('maker-undo-btn').addEventListener('click', () => clothesMaker.undo());
   document.getElementById('maker-clear-btn').addEventListener('click', () => clothesMaker.clearCurrentLayer());
   document.getElementById('maker-apply-btn').addEventListener('click', () => clothesMaker.applyToAvatar());
@@ -301,48 +336,30 @@ export function setupUI({
     if (onAvatarChanged) onAvatarChanged();
   });
 
-  // SAVED AVATAR STYLES (localStorage)
+  // SAVED OUTFITS
   const savedStylesList = document.getElementById('saved-styles-list');
   const saveStyleForm = document.getElementById('save-style-form');
   const styleNameInput = document.getElementById('style-name-input');
 
   function loadSavedStyles() {
-    try {
-      return JSON.parse(localStorage.getItem(SAVED_STYLES_KEY) || '[]');
-    } catch {
-      return [];
-    }
+    try { return JSON.parse(localStorage.getItem(SAVED_STYLES_KEY) || '[]'); } catch { return []; }
   }
-
   function saveStylesList(list) {
-    try {
-      localStorage.setItem(SAVED_STYLES_KEY, JSON.stringify(list));
-    } catch {}
+    try { localStorage.setItem(SAVED_STYLES_KEY, JSON.stringify(list)); } catch {}
   }
 
   function renderSavedStyles() {
     const list = loadSavedStyles();
     savedStylesList.innerHTML = '';
     if (list.length === 0) {
-      const empty = document.createElement('div');
-      empty.className = 'tiny-note';
-      empty.textContent = 'No saved avatar styles yet. Customize your body & clothes, then save your style above!';
-      savedStylesList.appendChild(empty);
+      savedStylesList.innerHTML = '<div class="tiny-note">No saved outfits yet!</div>';
       return;
     }
     list.forEach((entry, idx) => {
       const card = document.createElement('div');
       card.className = 'server-card';
-
       const info = document.createElement('div');
-      const title = document.createElement('div');
-      title.className = 'server-card-name';
-      title.textContent = entry.name;
-      const meta = document.createElement('div');
-      meta.className = 'server-card-meta';
-      meta.textContent = `${entry.state.torsoShape || 'slim'} • ${entry.state.hairStyle || 'twintails'}`;
-      info.append(title, meta);
-
+      info.innerHTML = `<div class="server-card-name">${entry.name}</div><div class="server-card-meta">${entry.state.torsoShape || 'slim'}</div>`;
       const actions = document.createElement('div');
       actions.className = 'chip-row';
       const wearBtn = document.createElement('button');
@@ -355,17 +372,14 @@ export function setupUI({
         if (onAvatarChanged) onAvatarChanged();
         showToast(`Equipped "${entry.name}"!`);
       });
-
       const delBtn = document.createElement('button');
       delBtn.type = 'button';
       delBtn.className = 'chip-btn danger';
       delBtn.textContent = '×';
       delBtn.addEventListener('click', () => {
-        const next = loadSavedStyles().filter((_, i) => i !== idx);
-        saveStylesList(next);
+        saveStylesList(loadSavedStyles().filter((_, i) => i !== idx));
         renderSavedStyles();
       });
-
       actions.append(wearBtn, delBtn);
       card.append(info, actions);
       savedStylesList.appendChild(card);
@@ -375,17 +389,17 @@ export function setupUI({
 
   saveStyleForm.addEventListener('submit', (e) => {
     e.preventDefault();
-    const styleName = styleNameInput.value.trim() || `Style #${loadSavedStyles().length + 1}`;
+    const styleName = styleNameInput.value.trim() || `Outfit #${loadSavedStyles().length + 1}`;
     const list = loadSavedStyles();
     list.unshift({ name: styleName, state: character.getSerializableState() });
     saveStylesList(list.slice(0, 12));
     styleNameInput.value = '';
     styleNameInput.blur();
     renderSavedStyles();
-    showToast(`Saved avatar style "${styleName}"!`);
+    showToast(`Saved "${styleName}"!`);
   });
 
-  // PETS CONTROLS
+  // PETS CONTROLS (Inside Avatar Editor Pets Tab)
   const petNameInput = document.getElementById('pet-name-input');
   petNameInput.value = pet.state.name;
   petNameInput.addEventListener('input', () => {
@@ -407,9 +421,10 @@ export function setupUI({
   }
   renderPetControls();
 
-  // PUBLIC SERVERS & HOUSES CONTROLS
+  // 22 PLACES BROWSER & APARTMENTS
   const roomTitleEl = document.getElementById('room-title');
   const serversListEl = document.getElementById('public-servers-list');
+  const placeSearchInput = document.getElementById('place-search-input');
   const createServerForm = document.getElementById('create-server-form');
   const newServerNameEl = document.getElementById('new-server-name');
   const newServerMoodEl = document.getElementById('new-server-mood');
@@ -419,34 +434,59 @@ export function setupUI({
   shareUrlEl.textContent = window.location.origin;
   copyShareUrlBtn.addEventListener('click', () => {
     navigator.clipboard?.writeText(window.location.origin).catch(() => {});
-    showToast(`Copied Website URL: ${window.location.origin}`);
+    showToast(`Copied URL: ${window.location.origin}`);
   });
 
   let cachedServers = [];
-  let activeRoomId = 'lobby';
+  let activeRoomId = 'sakura_pond';
+  let activePlaceCategory = 'All';
+  let placeSearchQuery = '';
+  const PLACE_CATS = ['All', 'Nature & Fishing', 'City & Shopping', 'World Travel', 'Sci-Fi & Retro', 'Modern & Chill', 'Games & Fun'];
 
   function renderServersList() {
+    renderChips(
+      'place-category-chips',
+      PLACE_CATS.map((c) => ({ id: c, label: c })),
+      (id) => activePlaceCategory === id,
+      (id) => {
+        activePlaceCategory = id;
+        renderServersList();
+      }
+    );
+
+    const q = placeSearchQuery.trim().toLowerCase();
+    const listToShow = cachedServers.length > 0 ? cachedServers : PLACES.map((p) => ({ id: p.id, name: p.name, players: 0, maxPlayers: 30 }));
     serversListEl.innerHTML = '';
-    cachedServers.forEach((srv) => {
+
+    listToShow.forEach((srv) => {
+      const metaObj = PLACES.find((p) => p.id === srv.id);
+      const cat = metaObj ? metaObj.category : 'Custom';
+      const desc = metaObj ? metaObj.desc : 'Custom public server';
+      if (activePlaceCategory !== 'All' && cat !== activePlaceCategory) return;
+      if (q && !srv.name.toLowerCase().includes(q) && !desc.toLowerCase().includes(q)) return;
+
       const card = document.createElement('div');
       card.className = 'server-card' + (srv.id === activeRoomId ? ' active' : '');
 
       const left = document.createElement('div');
-      const name = document.createElement('div');
-      name.className = 'server-card-name';
-      name.textContent = srv.name;
-      const meta = document.createElement('div');
-      meta.className = 'server-card-meta';
-      meta.textContent = `${srv.players} / ${srv.maxPlayers} Players • ${srv.mood.replace('_', ' ')}`;
-      left.append(name, meta);
+      const badges = [
+        metaObj && metaObj.hasFishing ? '🎣 Fish' : '',
+        metaObj && metaObj.hasGrocery ? '🛒 Grocery' : '',
+        metaObj && metaObj.isApartmentHub ? '🏢 Apartments' : '',
+      ].filter(Boolean).join(' • ');
+
+      left.innerHTML = `
+        <div class="server-card-name">${srv.name}</div>
+        <div class="server-card-meta">${srv.players || 0}/${srv.maxPlayers || 30} Online${badges ? ' • ' + badges : ''}</div>
+      `;
 
       const joinBtn = document.createElement('button');
       joinBtn.type = 'button';
       joinBtn.className = 'chip-btn' + (srv.id === activeRoomId ? ' active' : '');
-      joinBtn.textContent = srv.id === activeRoomId ? 'Here' : 'Join';
+      joinBtn.textContent = srv.id === activeRoomId ? 'Here' : 'Go';
       joinBtn.disabled = srv.id === activeRoomId;
       joinBtn.addEventListener('click', () => {
-        panels.forEach((p) => p.classList.add('collapsed'));
+        panels.forEach((p) => p && p.classList.add('collapsed'));
         if (onJoinServer) onJoinServer(srv.id);
       });
 
@@ -455,22 +495,30 @@ export function setupUI({
     });
   }
 
+  placeSearchInput.addEventListener('input', () => {
+    placeSearchQuery = placeSearchInput.value;
+    renderServersList();
+  });
+
   function setServersList(servers, currentRoomId) {
     cachedServers = servers || [];
     if (currentRoomId) activeRoomId = currentRoomId;
     renderServersList();
   }
+  renderServersList();
 
   createServerForm.addEventListener('submit', (e) => {
     e.preventDefault();
     const sName = newServerNameEl.value.trim();
-    const mood = newServerMoodEl.value;
+    const aestheticId = newServerMoodEl.value;
+    const aes = getAesthetic(aestheticId);
     newServerNameEl.value = '';
     newServerNameEl.blur();
-    panels.forEach((p) => p.classList.add('collapsed'));
-    if (onCreateServer) onCreateServer(sName, mood);
+    panels.forEach((p) => p && p.classList.add('collapsed'));
+    if (onCreateServer) onCreateServer(sName, aestheticId, aes.lighting);
   });
 
+  // APARTMENTS / HOUSES CONTROLS
   const myHouseCodeEl = document.getElementById('my-house-code');
   const copyCodeBtn = document.getElementById('copy-code-btn');
   const privacyBtn = document.getElementById('house-privacy-btn');
@@ -490,36 +538,46 @@ export function setupUI({
     privacyBtn.classList.toggle('active', !priv);
 
     const th = myHouseState.theme || {};
-    renderSwatches('house-wall-swatches', HOUSE_THEMES.wallColors, th.wallColor, (c) => {
-      onUpdateHouseSettings({ theme: { wallColor: c } });
-    });
-    renderChips('house-floor-chips', HOUSE_THEMES.floorStyles, (id) => th.floorStyle === id, (id) => {
-      onUpdateHouseSettings({ theme: { floorStyle: id } });
-    });
-    renderSwatches('house-trim-swatches', HOUSE_THEMES.trimColors, th.trimColor, (c) => {
-      onUpdateHouseSettings({ theme: { trimColor: c } });
-    });
-    renderChips('house-lighting-chips', HOUSE_THEMES.lightingMoods, (id) => th.lighting === id, (id) => {
-      onUpdateHouseSettings({ theme: { lighting: id } });
-    });
+    const activeAes = th.aesthetic || 'cutecore';
+    renderChips(
+      'house-aesthetic-chips',
+      AESTHETICS.map((a) => ({ id: a.id, label: a.name })),
+      (id) => activeAes === id,
+      (id) => {
+        const aes = getAesthetic(id);
+        onUpdateHouseSettings({
+          theme: {
+            aesthetic: aes.id,
+            wallColor: aes.wallColor,
+            floorStyle: aes.floorStyle,
+            trimColor: aes.trimColor,
+            lighting: aes.lighting,
+          },
+          furniture: getStarterFurnitureForAesthetic(aes.id),
+        });
+        showToast(`Apartment styled as ${aes.name}!`);
+      }
+    );
+
+    renderSwatches('house-wall-swatches', HOUSE_THEMES.wallColors, th.wallColor, (c) => onUpdateHouseSettings({ theme: { wallColor: c } }));
+    renderChips('house-floor-chips', HOUSE_THEMES.floorStyles, (id) => th.floorStyle === id, (id) => onUpdateHouseSettings({ theme: { floorStyle: id } }));
+    renderSwatches('house-trim-swatches', HOUSE_THEMES.trimColors, th.trimColor, (c) => onUpdateHouseSettings({ theme: { trimColor: c } }));
+    renderChips('house-lighting-chips', HOUSE_THEMES.lightingMoods, (id) => th.lighting === id, (id) => onUpdateHouseSettings({ theme: { lighting: id } }));
   }
 
   copyCodeBtn.addEventListener('click', () => {
     if (!myHouseState) return;
     navigator.clipboard?.writeText(myHouseState.code).catch(() => {});
-    showToast(`Copied House Code: ${myHouseState.code}`);
+    showToast(`Copied Apartment Code: ${myHouseState.code}`);
   });
-
   privacyBtn.addEventListener('click', () => {
     if (!myHouseState) return;
     onUpdateHouseSettings({ isPrivate: !myHouseState.isPrivate });
   });
-
   visitMyHouseBtn.addEventListener('click', () => {
-    panels.forEach((p) => p.classList.add('collapsed'));
+    panels.forEach((p) => p && p.classList.add('collapsed'));
     onVisitMyHouse();
   });
-
   joinHouseForm.addEventListener('submit', (e) => {
     e.preventDefault();
     const code = joinCodeInput.value.trim().toUpperCase();
@@ -529,7 +587,7 @@ export function setupUI({
     joinCodeInput.blur();
   });
 
-  // DECORATE CONTROLS (480+ FURNITURE CATALOG WITH CATEGORY & SEARCH)
+  // DECORATE CATALOG
   const selectedControls = document.getElementById('selected-furniture-controls');
   const furnitureSearchInput = document.getElementById('furniture-search-input');
   const catalogCountEl = document.getElementById('catalog-count');
@@ -537,51 +595,100 @@ export function setupUI({
   let furnSearchQuery = '';
 
   function renderFurnitureCatalog() {
-    renderChips(
-      'furniture-category-chips',
-      FURNITURE_CATEGORIES.map((c) => ({ id: c, label: c })),
-      (id) => activeFurnCategory === id,
-      (id) => {
-        activeFurnCategory = id;
-        renderFurnitureCatalog();
-      }
-    );
-
+    renderChips('furniture-category-chips', FURNITURE_CATEGORIES.map((c) => ({ id: c, label: c })), (id) => activeFurnCategory === id, (id) => {
+      activeFurnCategory = id;
+      renderFurnitureCatalog();
+    });
     const q = furnSearchQuery.trim().toLowerCase();
     const filtered = FURNITURE_CATALOG.filter((item) => {
       if (activeFurnCategory !== 'All' && item.category !== activeFurnCategory) return false;
-      if (q && !item.label.toLowerCase().includes(q) && !item.category.toLowerCase().includes(q)) {
-        return false;
-      }
+      if (q && !item.label.toLowerCase().includes(q) && !item.category.toLowerCase().includes(q)) return false;
       return true;
     });
-
     catalogCountEl.textContent = String(filtered.length);
-    renderChips('furniture-catalog-chips', filtered, () => false, (typeId) => {
-      if (onAddFurniture) onAddFurniture(typeId);
-    });
+    renderChips('furniture-catalog-chips', filtered, () => false, (typeId) => onAddFurniture && onAddFurniture(typeId));
   }
   renderFurnitureCatalog();
-
   furnitureSearchInput.addEventListener('input', () => {
     furnSearchQuery = furnitureSearchInput.value;
     renderFurnitureCatalog();
   });
 
-  // OBBY HUD & BUTTONS
+  document.getElementById('rotate-furniture-btn').addEventListener('click', () => onRotateSelectedFurniture && onRotateSelectedFurniture());
+  document.getElementById('delete-furniture-btn').addEventListener('click', () => onDeleteSelectedFurniture && onDeleteSelectedFurniture());
+  document.getElementById('deselect-furniture-btn').addEventListener('click', () => onDeselectFurniture && onDeselectFurniture());
+
+  function setSelectedFurnitureVisible(visible) {
+    selectedControls.classList.toggle('hidden', !visible);
+  }
+
+  // BACKPACK (FISH + GROCERIES)
+  const fishBagList = document.getElementById('fish-bag-list');
+  const groceryBagList = document.getElementById('grocery-bag-list');
+  const fishTotalEl = document.getElementById('fish-total');
+  const groceryTotalEl = document.getElementById('grocery-total');
+
+  function renderBag({ fishBag, groceryBag }) {
+    fishTotalEl.textContent = String(fishBag.length);
+    fishBagList.innerHTML = fishBag.length === 0 ? '<div class="tiny-note">Walk to a river or pond dock and press E to fish!</div>' : '';
+    fishBag.slice(0, 20).forEach((f) => {
+      const row = document.createElement('div');
+      row.className = 'server-card';
+      row.innerHTML = `<div class="server-card-name">${f.emoji} ${f.name}</div><div class="server-card-meta">+${f.stars} ★</div>`;
+      fishBagList.appendChild(row);
+    });
+
+    groceryTotalEl.textContent = String(groceryBag.length);
+    groceryBagList.innerHTML = groceryBag.length === 0 ? '<div class="tiny-note">Visit Sunset City &amp; Grocery to buy food!</div>' : '';
+    groceryBag.slice(0, 20).forEach((g, idx) => {
+      const row = document.createElement('div');
+      row.className = 'server-card';
+      row.innerHTML = `<div class="server-card-name">${g.emoji} ${g.label}</div>`;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'chip-btn active';
+      btn.textContent = 'Hold / Snack';
+      btn.addEventListener('click', () => onHoldGrocery && onHoldGrocery(g, idx));
+      row.appendChild(btn);
+      groceryBagList.appendChild(row);
+    });
+  }
+
+  // GROCERY STORE MODAL
+  const groceryModal = document.getElementById('grocery-modal');
+  const groceryGrid = document.getElementById('grocery-store-grid');
+  document.getElementById('close-grocery-btn').addEventListener('click', () => groceryModal.classList.add('hidden'));
+  groceryModal.addEventListener('click', (e) => {
+    if (e.target === groceryModal) groceryModal.classList.add('hidden');
+  });
+
+  function openGroceryModal(currentStars) {
+    groceryGrid.innerHTML = '';
+    GROCERY_ITEMS.forEach((item) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'mg-card';
+      const priceText = currentStars >= item.cost ? `${item.cost} ★` : 'Free Sample!';
+      btn.innerHTML = `<div class="mg-emoji">${item.emoji}</div><div class="mg-title">${item.label}</div><div class="mg-desc">${priceText}</div>`;
+      btn.addEventListener('click', () => {
+        if (onBuyGrocery) onBuyGrocery(item);
+        openGroceryModal(Number(document.getElementById('stars-count').textContent) || 0);
+      });
+      groceryGrid.appendChild(btn);
+    });
+    groceryModal.classList.remove('hidden');
+  }
+
+  // OBBY HUD & PLAY PANEL
   const obbyHudEl = document.getElementById('obby-hud');
   const obbyStageText = document.getElementById('obby-stage-text');
   const obbyTimerText = document.getElementById('obby-timer-text');
   document.getElementById('join-obby-btn').addEventListener('click', () => {
-    panels.forEach((p) => p.classList.add('collapsed'));
+    panels.forEach((p) => p && p.classList.add('collapsed'));
     if (onJoinObby) onJoinObby();
   });
-  document.getElementById('obby-respawn-btn').addEventListener('click', () => {
-    if (onObbyRespawn) onObbyRespawn();
-  });
-  document.getElementById('obby-exit-btn').addEventListener('click', () => {
-    if (onObbyExit) onObbyExit();
-  });
+  document.getElementById('obby-respawn-btn').addEventListener('click', () => onObbyRespawn && onObbyRespawn());
+  document.getElementById('obby-exit-btn').addEventListener('click', () => onObbyExit && onObbyExit());
 
   function setObbyHudVisible(visible) {
     obbyHudEl.classList.toggle('hidden', !visible);
@@ -593,25 +700,11 @@ export function setupUI({
     obbyTimerText.textContent = `${mins}:${rem}`;
   }
 
-  document.getElementById('rotate-furniture-btn').addEventListener('click', () => {
-    if (onRotateSelectedFurniture) onRotateSelectedFurniture();
-  });
-  document.getElementById('delete-furniture-btn').addEventListener('click', () => {
-    if (onDeleteSelectedFurniture) onDeleteSelectedFurniture();
-  });
-  document.getElementById('deselect-furniture-btn').addEventListener('click', () => {
-    if (onDeselectFurniture) onDeselectFurniture();
-  });
-
-  function setSelectedFurnitureVisible(visible) {
-    selectedControls.classList.toggle('hidden', !visible);
-  }
-
   function setRoomUI({ roomId, serverInfo, house, isOwner }) {
     activeRoomId = roomId;
     renderServersList();
     if (house) {
-      roomTitleEl.textContent = `${house.ownerName}'s House (${house.code})`;
+      roomTitleEl.textContent = `${house.ownerName}'s Apartment (${house.code})`;
       toggleDecorateBtn.classList.toggle('hidden', !isOwner);
       houseThemeSection.classList.toggle('hidden', !isOwner);
       if (!isOwner) {
@@ -619,7 +712,7 @@ export function setupUI({
         if (onToggleDecorateMode) onToggleDecorateMode(false);
       }
     } else {
-      roomTitleEl.textContent = (serverInfo && serverInfo.name) || 'Sakura Main Lobby #1';
+      roomTitleEl.textContent = (serverInfo && serverInfo.name) || 'Sakura River & Pond';
       toggleDecorateBtn.classList.add('hidden');
       houseThemeSection.classList.add('hidden');
       document.getElementById('decorate-panel').classList.add('collapsed');
@@ -635,14 +728,11 @@ export function setupUI({
   // VOICE CHAT BUTTON
   const voiceBtn = document.getElementById('voice-toggle-btn');
   const voiceLabel = document.getElementById('voice-label');
-  voiceBtn.addEventListener('click', async () => {
-    if (onToggleVoice) await onToggleVoice();
-  });
-
+  voiceBtn.addEventListener('click', async () => onToggleVoice && (await onToggleVoice()));
   function setVoiceUI({ enabled, speaking }) {
     voiceBtn.classList.toggle('live', enabled);
     voiceBtn.classList.toggle('speaking', enabled && speaking);
-    voiceLabel.textContent = enabled ? 'Voice: Live' : 'Voice: Off';
+    voiceLabel.textContent = enabled ? 'Live' : 'Mic';
   }
 
   // CAMERA PRESETS
@@ -657,7 +747,7 @@ export function setupUI({
     });
   });
 
-  // MUSIC JUKEBOX & MUTE BUTTON (Bottom-right Rounded Pastel Pink with White Text)
+  // MUSIC JUKEBOX & BOTTOM-RIGHT ROUNDED PASTEL PINK MUTE/UNMUTE BUTTON
   const musicBtn = document.getElementById('music-toggle-btn');
   const musicIcon = document.getElementById('music-icon');
   const musicLabel = document.getElementById('music-label');
@@ -694,13 +784,19 @@ export function setupUI({
     updateMusicBtnUI(musicPlayer.toggleMute());
   });
 
-  // MULTIPLAYER STATUS & CHAT WITH LOCAL MODERATION TOGGLE
+  // COMPACT CHAT & LOCAL MODERATION
   const netDot = document.getElementById('net-dot');
   const onlineCountText = document.getElementById('online-count-text');
+  const chatWidget = document.getElementById('chat-widget');
+  const chatCollapseBtn = document.getElementById('chat-collapse-btn');
   const chatLog = document.getElementById('chat-log');
   const chatForm = document.getElementById('chat-form');
   const chatInput = document.getElementById('chat-input');
   const chatModBtn = document.getElementById('chat-mod-toggle-btn');
+
+  chatCollapseBtn.addEventListener('click', () => {
+    chatWidget.classList.toggle('collapsed');
+  });
 
   let moderationEnabled = localStorage.getItem(CHAT_MOD_KEY) === 'true';
   const rawChatHistory = [];
@@ -732,31 +828,21 @@ export function setupUI({
 
   chatModBtn.addEventListener('click', () => {
     moderationEnabled = !moderationEnabled;
-    try {
-      localStorage.setItem(CHAT_MOD_KEY, String(moderationEnabled));
-    } catch {}
+    try { localStorage.setItem(CHAT_MOD_KEY, String(moderationEnabled)); } catch {}
     updateModButtonUI();
     renderChatLog();
     if (onChatFilterChanged) onChatFilterChanged(moderationEnabled);
-    showToast(
-      moderationEnabled
-        ? 'Local Chat Filter ON (only affects your screen)'
-        : 'Local Chat Filter OFF (raw unfiltered chat)'
-    );
+    showToast(moderationEnabled ? 'Local Chat Filter ON' : 'Local Chat Filter OFF (raw chat)');
   });
 
   function setNetworkStatus({ connected, playerCount }) {
     netDot.classList.toggle('offline', !connected);
-    onlineCountText.textContent = !connected
-      ? 'Reconnecting...'
-      : playerCount === 1
-      ? '1 Player Here'
-      : `${playerCount} Players Here`;
+    onlineCountText.textContent = !connected ? 'Reconnecting...' : `${playerCount} Online`;
   }
 
   function addChatMessage(sender, text, isSystem = false) {
     rawChatHistory.push({ sender, text, isSystem });
-    if (rawChatHistory.length > 30) rawChatHistory.shift();
+    if (rawChatHistory.length > 25) rawChatHistory.shift();
     renderChatLog();
   }
 
@@ -772,6 +858,7 @@ export function setupUI({
     const active = document.activeElement;
     if (e.key === '/' && (!active || !['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName))) {
       e.preventDefault();
+      chatWidget.classList.remove('collapsed');
       chatInput.focus();
     }
   });
@@ -782,11 +869,8 @@ export function setupUI({
   const downloadBtn = document.getElementById('download-polaroid-btn');
   const closePolaroidBtn = document.getElementById('close-polaroid-btn');
   const flashOverlay = document.getElementById('flash-overlay');
-
   closePolaroidBtn.addEventListener('click', () => polaroidModal.classList.add('hidden'));
-  polaroidModal.addEventListener('click', (e) => {
-    if (e.target === polaroidModal) polaroidModal.classList.add('hidden');
-  });
+  polaroidModal.addEventListener('click', (e) => { if (e.target === polaroidModal) polaroidModal.classList.add('hidden'); });
 
   function showPolaroid(dataUrl) {
     flashOverlay.classList.add('flash');
@@ -800,24 +884,25 @@ export function setupUI({
   const promptEl = document.getElementById('interaction-prompt');
   const promptKeyEl = document.getElementById('interaction-key');
   const promptTextEl = document.getElementById('interaction-text');
-
   function setInteractionPrompt(visible, key = 'E', text = '') {
-    if (!visible) {
-      promptEl.classList.add('hidden');
-      return;
-    }
+    if (!visible) { promptEl.classList.add('hidden'); return; }
     promptKeyEl.textContent = key;
     promptTextEl.textContent = text;
     promptEl.classList.remove('hidden');
   }
 
   const starsCountEl = document.getElementById('stars-count');
-  function setStarsCount(n) {
-    starsCountEl.textContent = String(n);
-  }
+  function setStarsCount(n) { starsCountEl.textContent = String(n); }
 
   return {
     showToast,
+    openApartmentsTab: () => {
+      panels.forEach((p) => p && p.classList.add('collapsed'));
+      document.getElementById('houses-panel').classList.remove('collapsed');
+      switchPlacesTab('apartments');
+    },
+    openGroceryModal,
+    renderBag,
     setActiveCamPreset,
     setInteractionPrompt,
     showPolaroid,

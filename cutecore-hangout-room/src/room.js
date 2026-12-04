@@ -7,35 +7,40 @@ import {
   createFurnitureByType,
   registerSeatsForItem,
 } from './furnitureCatalog.js';
+import { AESTHETICS, getAesthetic } from './aesthetics.js';
 
-export { FURNITURE_CATALOG, FURNITURE_CATEGORIES, getFurnitureMeta };
+export { FURNITURE_CATALOG, FURNITURE_CATEGORIES, getFurnitureMeta, AESTHETICS, getAesthetic };
 
 export const HOUSE_THEMES = {
   wallColors: [
     { id: 'blush', label: 'Blush Pink', color: '#f9c2d6' },
+    { id: 'minimal', label: 'Minimal White', color: '#f2f0ec' },
+    { id: 'cairo', label: 'Cairo Sandstone', color: '#e8c796' },
+    { id: 'cyber', label: 'Cyber Slate', color: '#1d2133' },
+    { id: 'academia', label: 'Forest Study', color: '#2d3b32' },
     { id: 'lavender', label: 'Soft Lavender', color: '#dccbff' },
-    { id: 'cream', label: 'Cream White', color: '#fff2f7' },
-    { id: 'mint', label: 'Pastel Mint', color: '#ccf5e6' },
-    { id: 'peach', label: 'Peach Blossom', color: '#ffd3c4' },
+    { id: 'kyoto', label: 'Shoji Cream', color: '#f2ece1' },
+    { id: 'gothic', label: 'Gothic Plum', color: '#291c2e' },
   ],
   floorStyles: [
     { id: 'pink_tiles', label: 'Baby Pink Tiles' },
-    { id: 'pastel_wood', label: 'Pastel Wood' },
-    { id: 'checkered_cream', label: 'Pink Checkered' },
-    { id: 'cloud_carpet', label: 'Fluffy Cloud' },
+    { id: 'concrete', label: 'Minimalist Concrete' },
+    { id: 'terracotta', label: 'Cairo Terracotta' },
+    { id: 'pastel_wood', label: 'Warm Oak Wood' },
+    { id: 'dark_wood', label: 'Walnut Herringbone' },
+    { id: 'tatami', label: 'Kyoto Tatami' },
+    { id: 'cybergrid', label: 'Cyber Neon Grid' },
+    { id: 'dark_marble', label: 'Gothic Marble' },
   ],
   trimColors: [
     { id: 'white', label: 'Crisp White', color: '#ffffff' },
-    { id: 'lavender', label: 'Lavender', color: '#d8c2ff' },
-    { id: 'hotpink', label: 'Bubblegum', color: '#ff8ec7' },
-    { id: 'gold', label: 'Pastel Gold', color: '#ffe6b0' },
+    { id: 'charcoal', label: 'Matte Black', color: '#2c2c2c' },
+    { id: 'lapis', label: 'Cairo Lapis', color: '#2d5c88' },
+    { id: 'cyan', label: 'Cyber Cyan', color: '#00e5ff' },
+    { id: 'brass', label: 'Antique Brass', color: '#b89352' },
+    { id: 'crimson', label: 'Gothic Crimson', color: '#9e2a4b' },
   ],
-  lightingMoods: [
-    { id: 'sunset', label: 'Rosy Sunset' },
-    { id: 'cotton_candy', label: 'Cotton Candy' },
-    { id: 'lavender', label: 'Dreamy Lavender' },
-    { id: 'night', label: 'Starry Night' },
-  ],
+  lightingMoods: AESTHETICS.map((a) => ({ id: a.lighting, label: a.name })),
 };
 
 function plasticMat(color, roughness = 0.28, extra = {}) {
@@ -98,8 +103,84 @@ function createFloorTexture(style = 'pink_tiles') {
     for (let y = 0; y < size; y += plankH) {
       ctx.fillStyle = (y / plankH) % 2 === 0 ? '#ffe8e0' : '#ffded5';
       ctx.fillRect(0, y, size, plankH - 3);
-      ctx.fillStyle = 'rgba(240, 180, 175, 0.45)';
+      ctx.fillStyle = 'rgba(200, 140, 120, 0.35)';
       ctx.fillRect(0, y + plankH - 3, size, 3);
+    }
+  } else if (style === 'dark_wood') {
+    ctx.fillStyle = '#4a3222';
+    ctx.fillRect(0, 0, size, size);
+    for (let y = 0; y < size; y += 64) {
+      ctx.fillStyle = (y / 64) % 2 === 0 ? '#523827' : '#422c1e';
+      ctx.fillRect(0, y, size, 61);
+    }
+  } else if (style === 'concrete') {
+    ctx.fillStyle = '#e5e2dc';
+    ctx.fillRect(0, 0, size, size);
+    ctx.strokeStyle = 'rgba(120, 120, 120, 0.2)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(2, 2, size - 4, size - 4);
+    ctx.strokeRect(256, 0, 256, 512);
+    ctx.strokeRect(0, 256, 512, 256);
+  } else if (style === 'terracotta') {
+    ctx.fillStyle = '#d89a6a';
+    ctx.fillRect(0, 0, size, size);
+    const step = 128;
+    for (let y = 0; y < size; y += step) {
+      for (let x = 0; x < size; x += step) {
+        ctx.fillStyle = (x / step + y / step) % 2 === 0 ? '#dd9f6e' : '#c98756';
+        ctx.fillRect(x + 3, y + 3, step - 6, step - 6);
+        ctx.strokeStyle = '#f2dcb8';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x + 14, y + 14, step - 28, step - 28);
+      }
+    }
+  } else if (style === 'cybergrid' || style === 'vapor_grid') {
+    ctx.fillStyle = style === 'cybergrid' ? '#121524' : '#261242';
+    ctx.fillRect(0, 0, size, size);
+    ctx.strokeStyle = style === 'cybergrid' ? '#00e5ff' : '#ff71ce';
+    ctx.lineWidth = 4;
+    for (let i = 0; i <= size; i += 64) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i, size);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, i);
+      ctx.lineTo(size, i);
+      ctx.stroke();
+    }
+  } else if (style === 'tatami') {
+    ctx.fillStyle = '#d6cfa6';
+    ctx.fillRect(0, 0, size, size);
+    ctx.strokeStyle = '#473325';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(4, 4, 250, 504);
+    ctx.strokeRect(258, 4, 250, 504);
+  } else if (style === 'sand_tile') {
+    ctx.fillStyle = '#f5e4cb';
+    ctx.fillRect(0, 0, size, size);
+    ctx.strokeStyle = 'rgba(61, 184, 176, 0.25)';
+    ctx.lineWidth = 4;
+    for (let i = 0; i <= size; i += 128) {
+      ctx.strokeRect(i, 0, 128, 512);
+    }
+  } else if (style === 'space_metal') {
+    ctx.fillStyle = '#202636';
+    ctx.fillRect(0, 0, size, size);
+    ctx.strokeStyle = '#66d9ff';
+    ctx.lineWidth = 2;
+    for (let y = 0; y < size; y += 128) {
+      for (let x = 0; x < size; x += 128) {
+        ctx.strokeRect(x + 6, y + 6, 116, 116);
+      }
+    }
+  } else if (style === 'dark_marble') {
+    const step = 128;
+    for (let y = 0; y < size; y += step) {
+      for (let x = 0; x < size; x += step) {
+        ctx.fillStyle = (x / step + y / step) % 2 === 0 ? '#1d1522' : '#2c1f33';
+        ctx.fillRect(x, y, step, step);
+      }
     }
   } else if (style === 'checkered_cream') {
     const step = 128;
@@ -224,10 +305,10 @@ function addWindowAssembly(parent, width, height, position, rotationY, trimMat) 
   parent.add(winGroup);
 }
 
-function addFairyLights(parent, W, D, H) {
+function addFairyLights(parent, W, D, H, bulbColors = ['#ff88c8', '#fff5ea']) {
   const wireMat = plasticMat(0xfff5fa, 0.4);
-  const pinkBulb = new THREE.MeshStandardMaterial({ color: 0xff88c8, emissive: 0xff66b8, emissiveIntensity: 2.3 });
-  const whiteBulb = new THREE.MeshStandardMaterial({ color: 0xfff5ea, emissive: 0xffe4cc, emissiveIntensity: 2.2 });
+  const bulbA = new THREE.MeshStandardMaterial({ color: bulbColors[0], emissive: bulbColors[0], emissiveIntensity: 2.2 });
+  const bulbB = new THREE.MeshStandardMaterial({ color: bulbColors[1], emissive: bulbColors[1], emissiveIntensity: 2.1 });
   const bulbGeo = new THREE.SphereGeometry(0.075, 10, 8);
   const hw = W / 2 - 0.6;
   const hd = D / 2 - 0.6;
@@ -251,11 +332,122 @@ function addFairyLights(parent, W, D, H) {
 
     for (let b = 1; b < 16; b++) {
       const pos = curve.getPoint(b / 16);
-      const bulb = new THREE.Mesh(bulbGeo, (b + sIdx) % 2 === 0 ? pinkBulb : whiteBulb);
+      const bulb = new THREE.Mesh(bulbGeo, (b + sIdx) % 2 === 0 ? bulbA : bulbB);
       bulb.position.set(pos.x, pos.y - 0.06, pos.z);
       parent.add(bulb);
     }
   });
+}
+
+function addOutdoorScenery(parent, sceneryType) {
+  const g = new THREE.Group();
+  parent.add(g);
+
+  if (sceneryType === 'cairo_pyramids') {
+    // Golden desert dunes + iconic Great Pyramids + palm trees visible outside!
+    const sand = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), plasticMat('#e6b87a', 0.9));
+    sand.rotation.x = -Math.PI / 2;
+    sand.position.y = -0.35;
+    g.add(sand);
+
+    const pyrMat = plasticMat('#d9a45b', 0.85);
+    [[-24, 6, -34, 14], [-8, 4.5, -42, 11], [-36, 4, -14, 10]].forEach(([px, py, pz, r]) => {
+      const pyr = new THREE.Mesh(new THREE.ConeGeometry(r, py * 2, 4), pyrMat);
+      pyr.position.set(px, py - 0.3, pz);
+      pyr.rotation.y = Math.PI / 4;
+      g.add(pyr);
+    });
+    // Oasis palms
+    [[-16, -6], [-18, 5], [-4, -18]].forEach(([tx, tz]) => {
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 5, 8), plasticMat('#8f5d38', 0.8));
+      trunk.position.set(tx, 2.2, tz);
+      const top = new THREE.Mesh(new THREE.SphereGeometry(1.6, 10, 8), plasticMat('#4f8c54', 0.7));
+      top.scale.set(1.5, 0.5, 1.5);
+      top.position.set(tx, 4.8, tz);
+      g.add(trunk, top);
+    });
+  } else if (sceneryType === 'neon_city' || sceneryType === 'city_clean') {
+    const isNeon = sceneryType === 'neon_city';
+    [[-22, 14, -22], [-26, 18, -8], [-22, 12, 6], [-8, 16, -24], [4, 20, -26]].forEach(([bx, bh, bz], idx) => {
+      const b = new THREE.Mesh(
+        new THREE.BoxGeometry(5, bh, 5),
+        plasticMat(isNeon ? '#1a1e33' : '#dce0e6', 0.5)
+      );
+      b.position.set(bx, bh / 2 - 2, bz);
+      g.add(b);
+      if (isNeon) {
+        const strip = new THREE.Mesh(
+          new THREE.BoxGeometry(5.1, 0.35, 5.1),
+          new THREE.MeshStandardMaterial({
+            color: idx % 2 === 0 ? '#00e5ff' : '#ff2e93',
+            emissive: idx % 2 === 0 ? '#00e5ff' : '#ff2e93',
+            emissiveIntensity: 2.0,
+          })
+        );
+        strip.position.set(bx, bh - 2.8, bz);
+        g.add(strip);
+      }
+    });
+  } else if (sceneryType === 'space_planet') {
+    const planet = new THREE.Mesh(
+      new THREE.SphereGeometry(8.5, 24, 18),
+      new THREE.MeshStandardMaterial({ color: '#7094ff', emissive: '#223880', emissiveIntensity: 0.7 })
+    );
+    planet.position.set(-28, 10, -32);
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(13, 1.2, 8, 42),
+      new THREE.MeshStandardMaterial({ color: '#a8e6ff', emissive: '#66d9ff', emissiveIntensity: 0.8 })
+    );
+    ring.position.copy(planet.position);
+    ring.rotation.set(1.2, 0.3, 0.2);
+    g.add(planet, ring);
+  } else if (sceneryType === 'pine_mountains' || sceneryType === 'autumn_trees' || sceneryType === 'bamboo' || sceneryType === 'palms') {
+    const leafCol =
+      sceneryType === 'pine_mountains'
+        ? '#3f6e52'
+        : sceneryType === 'autumn_trees'
+        ? '#c96f3b'
+        : sceneryType === 'bamboo'
+        ? '#77b874'
+        : '#48a868';
+    [[-18, -8], [-20, 2], [-17, 10], [-6, -19], [4, -20]].forEach(([tx, tz]) => {
+      const trunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.22, 0.32, 6, 8),
+        plasticMat(sceneryType === 'bamboo' ? '#84c47d' : '#6e4730', 0.8)
+      );
+      trunk.position.set(tx, 2.5, tz);
+      const foliage = new THREE.Mesh(
+        sceneryType === 'pine_mountains' ? new THREE.ConeGeometry(2.2, 5.5, 8) : new THREE.SphereGeometry(1.9, 10, 8),
+        plasticMat(leafCol, 0.75)
+      );
+      foliage.position.set(tx, 5.5, tz);
+      g.add(trunk, foliage);
+    });
+  } else if (sceneryType === 'vapor_sun') {
+    const sun = new THREE.Mesh(
+      new THREE.CircleGeometry(11, 32),
+      new THREE.MeshBasicMaterial({ color: '#ff71ce', fog: false })
+    );
+    sun.position.set(-32, 10, -34);
+    sun.lookAt(0, 3, 0);
+    g.add(sun);
+  } else if (sceneryType === 'moon_manor') {
+    const moon = new THREE.Mesh(
+      new THREE.SphereGeometry(5.5, 20, 16),
+      new THREE.MeshBasicMaterial({ color: '#efe6ff', fog: false })
+    );
+    moon.position.set(-32, 14, -30);
+    g.add(moon);
+  } else {
+    const cloudMat = plasticMat(0xffd4e8, 0.9, { emissive: 0xffa8ce, emissiveIntensity: 0.25 });
+    [[-19, 4.5, -6], [-21, 6, 4], [-6, 5, -20], [3, 5.5, -21]].forEach(([cx, cy, cz]) => {
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(2.1, 14, 10), cloudMat);
+      puff.scale.set(1.6, 0.65, 1.1);
+      puff.position.set(cx, cy, cz);
+      g.add(puff);
+    });
+  }
+  return g;
 }
 
 function createSparkleEmitter(centerX, centerZ) {
@@ -311,11 +503,39 @@ function createSparkleEmitter(centerX, centerZ) {
 }
 
 /**
- * Builds the Grand Main Lobby (24 x 24) packed with furniture & hangouts.
+ * Returns a fully-furnished starter furniture list tailored to any of the 11 aesthetics.
  */
-export function buildMainLobby(scene) {
+export function getStarterFurnitureForAesthetic(aestheticId = 'cutecore') {
+  const aes = getAesthetic(aestheticId);
+  const ed = aes.editionKey || 'blush';
+  return [
+    { uid: 'f1', type: `sofa_${ed}`, x: -4.2, z: -2.2, rotY: 1.57 },
+    { uid: 'f2', type: `coffeetable_${ed}`, x: -2.0, z: -2.2, rotY: 0.0 },
+    { uid: 'f3', type: `rug_${ed}`, x: -2.4, z: -2.2, rotY: 0.0 },
+    { uid: 'f4', type: `tvstand_${ed}`, x: 0.3, z: -2.2, rotY: -1.57 },
+    { uid: 'f5', type: `canopybed_${ed}`, x: 5.6, z: -5.6, rotY: 0.0 },
+    { uid: 'f6', type: `vanity_${ed}`, x: 7.5, z: -1.5, rotY: -1.57 },
+    { uid: 'f7', type: `beanbag_${ed}`, x: -5.8, z: 4.8, rotY: 0.8 },
+    { uid: 'f8', type: `armchair_${ed}`, x: -3.6, z: 5.8, rotY: 2.2 },
+    { uid: 'f9', type: `bobacounter_${ed}`, x: 4.8, z: 5.2, rotY: 3.14 },
+    { uid: 'f10', type: `bookshelf_${ed}`, x: -8.1, z: 1.5, rotY: 1.57 },
+    { uid: 'f11', type: `plant_${ed}`, x: -7.6, z: -6.8, rotY: 0.0 },
+    { uid: 'f12', type: `plant_${ed}`, x: 7.6, z: 6.8, rotY: 0.0 },
+    { uid: 'f13', type: `floorlamp_${ed}`, x: -7.4, z: 5.8, rotY: 0.0 },
+    { uid: 'f14', type: `neonsign_${ed}`, x: 1.8, z: -8.6, rotY: 0.0 },
+  ];
+}
+
+/**
+ * Builds any of the 11 themed Public Lobbies (24 x 24) packed with matching furniture & scenery.
+ */
+export function buildMainLobby(scene, aestheticId = 'cutecore') {
+  const aes = getAesthetic(aestheticId);
+  const ed = aes.editionKey || 'blush';
+  const isDefaultCute = aes.id === 'cutecore';
+
   const roomGroup = new THREE.Group();
-  roomGroup.name = 'MainLobby';
+  roomGroup.name = `Lobby_${aes.id}`;
   scene.add(roomGroup);
 
   const seats = [];
@@ -326,11 +546,11 @@ export function buildMainLobby(scene) {
   const halfW = W / 2;
   const halfD = D / 2;
 
-  const blushWallMat = plasticMat(0xf8bfd4, 0.38);
-  const whiteTrimMat = plasticMat(0xffffff, 0.22);
+  const wallMat = plasticMat(aes.wallColor, 0.38);
+  const trimMat = plasticMat(aes.trimColor, 0.22);
   const floorMat = new THREE.MeshStandardMaterial({
-    map: createFloorTexture('pink_tiles'),
-    roughness: 0.22,
+    map: createFloorTexture(aes.floorStyle),
+    roughness: 0.24,
     metalness: 0.04,
   });
 
@@ -339,16 +559,16 @@ export function buildMainLobby(scene) {
   floor.receiveShadow = true;
   roomGroup.add(floor);
 
-  const ceiling = new THREE.Mesh(new THREE.BoxGeometry(W + 0.6, 0.3, D + 0.6), plasticMat(0xffeaf2, 0.4));
+  const ceiling = new THREE.Mesh(new THREE.BoxGeometry(W + 0.6, 0.3, D + 0.6), plasticMat(aes.wallColor, 0.45));
   ceiling.position.set(0, H + 0.15, 0);
   roomGroup.add(ceiling);
 
-  const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.35, H, D), blushWallMat);
+  const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.35, H, D), wallMat);
   rightWall.position.set(halfW + 0.175, H / 2, 0);
   rightWall.receiveShadow = true;
   roomGroup.add(rightWall);
 
-  const frontWall = new THREE.Mesh(new THREE.BoxGeometry(W, H, 0.35), blushWallMat);
+  const frontWall = new THREE.Mesh(new THREE.BoxGeometry(W, H, 0.35), wallMat);
   frontWall.position.set(0, H / 2, halfD + 0.175);
   frontWall.receiveShadow = true;
   roomGroup.add(frontWall);
@@ -361,13 +581,13 @@ export function buildMainLobby(scene) {
     { x: 7.4, y: 3.15, w: 9.2, h: 3.4 },
   ];
   backSegs.forEach((s) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(s.w, s.h, 0.35), blushWallMat);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(s.w, s.h, 0.35), wallMat);
     m.position.set(s.x, s.y, -halfD - 0.175);
     m.receiveShadow = true;
     roomGroup.add(m);
   });
-  addWindowAssembly(roomGroup, 4.4, 3.4, new THREE.Vector3(-5.5, 3.15, -halfD), 0, whiteTrimMat);
-  addWindowAssembly(roomGroup, 4.4, 3.4, new THREE.Vector3(0.5, 3.15, -halfD), 0, whiteTrimMat);
+  addWindowAssembly(roomGroup, 4.4, 3.4, new THREE.Vector3(-5.5, 3.15, -halfD), 0, trimMat);
+  addWindowAssembly(roomGroup, 4.4, 3.4, new THREE.Vector3(0.5, 3.15, -halfD), 0, trimMat);
 
   const leftSegs = [
     { z: 0, y: 0.7, d: D, h: 1.4 },
@@ -376,12 +596,12 @@ export function buildMainLobby(scene) {
     { z: 8.0, y: 3.15, d: 8.0, h: 3.5 },
   ];
   leftSegs.forEach((s) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(0.35, s.h, s.d), blushWallMat);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.35, s.h, s.d), wallMat);
     m.position.set(-halfW - 0.175, s.y, s.z);
     m.receiveShadow = true;
     roomGroup.add(m);
   });
-  addWindowAssembly(roomGroup, 8.0, 3.5, new THREE.Vector3(-halfW, 3.15, 0), Math.PI / 2, whiteTrimMat);
+  addWindowAssembly(roomGroup, 8.0, 3.5, new THREE.Vector3(-halfW, 3.15, 0), Math.PI / 2, trimMat);
 
   [
     { x: 0, y: 0.14, z: -halfD + 0.04, w: W, h: 0.28, d: 0.08 },
@@ -393,54 +613,44 @@ export function buildMainLobby(scene) {
     { x: -halfW + 0.05, y: H - 0.12, z: 0, w: 0.1, h: 0.24, d: D },
     { x: halfW - 0.05, y: H - 0.12, z: 0, w: 0.1, h: 0.24, d: D },
   ].forEach((t) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(t.w, t.h, t.d), whiteTrimMat);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(t.w, t.h, t.d), trimMat);
     m.position.set(t.x, t.y, t.z);
     roomGroup.add(m);
   });
 
-  // CENTERPIECE: Fluffy Pastel Pink Rug + Coffee Table + 6 Circle Beanbags
+  // CENTERPIECE & THEMED ZONES
   const centerItems = [
-    { uid: 'lobby-rug', type: 'rug_babypink', x: 0, z: 0, rotY: 0 },
-    { uid: 'lobby-table', type: 'coffeetable_cream', x: 0, z: 0, rotY: 0 },
-    // Boba & Dessert Cafe Zone
-    { uid: 'lobby-boba', type: 'bobacounter_strawberry', x: -8.2, z: -9.5, rotY: 0 },
-    { uid: 'lobby-cafe-tbl1', type: 'diningtable_babypink', x: -8.2, z: -4.8, rotY: 0 },
-    { uid: 'lobby-cafe-ch1', type: 'diningchair_blush', x: -9.7, z: -4.8, rotY: Math.PI / 2 },
-    { uid: 'lobby-cafe-ch2', type: 'diningchair_lavender', x: -6.7, z: -4.8, rotY: -Math.PI / 2 },
-    { uid: 'lobby-plant-bl', type: 'plant_sakura', x: -10.8, z: -10.8, rotY: 0 },
-    // Cozy Sofa & TV Lounge
-    { uid: 'lobby-sofa', type: 'sofa_blush', x: -8.8, z: 6.4, rotY: Math.PI / 2 },
-    { uid: 'lobby-tv', type: 'tvstand_cream', x: -4.4, z: 6.4, rotY: -Math.PI / 2 },
-    { uid: 'lobby-loveseat', type: 'loveseat_lavender', x: -8.6, z: 10.2, rotY: 0.6 },
-    { uid: 'lobby-books', type: 'bookshelf_cream', x: -11.4, z: 3.4, rotY: Math.PI / 2 },
-    { uid: 'lobby-lamp', type: 'floorlamp_babypink', x: -10.8, z: 9.8, rotY: 0 },
-    { uid: 'lobby-plush-1', type: 'plushie_strawberry', x: -10.6, z: 4.9, rotY: 0.9 },
-    // Gaming & Vanity Corner
-    { uid: 'lobby-gaming', type: 'gamingdesk_bubblegum', x: 9.8, z: 5.5, rotY: -Math.PI / 2 },
-    { uid: 'lobby-vanity', type: 'vanity_blush', x: 9.8, z: 9.2, rotY: -Math.PI / 2 },
-    { uid: 'lobby-dresser', type: 'dresser_lavender', x: 11.1, z: 3.0, rotY: -Math.PI / 2 },
-    // Claw Machine Arcade
-    { uid: 'lobby-claw-1', type: 'clawmachine_bubblegum', x: 11.1, z: -1.8, rotY: -Math.PI / 2 },
-    { uid: 'lobby-claw-2', type: 'clawmachine_lavender', x: 11.1, z: 0.2, rotY: -Math.PI / 2 },
-    { uid: 'lobby-claw-3', type: 'clawmachine_mint', x: 11.1, z: -3.8, rotY: -Math.PI / 2 },
-    // Egg Chair, Piano & Plushies
-    { uid: 'lobby-egg', type: 'eggchair_blush', x: 3.6, z: 9.6, rotY: Math.PI },
-    { uid: 'lobby-piano', type: 'piano_babypink', x: -2.5, z: 11.0, rotY: Math.PI },
-    { uid: 'lobby-armchair', type: 'armchair_mint', x: 6.2, z: 9.8, rotY: -2.4 },
-    { uid: 'lobby-plant-fr', type: 'plant_sakura', x: 10.8, z: 10.8, rotY: 0 },
-    { uid: 'lobby-plush-2', type: 'plushie_cloud', x: 5.6, z: -6.2, rotY: 0.3 },
-    // Photo Booth Neon Heart Sign
-    { uid: 'lobby-neon', type: 'neonsign_hotpink', x: 8.2, z: -11.7, rotY: 0 },
+    { uid: 'lobby-rug', type: isDefaultCute ? 'rug_babypink' : `rug_${ed}`, x: 0, z: 0, rotY: 0 },
+    { uid: 'lobby-table', type: isDefaultCute ? 'coffeetable_cream' : `coffeetable_${ed}`, x: 0, z: 0, rotY: 0 },
+    { uid: 'lobby-boba', type: isDefaultCute ? 'bobacounter_strawberry' : `bobacounter_${ed}`, x: -8.2, z: -9.5, rotY: 0 },
+    { uid: 'lobby-cafe-tbl1', type: `diningtable_${ed}`, x: -8.2, z: -4.8, rotY: 0 },
+    { uid: 'lobby-cafe-ch1', type: `diningchair_${ed}`, x: -9.7, z: -4.8, rotY: Math.PI / 2 },
+    { uid: 'lobby-cafe-ch2', type: `diningchair_${ed}`, x: -6.7, z: -4.8, rotY: -Math.PI / 2 },
+    { uid: 'lobby-plant-bl', type: `plant_${ed}`, x: -10.8, z: -10.8, rotY: 0 },
+    { uid: 'lobby-sofa', type: `sofa_${ed}`, x: -8.8, z: 6.4, rotY: Math.PI / 2 },
+    { uid: 'lobby-tv', type: `tvstand_${ed}`, x: -4.4, z: 6.4, rotY: -Math.PI / 2 },
+    { uid: 'lobby-loveseat', type: `loveseat_${ed}`, x: -8.6, z: 10.2, rotY: 0.6 },
+    { uid: 'lobby-books', type: `bookshelf_${ed}`, x: -11.4, z: 3.4, rotY: Math.PI / 2 },
+    { uid: 'lobby-lamp', type: `floorlamp_${ed}`, x: -10.8, z: 9.8, rotY: 0 },
+    { uid: 'lobby-gaming', type: `gamingdesk_${ed}`, x: 9.8, z: 5.5, rotY: -Math.PI / 2 },
+    { uid: 'lobby-vanity', type: `vanity_${ed}`, x: 9.8, z: 9.2, rotY: -Math.PI / 2 },
+    { uid: 'lobby-dresser', type: `dresser_${ed}`, x: 11.1, z: 3.0, rotY: -Math.PI / 2 },
+    { uid: 'lobby-claw-1', type: `clawmachine_${ed}`, x: 11.1, z: -1.8, rotY: -Math.PI / 2 },
+    { uid: 'lobby-claw-2', type: `clawmachine_${ed}`, x: 11.1, z: 0.2, rotY: -Math.PI / 2 },
+    { uid: 'lobby-egg', type: `eggchair_${ed}`, x: 3.6, z: 9.6, rotY: Math.PI },
+    { uid: 'lobby-piano', type: `piano_${ed}`, x: -2.5, z: 11.0, rotY: Math.PI },
+    { uid: 'lobby-armchair', type: `armchair_${ed}`, x: 6.2, z: 9.8, rotY: -2.4 },
+    { uid: 'lobby-plant-fr', type: `plant_${ed}`, x: 10.8, z: 10.8, rotY: 0 },
+    { uid: 'lobby-neon', type: isDefaultCute ? 'neonsign_hotpink' : `neonsign_${ed}`, x: 8.2, z: -11.7, rotY: 0 },
   ];
 
-  // Circle of 6 alternating bubblegum pink & white beanbags
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
     const bx = Math.cos(a) * 3.0;
     const bz = Math.sin(a) * 3.0;
     centerItems.push({
       uid: `lobby-bb-${i}`,
-      type: i % 2 === 0 ? 'beanbag_bubblegum' : 'beanbag_cream',
+      type: isDefaultCute ? (i % 2 === 0 ? 'beanbag_bubblegum' : 'beanbag_cream') : `beanbag_${ed}`,
       x: bx,
       z: bz,
       rotY: Math.atan2(-bx, -bz),
@@ -462,18 +672,18 @@ export function buildMainLobby(scene) {
   // Photo Booth Stage & Bench
   const boothStage = new THREE.Mesh(
     new RoundedBoxGeometry(4.8, 0.1, 4.6, 4, 0.04),
-    plasticMat(0xffd2e7, 0.45)
+    plasticMat(aes.accentColor, 0.45)
   );
   boothStage.position.set(8.2, 0.05, -8.5);
   roomGroup.add(boothStage);
 
   const boothBench = new THREE.Group();
   boothBench.position.set(8.2, 0, -10.2);
-  const benchCush = new THREE.Mesh(new RoundedBoxGeometry(2.0, 0.28, 0.85, 4, 0.1), plasticMat(0xff80bf, 0.4));
+  const benchCush = new THREE.Mesh(new RoundedBoxGeometry(2.0, 0.28, 0.85, 4, 0.1), plasticMat(aes.trimColor, 0.4));
   benchCush.position.y = 0.56;
   boothBench.add(benchCush);
   [-0.75, 0.75].forEach((lx) => {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.45, 12), whiteTrimMat);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.45, 12), trimMat);
     leg.position.set(lx, 0.22, 0);
     boothBench.add(leg);
   });
@@ -487,22 +697,16 @@ export function buildMainLobby(scene) {
     baseScale: new THREE.Vector3(1, 1, 1),
   });
 
-  addFairyLights(roomGroup, W, D, H);
+  addFairyLights(roomGroup, W, D, H, aes.bulbColors);
   const sparkles = createSparkleEmitter(8.2, -8.8);
   roomGroup.add(sparkles.points);
-
-  const cloudMat = plasticMat(0xffd4e8, 0.9, { emissive: 0xffa8ce, emissiveIntensity: 0.25 });
-  [[-19, 4.5, -6], [-21, 6, 4], [-6, 5, -20], [3, 5.5, -21]].forEach(([cx, cy, cz]) => {
-    const puff = new THREE.Mesh(new THREE.SphereGeometry(2.1, 14, 10), cloudMat);
-    puff.scale.set(1.6, 0.65, 1.1);
-    puff.position.set(cx, cy, cz);
-    roomGroup.add(puff);
-  });
+  addOutdoorScenery(roomGroup, aes.scenery);
 
   return {
     group: roomGroup,
     isHouse: false,
     isObby: false,
+    aestheticId: aes.id,
     seats,
     colliders,
     bounds: { minX: -halfW + 0.6, maxX: halfW - 0.6, minZ: -halfD + 0.6, maxZ: halfD - 0.6 },
@@ -535,10 +739,11 @@ export function buildPlayerHouse(scene, houseData) {
   const furnitureMap = new Map();
 
   let theme = { ...(houseData.theme || {}) };
-  let wallMat = plasticMat(theme.wallColor || '#f9c2d6', 0.38);
-  let trimMat = plasticMat(theme.trimColor || '#ffffff', 0.22);
+  const initialAes = getAesthetic(theme.aesthetic || 'cutecore');
+  let wallMat = plasticMat(theme.wallColor || initialAes.wallColor, 0.38);
+  let trimMat = plasticMat(theme.trimColor || initialAes.trimColor, 0.22);
   let floorMat = new THREE.MeshStandardMaterial({
-    map: createFloorTexture(theme.floorStyle || 'pink_tiles'),
+    map: createFloorTexture(theme.floorStyle || initialAes.floorStyle),
     roughness: 0.24,
     metalness: 0.03,
   });
@@ -588,7 +793,8 @@ export function buildPlayerHouse(scene, houseData) {
     roomGroup.add(m);
   });
 
-  addFairyLights(roomGroup, W, D, H);
+  addFairyLights(roomGroup, W, D, H, initialAes.bulbColors);
+  let sceneryGroup = addOutdoorScenery(roomGroup, initialAes.scenery);
 
   const selectionRing = new THREE.Mesh(
     new THREE.RingGeometry(0.9, 1.12, 32),
@@ -636,6 +842,11 @@ export function buildPlayerHouse(scene, houseData) {
       if (floorMat.map) floorMat.map.dispose();
       floorMat.map = createFloorTexture(newTheme.floorStyle);
       floorMat.needsUpdate = true;
+    }
+    if (newTheme.aesthetic) {
+      const aes = getAesthetic(newTheme.aesthetic);
+      if (sceneryGroup) roomGroup.remove(sceneryGroup);
+      sceneryGroup = addOutdoorScenery(roomGroup, aes.scenery);
     }
   }
 

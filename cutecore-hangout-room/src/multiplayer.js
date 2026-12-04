@@ -361,15 +361,15 @@ export class MultiplayerClient {
   }
 
   joinServer(serverId) {
-    this._send({ type: 'join_room', roomId: serverId || 'lobby' });
+    this._send({ type: 'join_room', roomId: serverId || 'sakura_pond' });
   }
 
-  createPublicServer(name, mood = 'sunset') {
-    this._send({ type: 'create_server', name, mood });
+  createPublicServer(name, aesthetic = 'cutecore', mood = 'sunset') {
+    this._send({ type: 'create_server', name, aesthetic, mood });
   }
 
   joinLobby() {
-    this._send({ type: 'join_room', roomId: 'lobby' });
+    this._send({ type: 'join_room', roomId: 'sakura_pond' });
   }
 
   joinHouseByCode(code) {
@@ -384,8 +384,8 @@ export class MultiplayerClient {
     }
   }
 
-  updateHouseSettings({ isPrivate, theme }) {
-    this._send({ type: 'house_settings', isPrivate, theme });
+  updateHouseSettings({ isPrivate, theme, furniture }) {
+    this._send({ type: 'house_settings', isPrivate, theme, furniture });
   }
 
   decorateHouse(action, payload) {

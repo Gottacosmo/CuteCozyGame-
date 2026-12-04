@@ -43,42 +43,28 @@ houses = {}  # code -> house_dict
 
 servers_lock = threading.Lock()
 public_servers = {
-    'lobby': {
-        'id': 'lobby',
-        'name': 'Sakura Main Lobby #1',
-        'mood': 'sunset',
-        'maxPlayers': 24,
-        'isOfficial': True,
-    },
-    'boba-lounge': {
-        'id': 'boba-lounge',
-        'name': 'Strawberry Boba Club #2',
-        'mood': 'cotton_candy',
-        'maxPlayers': 24,
-        'isOfficial': True,
-    },
-    'lavender-dream': {
-        'id': 'lavender-dream',
-        'name': 'Lavender Dream Lounge #3',
-        'mood': 'lavender',
-        'maxPlayers': 24,
-        'isOfficial': True,
-    },
-    'starlight-night': {
-        'id': 'starlight-night',
-        'name': 'Starlight Midnight Hangout #4',
-        'mood': 'night',
-        'maxPlayers': 24,
-        'isOfficial': True,
-    },
-    'obby-sky': {
-        'id': 'obby-sky',
-        'name': 'Pastel Sky Obby Course',
-        'mood': 'cotton_candy',
-        'maxPlayers': 24,
-        'isOfficial': True,
-        'isObby': True,
-    },
+    'sakura_pond': {'id': 'sakura_pond', 'name': 'Sakura River & Pond', 'aesthetic': 'cutecore', 'mood': 'sunset', 'maxPlayers': 30, 'isOfficial': True},
+    'city_market': {'id': 'city_market', 'name': 'Sunset City & Grocery', 'aesthetic': 'minimalist', 'mood': 'minimalist', 'maxPlayers': 30, 'isOfficial': True},
+    'apartments': {'id': 'apartments', 'name': 'Skyline Apartments', 'aesthetic': 'cutecore', 'mood': 'sunset', 'maxPlayers': 30, 'isOfficial': True},
+    'cairo_oasis': {'id': 'cairo_oasis', 'name': 'Cairo Oasis & Pyramids', 'aesthetic': 'cairo', 'mood': 'cairo', 'maxPlayers': 30, 'isOfficial': True},
+    'tropical_beach': {'id': 'tropical_beach', 'name': 'Tropical Sunset Beach', 'aesthetic': 'tropical', 'mood': 'tropical', 'maxPlayers': 30, 'isOfficial': True},
+    'kyoto_garden': {'id': 'kyoto_garden', 'name': 'Kyoto Zen River', 'aesthetic': 'kyoto', 'mood': 'kyoto', 'maxPlayers': 30, 'isOfficial': True},
+    'cyberpunk_city': {'id': 'cyberpunk_city', 'name': 'Cyberpunk Neon Plaza', 'aesthetic': 'cyberpunk', 'mood': 'cyberpunk', 'maxPlayers': 30, 'isOfficial': True},
+    'minimalist_plaza': {'id': 'minimalist_plaza', 'name': 'Minimalist Sculpture Park', 'aesthetic': 'minimalist', 'mood': 'minimalist', 'maxPlayers': 30, 'isOfficial': True},
+    'nordic_pine': {'id': 'nordic_pine', 'name': 'Nordic Alpine Lake', 'aesthetic': 'cabin', 'mood': 'cabin', 'maxPlayers': 30, 'isOfficial': True},
+    'gothic_manor': {'id': 'gothic_manor', 'name': 'Moonlit Gothic Grounds', 'aesthetic': 'gothic', 'mood': 'gothic', 'maxPlayers': 30, 'isOfficial': True},
+    'space_outpost': {'id': 'space_outpost', 'name': 'Lunar Space Outpost', 'aesthetic': 'space', 'mood': 'space', 'maxPlayers': 30, 'isOfficial': True},
+    'vaporwave_pier': {'id': 'vaporwave_pier', 'name': '80s Vaporwave Boardwalk', 'aesthetic': 'vaporwave', 'mood': 'vaporwave', 'maxPlayers': 30, 'isOfficial': True},
+    'academia_quad': {'id': 'academia_quad', 'name': 'Autumn University Quad', 'aesthetic': 'academia', 'mood': 'academia', 'maxPlayers': 30, 'isOfficial': True},
+    'carnival_fair': {'id': 'carnival_fair', 'name': 'Sunset Carnival Fair', 'aesthetic': 'cutecore', 'mood': 'sunset', 'maxPlayers': 30, 'isOfficial': True},
+    'starlight_camp': {'id': 'starlight_camp', 'name': 'Starlight Campfire Woods', 'aesthetic': 'cabin', 'mood': 'night', 'maxPlayers': 30, 'isOfficial': True},
+    'paris_cafe': {'id': 'paris_cafe', 'name': 'Paris Cafe Boulevard', 'aesthetic': 'cutecore', 'mood': 'sunset', 'maxPlayers': 30, 'isOfficial': True},
+    'cherry_park': {'id': 'cherry_park', 'name': 'Cherry Blossom Picnic', 'aesthetic': 'cutecore', 'mood': 'sunset', 'maxPlayers': 30, 'isOfficial': True},
+    'hot_springs': {'id': 'hot_springs', 'name': 'Misty Mountain Springs', 'aesthetic': 'kyoto', 'mood': 'kyoto', 'maxPlayers': 30, 'isOfficial': True},
+    'skate_park': {'id': 'skate_park', 'name': 'Sunset Skatepark', 'aesthetic': 'minimalist', 'mood': 'sunset', 'maxPlayers': 30, 'isOfficial': True},
+    'sunflower_farm': {'id': 'sunflower_farm', 'name': 'Sunflower Meadow Farm', 'aesthetic': 'tropical', 'mood': 'minimalist', 'maxPlayers': 30, 'isOfficial': True},
+    'winter_rink': {'id': 'winter_rink', 'name': 'Winter Ice Rink Plaza', 'aesthetic': 'cabin', 'mood': 'cabin', 'maxPlayers': 30, 'isOfficial': True},
+    'obby_sky': {'id': 'obby_sky', 'name': 'Sky Obby Clouds', 'aesthetic': 'cutecore', 'mood': 'cotton_candy', 'maxPlayers': 30, 'isOfficial': True, 'isObby': True},
 }
 
 
@@ -94,10 +80,12 @@ def get_servers_snapshot():
             result.append({
                 'id': sid,
                 'name': srv['name'],
+                'aesthetic': srv.get('aesthetic', 'cutecore'),
                 'mood': srv.get('mood', 'sunset'),
                 'maxPlayers': srv.get('maxPlayers', 24),
                 'players': counts.get(sid, 0),
                 'isOfficial': bool(srv.get('isOfficial')),
+                'isObby': bool(srv.get('isObby')),
             })
         return result
 
@@ -119,6 +107,7 @@ def create_default_house(owner_id: str, owner_name: str) -> dict:
         'ownerName': owner_name,
         'isPrivate': False,
         'theme': {
+            'aesthetic': 'cutecore',
             'wallColor': '#f9c2d6',
             'floorStyle': 'pink_tiles',
             'trimColor': '#ffffff',
@@ -363,7 +352,7 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
             'player': {
                 'id': client_id,
                 'name': default_name,
-                'roomId': 'lobby',
+                'roomId': 'sakura_pond',
                 'pos': [0, 0, 7.2],
                 'rotY': 3.14159,
                 'anim': 'idle',
@@ -378,7 +367,7 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
             existing_players = [
                 c['player']
                 for cid, c in clients.items()
-                if cid != client_id and c['player']['roomId'] == 'lobby'
+                if cid != client_id and c['player']['roomId'] == 'sakura_pond'
             ]
             clients[client_id] = entry
 
@@ -386,8 +375,8 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
             send_to_client(entry, {
                 'type': 'welcome',
                 'id': client_id,
-                'roomId': 'lobby',
-                'serverInfo': public_servers['lobby'],
+                'roomId': 'sakura_pond',
+                'serverInfo': public_servers['sakura_pond'],
                 'servers': get_servers_snapshot(),
                 'myHouse': house,
                 'players': existing_players,
@@ -485,17 +474,17 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
 
         elif mtype == 'create_server':
             srv_name = str(msg.get('name', '')).strip()[:32]
+            aesthetic = str(msg.get('aesthetic', 'cutecore'))
             mood = str(msg.get('mood', 'sunset'))
-            if mood not in ('sunset', 'cotton_candy', 'lavender', 'night'):
-                mood = 'sunset'
             if not srv_name:
-                srv_name = f"{player['name']}'s Public Lounge"
+                srv_name = f"{player['name']}'s Lounge"
             sid = f"srv-{uuid.uuid4().hex[:6]}"
             with servers_lock:
-                if len(public_servers) < 20:
+                if len(public_servers) < 25:
                     public_servers[sid] = {
                         'id': sid,
                         'name': srv_name,
+                        'aesthetic': aesthetic,
                         'mood': mood,
                         'maxPlayers': 24,
                         'isOfficial': False,
@@ -503,11 +492,10 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
                 else:
                     send_to_client(entry, {
                         'type': 'join_error',
-                        'message': 'Public server limit reached (max 20).',
+                        'message': 'Public server limit reached (max 25).',
                     })
                     return
             broadcast_all({'type': 'servers_list', 'servers': get_servers_snapshot()})
-            # Automatically join the newly created public server
             self._process_ws_message(client_id, entry, {'type': 'join_room', 'roomId': sid})
 
         elif mtype == 'join_room':
@@ -595,6 +583,8 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
                     h['isPrivate'] = msg['isPrivate']
                 if isinstance(msg.get('theme'), dict):
                     h['theme'].update(msg['theme'])
+                if isinstance(msg.get('furniture'), list) and len(msg['furniture']) <= 80:
+                    h['furniture'] = msg['furniture']
                 snapshot = json.loads(json.dumps(h))
 
             send_to_client(entry, {'type': 'my_house_sync', 'house': snapshot})

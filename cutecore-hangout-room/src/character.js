@@ -24,6 +24,9 @@ export const CUSTOMIZATION_OPTIONS = {
     { id: 'blonde', label: 'Blonde', color: '#ffe099' },
     { id: 'espresso', label: 'Dark Brown', color: '#4d323a' },
     { id: 'mint', label: 'Mint', color: '#9cf0d5' },
+    { id: 'jetblack', label: 'Jet Black', color: '#222026' },
+    { id: 'silver', label: 'Silver White', color: '#edf0f7' },
+    { id: 'copper', label: 'Copper', color: '#c96b45' },
   ],
   topStyles: [
     { id: 'tee', label: 'Graphic Tee' },
@@ -39,6 +42,10 @@ export const CUSTOMIZATION_OPTIONS = {
     { id: 'white', label: 'White', color: '#fff7fb' },
     { id: 'berry', label: 'Hot Pink', color: '#ff3e96' },
     { id: 'sky', label: 'Pastel Blue', color: '#a8d8ff' },
+    { id: 'charcoal', label: 'Matte Black', color: '#2b2c33' },
+    { id: 'sand', label: 'Cairo Sand', color: '#e6c598' },
+    { id: 'sage', label: 'Zen Sage', color: '#8ab892' },
+    { id: 'navy', label: 'Deep Navy', color: '#2c3d63' },
   ],
   sleeveStyles: [
     { id: 'long', label: 'Long Sleeves' },
@@ -67,17 +74,21 @@ export const CUSTOMIZATION_OPTIONS = {
   expressions: [
     { id: 'smile', label: 'Classic :)' },
     { id: 'grin', label: 'Happy :D' },
+    { id: 'silly', label: 'Silly :P' },
+    { id: 'checkit', label: 'Check It' },
     { id: 'kawaii', label: 'Kawaii ^o^' },
     { id: 'wink', label: 'Wink ;)' },
     { id: 'chill', label: 'Cool B)' },
   ],
   accessories: [
+    { id: 'baseballCap', label: 'Roblox Cap' },
+    { id: 'crown', label: 'Gold Crown' },
     { id: 'catEars', label: 'Cat Ears' },
     { id: 'pinkBow', label: 'Ribbon Bow' },
-    { id: 'glasses', label: 'Heart Shades' },
-    { id: 'wings', label: 'Angel Wings' },
+    { id: 'glasses', label: 'Shades' },
+    { id: 'wings', label: 'Wings' },
     { id: 'halo', label: 'Star Halo' },
-    { id: 'headphones', label: 'Pink Headphones' },
+    { id: 'headphones', label: 'Headphones' },
   ],
   headShapes: [
     { id: 'roblox', label: 'Roblox Cylinder' },
@@ -154,111 +165,128 @@ function shadeHex(hex, amount) {
   return `#${c.getHexString()}`;
 }
 
-function createRobloxFaceTexture(expression, skinHex) {
-  const w = 512;
-  const h = 256;
+function createRobloxFaceDecalTexture(expression) {
+  const size = 256;
   const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
+  canvas.width = size;
+  canvas.height = size;
   const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, size, size);
 
-  ctx.fillStyle = skinHex;
-  ctx.fillRect(0, 0, w, h);
-
-  // Center of front (+Z) on LatheGeometry after rotateY(-PI/2) is around u = 0.5 (x = 256)
-  // Actually let's draw the face centered cleanly at x = 256, y = 132
-  const cx = 256;
-  const cy = 128;
-
-  // Soft cutecore cheek blush
-  ctx.fillStyle = 'rgba(255, 114, 174, 0.45)';
-  ctx.beginPath();
-  ctx.ellipse(cx - 52, cy + 22, 16, 9, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.ellipse(cx + 52, cy + 22, 16, 9, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  const ink = '#1f1621';
+  const cx = 128;
+  const cy = 124;
+  const ink = '#1a151c';
 
   function drawRobloxOvalEye(ex, ey) {
     ctx.fillStyle = ink;
     ctx.beginPath();
-    ctx.ellipse(ex, ey, 9, 15, 0, 0, Math.PI * 2);
+    ctx.ellipse(ex, ey, 11, 18, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.arc(ex - 2.5, ey - 5, 3.2, 0, Math.PI * 2);
+    ctx.arc(ex - 3, ey - 6, 4.2, 0, Math.PI * 2);
     ctx.fill();
   }
 
   function drawHappyArc(ex, ey) {
     ctx.strokeStyle = ink;
-    ctx.lineWidth = 5;
+    ctx.lineWidth = 7;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.arc(ex, ey + 5, 12, Math.PI * 1.15, Math.PI * 1.85);
+    ctx.arc(ex, ey + 6, 15, Math.PI * 1.15, Math.PI * 1.85);
     ctx.stroke();
   }
 
-  if (expression === 'grin') {
-    drawRobloxOvalEye(cx - 28, cy - 10);
-    drawRobloxOvalEye(cx + 28, cy - 10);
-    // Open happy Roblox :D mouth
+  if (expression === 'kawaii') {
+    ctx.fillStyle = 'rgba(255, 114, 174, 0.55)';
+    ctx.beginPath();
+    ctx.ellipse(cx - 58, cy + 28, 18, 10, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx + 58, cy + 28, 18, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+    drawHappyArc(cx - 34, cy - 12);
+    drawHappyArc(cx + 34, cy - 12);
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(cx - 10, cy + 24, 10, 0.1, Math.PI - 0.1);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx + 10, cy + 24, 10, 0.1, Math.PI - 0.1);
+    ctx.stroke();
+  } else if (expression === 'grin') {
+    drawRobloxOvalEye(cx - 34, cy - 16);
+    drawRobloxOvalEye(cx + 34, cy - 16);
     ctx.fillStyle = '#ffffff';
     ctx.strokeStyle = ink;
-    ctx.lineWidth = 4;
+    ctx.lineWidth = 6;
     ctx.beginPath();
-    ctx.arc(cx, cy + 16, 22, 0.05, Math.PI - 0.05);
+    ctx.arc(cx, cy + 20, 28, 0.05, Math.PI - 0.05);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-  } else if (expression === 'kawaii') {
-    drawHappyArc(cx - 28, cy - 8);
-    drawHappyArc(cx + 28, cy - 8);
-    // Cute ":3" mouth
+  } else if (expression === 'silly') {
+    drawRobloxOvalEye(cx - 34, cy - 16);
+    drawRobloxOvalEye(cx + 34, cy - 16);
     ctx.strokeStyle = ink;
-    ctx.lineWidth = 4.5;
+    ctx.lineWidth = 6;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.arc(cx - 8, cy + 18, 8, 0.1, Math.PI - 0.1);
+    ctx.arc(cx, cy + 16, 26, 0.2, Math.PI - 0.2);
+    ctx.stroke();
+    ctx.fillStyle = '#ff6b9d';
+    ctx.beginPath();
+    ctx.arc(cx + 14, cy + 40, 12, 0, Math.PI);
+    ctx.fill();
+    ctx.stroke();
+  } else if (expression === 'checkit') {
+    // Classic Roblox "Check It" raised eyebrow + confident smirk
+    drawRobloxOvalEye(cx - 34, cy - 12);
+    drawRobloxOvalEye(cx + 34, cy - 16);
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx - 50, cy - 36);
+    ctx.lineTo(cx - 18, cy - 34);
+    ctx.moveTo(cx + 18, cy - 42);
+    ctx.lineTo(cx + 50, cy - 48);
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(cx + 8, cy + 18, 8, 0.1, Math.PI - 0.1);
+    ctx.arc(cx + 6, cy + 20, 24, 0.25, Math.PI * 0.8);
     ctx.stroke();
   } else if (expression === 'wink') {
-    drawRobloxOvalEye(cx - 28, cy - 10);
-    drawHappyArc(cx + 28, cy - 8);
+    drawRobloxOvalEye(cx - 34, cy - 16);
+    drawHappyArc(cx + 34, cy - 12);
     ctx.strokeStyle = ink;
-    ctx.lineWidth = 4.5;
+    ctx.lineWidth = 6;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.arc(cx, cy + 12, 18, 0.25, Math.PI - 0.25);
+    ctx.arc(cx, cy + 16, 24, 0.25, Math.PI - 0.25);
     ctx.stroke();
   } else if (expression === 'chill') {
-    // Cool Roblox shades / chill brow + smirk
-    ctx.fillStyle = '#25172b';
-    ctx.fillRect(cx - 48, cy - 22, 42, 22);
-    ctx.fillRect(cx + 6, cy - 22, 42, 22);
-    ctx.fillRect(cx - 8, cy - 16, 16, 6);
-    ctx.fillStyle = 'rgba(255, 168, 220, 0.45)';
-    ctx.fillRect(cx - 42, cy - 18, 12, 6);
-    ctx.fillRect(cx + 12, cy - 18, 12, 6);
+    ctx.fillStyle = '#1d1824';
+    ctx.fillRect(cx - 60, cy - 30, 52, 26);
+    ctx.fillRect(cx + 8, cy - 30, 52, 26);
+    ctx.fillRect(cx - 10, cy - 22, 20, 7);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+    ctx.fillRect(cx - 52, cy - 26, 16, 7);
+    ctx.fillRect(cx + 16, cy - 26, 16, 7);
     ctx.strokeStyle = ink;
-    ctx.lineWidth = 4.5;
+    ctx.lineWidth = 6;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.arc(cx + 2, cy + 14, 16, 0.2, Math.PI * 0.78);
+    ctx.arc(cx + 4, cy + 18, 22, 0.2, Math.PI * 0.78);
     ctx.stroke();
   } else {
-    // Classic Roblox :) smile
-    drawRobloxOvalEye(cx - 28, cy - 10);
-    drawRobloxOvalEye(cx + 28, cy - 10);
+    // Classic iconic Roblox :) smile
+    drawRobloxOvalEye(cx - 34, cy - 16);
+    drawRobloxOvalEye(cx + 34, cy - 16);
     ctx.strokeStyle = ink;
-    ctx.lineWidth = 4.8;
+    ctx.lineWidth = 6.5;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.arc(cx, cy + 11, 20, 0.22, Math.PI - 0.22);
+    ctx.arc(cx, cy + 14, 26, 0.22, Math.PI - 0.22);
     ctx.stroke();
   }
 
@@ -705,6 +733,7 @@ export class RobloxAvatar {
     this.isSpeaking = false;
 
     this.rig = {};
+    this.heldItemType = null;
     this._buildAvatar();
   }
 
@@ -778,7 +807,7 @@ export class RobloxAvatar {
       torsoGroup.add(skirtFlare);
     }
 
-    // CUSTOM HEAD SHAPE & SCALE
+    // CUSTOM HEAD SHAPE, CRISP ROBLOX FACE DECAL & SCALE
     const headPivot = new THREE.Group();
     headPivot.position.set(0, torsoDims.h / 2, 0);
     const hdScale = THREE.MathUtils.clamp(Number(this.state.headScale) || 1.0, 0.78, 1.32);
@@ -787,33 +816,57 @@ export class RobloxAvatar {
     this.rig.head = headPivot;
 
     const headTone = this.state.headColor || this.state.skinTone;
-    const faceTex = createRobloxFaceTexture(this.state.expression, headTone);
-    const headMat = new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.34 });
+    const headBaseMat = this._plastic(headTone, 0.32);
+    const faceTex = createRobloxFaceDecalTexture(this.state.expression);
+    const faceDecalMat = new THREE.MeshStandardMaterial({
+      map: faceTex,
+      transparent: true,
+      alphaTest: 0.04,
+      roughness: 0.3,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+    });
+
+    // Classic Roblox stud neck peg
+    const neckPeg = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.07, 12), headBaseMat);
+    neckPeg.position.y = 0.02;
+    headPivot.add(neckPeg);
+
     const headShape = this.state.headShape || 'roblox';
     let headMesh;
     if (headShape === 'round') {
-      headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.255, 24, 18), headMat);
-      headMesh.rotation.y = -Math.PI / 2;
-      headMesh.position.y = 0.23;
-      headMesh.scale.set(0.92, 0.9, 0.92);
-    } else if (headShape === 'blocky') {
-      const skinHeadMat = this._plastic(headTone, 0.34);
-      headMesh = new THREE.Mesh(
-        new RoundedBoxGeometry(0.46, 0.44, 0.44, 2, 0.04),
-        [skinHeadMat, skinHeadMat, skinHeadMat, skinHeadMat, headMat, skinHeadMat]
+      headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.245, 24, 18), headBaseMat);
+      headMesh.position.y = 0.25;
+      headMesh.scale.set(0.95, 0.92, 0.95);
+      const faceArc = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.24, 0.24, 0.24, 18, 1, true, -0.78, 1.56),
+        faceDecalMat
       );
-      headMesh.position.y = 0.23;
+      faceArc.position.y = 0.25;
+      headPivot.add(faceArc);
+    } else if (headShape === 'blocky') {
+      headMesh = new THREE.Mesh(new RoundedBoxGeometry(0.45, 0.43, 0.43, 2, 0.04), headBaseMat);
+      headMesh.position.y = 0.24;
+      const facePlane = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.34), faceDecalMat);
+      facePlane.position.set(0, 0.24, 0.218);
+      headPivot.add(facePlane);
     } else {
-      headMesh = new THREE.Mesh(getRobloxHeadGeometry(), headMat);
-      headMesh.position.y = 0.23;
+      headMesh = new THREE.Mesh(getRobloxHeadGeometry(), headBaseMat);
+      headMesh.position.y = 0.24;
       headMesh.scale.set(0.86, 0.86, 0.84);
+      const faceArc = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.236, 0.236, 0.25, 20, 1, true, -0.78, 1.56),
+        faceDecalMat
+      );
+      faceArc.position.y = 0.24;
+      headPivot.add(faceArc);
     }
     headMesh.castShadow = true;
     headPivot.add(headMesh);
 
-    // ROBLOX HAIR & ACCESSORIES (proportionally scaled to smaller head)
+    // ROBLOX HAIR & ACCESSORIES (proportionally scaled to head)
     const hairGroup = new THREE.Group();
-    hairGroup.position.y = 0.23;
+    hairGroup.position.y = 0.24;
     hairGroup.scale.setScalar(0.84);
     headPivot.add(hairGroup);
 
@@ -906,8 +959,28 @@ export class RobloxAvatar {
       });
     }
 
-    // Accessories
+    // Accessories & Roblox Hats
     const accSet = new Set(this.state.accessories || []);
+    if (accSet.has('baseballCap')) {
+      const capMat = this._plastic('#3b6ee8', 0.35);
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), capMat);
+      dome.position.set(0, 0.24, 0);
+      const brim = new THREE.Mesh(new RoundedBoxGeometry(0.46, 0.05, 0.32, 2, 0.02), whiteMat);
+      brim.position.set(0, 0.25, 0.28);
+      hairGroup.add(dome, brim);
+    }
+    if (accSet.has('crown')) {
+      const goldMat = this._plastic('#ffd24d', 0.22, { metalness: 0.45 });
+      const baseRing = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.22, 0.14, 14), goldMat);
+      baseRing.position.set(0, 0.36, 0);
+      hairGroup.add(baseRing);
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.16, 4), goldMat);
+        spike.position.set(Math.cos(a) * 0.2, 0.48, Math.sin(a) * 0.2);
+        hairGroup.add(spike);
+      }
+    }
     if (accSet.has('catEars')) {
       [-1, 1].forEach((side) => {
         const ear = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.2, 4), whiteMat);
@@ -1024,6 +1097,13 @@ export class RobloxAvatar {
     rArmMesh.position.y = -0.30;
     rArmMesh.castShadow = true;
     this.rig.rightArm.add(rArmMesh);
+
+    // Held Prop Attachment (Fishing Rod or Grocery Snack)
+    this.rig.heldGroup = new THREE.Group();
+    this.rig.heldGroup.position.set(0, -0.64, 0.1);
+    this.rig.rightArm.add(this.rig.heldGroup);
+    this._attachHeldProp();
+
     torsoGroup.add(this.rig.rightArm);
 
     // CUSTOMIZABLE LEGS (shape + per-limb color + custom pants)
@@ -1093,6 +1173,50 @@ export class RobloxAvatar {
   setChatFilterFn(fn) {
     this.chatFilterFn = fn;
     this._refreshNameplate();
+  }
+
+  setHeldItem(type) {
+    if (this.heldItemType === type) return;
+    this.heldItemType = type;
+    this._attachHeldProp();
+  }
+
+  _attachHeldProp() {
+    if (!this.rig.heldGroup) return;
+    while (this.rig.heldGroup.children.length > 0) {
+      this.rig.heldGroup.remove(this.rig.heldGroup.children[0]);
+    }
+    if (this.heldItemType === 'fishing_rod') {
+      const rod = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.018, 0.028, 1.5, 8),
+        this._plastic('#8c5a3c', 0.5)
+      );
+      rod.rotation.x = Math.PI / 2.6;
+      rod.position.set(0, 0.1, 0.65);
+      const line = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.005, 0.005, 0.9, 6),
+        this._plastic('#ffffff', 0.3)
+      );
+      line.position.set(0, -0.15, 1.32);
+      const bobber = new THREE.Mesh(
+        new THREE.SphereGeometry(0.06, 10, 8),
+        this._plastic('#ff3e6c', 0.25)
+      );
+      bobber.position.set(0, -0.6, 1.32);
+      this.rig.heldGroup.add(rod, line, bobber);
+    } else if (this.heldItemType === 'grocery') {
+      const bag = new THREE.Mesh(
+        new RoundedBoxGeometry(0.24, 0.28, 0.16, 2, 0.02),
+        this._plastic('#ffd4a8', 0.6)
+      );
+      bag.position.set(0, -0.04, 0.08);
+      const bread = new THREE.Mesh(
+        new THREE.CapsuleGeometry(0.05, 0.12, 6, 8),
+        this._plastic('#e09b58', 0.5)
+      );
+      bread.position.set(0.03, 0.14, 0.08);
+      this.rig.heldGroup.add(bag, bread);
+    }
   }
 
   setSpeaking(speaking) {

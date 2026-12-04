@@ -48,6 +48,13 @@ const EDITIONS = [
   { id: 'cocoa', label: 'Mocha Bear', main: '#d8b4a0', accent: '#fff5ee', trim: '#ff9ec9' },
   { id: 'caramel', label: 'Caramel Latte', main: '#f0c9a8', accent: '#ffffff', trim: '#ffb3d6' },
   { id: 'galaxy', label: 'Starry Velvet', main: '#8c69d9', accent: '#ffd6f2', trim: '#ff8ec7' },
+  { id: 'slate_min', label: 'Minimalist Slate', main: '#383a40', accent: '#f3f2ef', trim: '#d6d2ca' },
+  { id: 'cairo_sand', label: 'Cairo Sandstone', main: '#d8a66c', accent: '#f7ead7', trim: '#2d5c88' },
+  { id: 'cyber_cyan', label: 'Cyberpunk Cyan', main: '#00d9ff', accent: '#1b1f33', trim: '#ff2e93' },
+  { id: 'academia_oak', label: 'Academia Walnut', main: '#5c4030', accent: '#2f4538', trim: '#c9a45c' },
+  { id: 'zen_sage', label: 'Kyoto Zen Sage', main: '#8ab892', accent: '#f4efe6', trim: '#543c2c' },
+  { id: 'space_chrome', label: 'Orbital Chrome', main: '#7a92b8', accent: '#262d3d', trim: '#66d9ff' },
+  { id: 'gothic_velvet', label: 'Gothic Crimson', main: '#8c2345', accent: '#241929', trim: '#c8c0d4' },
 ];
 
 // 22 Distinct Furniture Families -> 22 * 20 = 440 Furniture Items (+ 16 classic aliases = 456!)

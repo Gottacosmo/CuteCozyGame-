@@ -60,13 +60,29 @@ body,
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 16px;
+  padding: 8px 14px;
   background: var(--glass-bg);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 2px solid var(--glass-border);
   border-radius: 999px;
   box-shadow: var(--shadow-soft);
+  pointer-events: auto;
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.14s ease;
+}
+
+.title-pill:hover {
+  transform: translateY(-1px);
+}
+
+.title-pill h1 {
+  font-family: "Fredoka", sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--ink-rose);
 }
 
 .heart-badge {
@@ -154,19 +170,58 @@ kbd {
   z-index: 15;
 }
 
-.action-btn-row {
+.compact-nav-bar {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 8px;
+  gap: 6px;
+  padding: 5px;
+  background: var(--glass-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1.5px solid var(--glass-border);
+  border-radius: 999px;
+  box-shadow: var(--shadow-soft);
 }
 
-.voice-btn.live {
+.nav-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 13px;
+  border: none;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--ink-rose);
+  font-family: "Fredoka", sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s ease, transform 0.12s ease;
+}
+
+.nav-pill-btn:hover {
+  background: #ffffff;
+  transform: translateY(-1px);
+}
+
+.nav-pill-btn.accent {
+  background: linear-gradient(135deg, var(--pink-300), var(--pink-400));
+  color: #ffffff;
+}
+
+.nav-pill-btn.live {
   background: linear-gradient(135deg, #ff58a6, #ff2e8d);
+  color: #ffffff;
 }
 
-.voice-btn.speaking {
-  box-shadow: 0 0 0 3px #ffffff, 0 0 18px rgba(255, 62, 150, 0.85);
+.nav-pill-btn.speaking {
+  box-shadow: 0 0 0 2.5px #ffffff, 0 0 14px rgba(255, 62, 150, 0.8);
+}
+
+.chat-widget.collapsed .chat-log,
+.chat-widget.collapsed .chat-form {
+  display: none;
 }
 
 .toast-banner {

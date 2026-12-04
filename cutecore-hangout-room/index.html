@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cutecore Hangout — Public Multiplayer &amp; Avatar Studio</title>
+  <title>CozyVerse — 22 Open Worlds, Roblox Avatar, Fishing &amp; Grocery</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -27,78 +27,49 @@
     <!-- Toast banner -->
     <div id="toast-banner" class="toast-banner hidden"></div>
 
-    <!-- Top-left title, room & online badge, quick controls -->
+    <!-- Top-left: Single Clean Status Pill -->
     <div class="hud-top-left">
-      <div class="title-pill">
-        <span class="heart-badge">&#9829;</span>
-        <div>
-          <h1 id="room-title">Sakura Main Lobby #1</h1>
+      <button id="place-pill-btn" class="title-pill" type="button" title="Browse 22 Places">
+        <span class="heart-badge">&#127757;</span>
+        <div class="pill-text">
+          <h1 id="room-title">Sakura River &amp; Pond</h1>
           <p class="subtitle">
             <span id="net-dot" class="net-dot offline"></span>
             <span id="online-count-text">Connecting...</span>
+            <span>&bull;</span>
+            <span>&#11088; <strong id="stars-count">0</strong></span>
           </p>
         </div>
-      </div>
-
-      <div class="controls-card" id="controls-card">
-        <div class="controls-row"><kbd>WASD</kbd> / <kbd>Arrows</kbd> Walk</div>
-        <div class="controls-row"><kbd>Shift</kbd> Skip &nbsp; <kbd>Space</kbd> Jump</div>
-        <div class="controls-row"><kbd>E</kbd> Sit / Stand &nbsp; <kbd>P</kbd> Pose / Photo</div>
-        <div class="controls-row"><kbd>/</kbd> Chat &nbsp; <kbd>Drag</kbd> Orbit &nbsp; <kbd>Scroll</kbd> Zoom</div>
-      </div>
+      </button>
     </div>
 
-    <!-- Top-right action buttons -->
+    <!-- Top-right: Decluttered 5-Button Bar -->
     <div class="hud-top-right">
-      <div class="action-btn-row">
-        <div id="stars-badge" class="stars-badge" title="Cutie Stars from Obbies &amp; Minigames">&#11088; <span id="stars-count">0</span></div>
-        <button id="voice-toggle-btn" class="pastel-pill-btn voice-btn" type="button">
-          <span id="voice-icon">&#127908;</span>
-          <span id="voice-label">Voice: Off</span>
+      <div class="compact-nav-bar">
+        <button id="toggle-houses-btn" class="nav-pill-btn" type="button">&#127757; Places</button>
+        <button id="toggle-customizer-btn" class="nav-pill-btn" type="button">&#129489; Avatar</button>
+        <button id="toggle-bag-btn" class="nav-pill-btn" type="button">&#127890; Bag</button>
+        <button id="toggle-play-btn" class="nav-pill-btn" type="button">&#127918; Play</button>
+        <button id="voice-toggle-btn" class="nav-pill-btn voice-btn" type="button">
+          &#127908; <span id="voice-label">Mic</span>
         </button>
-        <button id="join-obby-btn" class="pastel-pill-btn" type="button">
-          <span>&#129495;</span> Obby
-        </button>
-        <button id="toggle-minigames-btn" class="pastel-pill-btn" type="button">
-          <span>&#127918;</span> Minigames
-        </button>
-        <button id="toggle-houses-btn" class="pastel-pill-btn" type="button">
-          <span>&#127760;</span> Servers &amp; Houses
-        </button>
-        <button id="toggle-pets-btn" class="pastel-pill-btn" type="button">
-          <span>&#128062;</span> Pets
-        </button>
-        <button id="toggle-decorate-btn" class="pastel-pill-btn hidden" type="button">
-          <span>&#128715;</span> Decorate
-        </button>
-        <button id="toggle-customizer-btn" class="pastel-pill-btn" type="button">
-          <span>&#10024;</span> Avatar Studio
-        </button>
-        <button id="toggle-mobile-btn" class="pastel-pill-btn" type="button" title="Toggle On-Screen Mobile Touch Controls">
-          <span>&#128241;</span> Touch
-        </button>
-      </div>
-
-      <div class="camera-presets">
-        <button class="cam-btn active" data-cam="follow" type="button">Follow</button>
-        <button class="cam-btn" data-cam="overview" type="button">Room View</button>
-        <button class="cam-btn" data-cam="photobooth" type="button">Photo Booth</button>
+        <button id="toggle-decorate-btn" class="nav-pill-btn accent hidden" type="button">&#128715; Decorate</button>
       </div>
     </div>
 
-    <!-- Obby HUD Bar (shown when in Sky Obby) -->
+    <!-- Obby HUD Bar (only shown inside Sky Obby) -->
     <div id="obby-hud" class="obby-hud hidden">
       <span id="obby-stage-text">Checkpoint 0 / 6</span>
       <span id="obby-timer-text">00:00.0</span>
       <button id="obby-respawn-btn" class="chip-btn active" type="button">Respawn</button>
-      <button id="obby-exit-btn" class="chip-btn" type="button">Lobby</button>
+      <button id="obby-exit-btn" class="chip-btn" type="button">Leave Obby</button>
     </div>
 
-    <!-- Bottom-left Multiplayer Chat with Local Moderation Toggle -->
+    <!-- Bottom-left: Compact Collapsible Chat -->
     <div class="chat-widget" id="chat-widget">
       <div class="chat-toolbar">
-        <span class="chat-label">&#128172; Room Chat</span>
-        <button id="chat-mod-toggle-btn" class="chat-mod-btn" type="button" title="Local filter only affects what you see">
+        <button id="chat-collapse-btn" class="chat-mod-btn" type="button">&#128172; Chat</button>
+        <button id="chat-mod-toggle-btn" class="chat-mod-btn" type="button" title="Local filter only affects your screen">
           &#128737; Filter: Off
         </button>
       </div>
@@ -108,222 +79,161 @@
           id="chat-input"
           type="text"
           maxlength="140"
-          placeholder="Press / or click to chat..."
+          placeholder="Press / to chat..."
           autocomplete="off"
         />
         <button type="submit" class="chat-send-btn">Send</button>
       </form>
     </div>
 
-    <!-- Interactive context prompt -->
+    <!-- Interactive Context Prompt (Sit / Fish / Grocery / Apartments) -->
     <div id="interaction-prompt" class="interaction-prompt hidden">
       <span id="interaction-key" class="prompt-key">E</span>
-      <span id="interaction-text">Sit on Beanbag</span>
+      <span id="interaction-text">Interact</span>
     </div>
 
-    <!-- Public Servers & Houses Drawer -->
+    <!-- PLACES & APARTMENTS DRAWER -->
     <aside id="houses-panel" class="customizer-panel wide collapsed">
       <div class="panel-header">
-        <h2>&#127760; Public Servers &amp; Houses</h2>
+        <h2>&#127757; 22 Outdoor Places &amp; Apartments</h2>
         <button class="icon-close-btn panel-close" data-panel="houses-panel" type="button">&times;</button>
       </div>
+      <div class="studio-tabs">
+        <button class="studio-tab active" data-ptab="places" type="button">All Places (22)</button>
+        <button class="studio-tab" data-ptab="apartments" type="button">&#127970; Apartments</button>
+        <button class="studio-tab" data-ptab="create" type="button">+ Host / Share</button>
+      </div>
       <div class="panel-body">
-        <section class="custom-section">
-          <h3>Public Servers</h3>
+        <div class="places-pane" data-ppane="places">
+          <input id="place-search-input" class="name-input" type="text" placeholder="Search river, cairo, city, beach..." autocomplete="off" />
+          <div id="place-category-chips" class="chip-row" style="margin: 8px 0;"></div>
           <div id="public-servers-list" class="servers-list"></div>
-          <form id="create-server-form" class="create-server-form">
-            <input id="new-server-name" class="name-input" type="text" maxlength="28" placeholder="New public server name..." />
-            <select id="new-server-mood" class="pastel-select">
-              <option value="sunset">Rosy Sunset</option>
-              <option value="cotton_candy">Cotton Candy</option>
-              <option value="lavender">Dreamy Lavender</option>
-              <option value="night">Starry Night</option>
-            </select>
-            <button type="submit" class="pastel-pill-btn">Create Server</button>
-          </form>
-        </section>
+        </div>
 
-        <section class="custom-section">
-          <h3>Share Website (Cross-Network)</h3>
-          <div class="house-code-card">
-            <div class="share-url-wrap">
-              <div class="code-caption">Website URL</div>
-              <div id="share-url-text" class="share-url-text"></div>
+        <div class="places-pane hidden" data-ppane="apartments">
+          <section class="custom-section">
+            <h3>My Apartment</h3>
+            <div class="house-code-card">
+              <div>
+                <div class="code-caption">Apartment Code</div>
+                <div id="my-house-code" class="house-code-value">------</div>
+              </div>
+              <button id="copy-code-btn" class="chip-btn active" type="button">Copy</button>
             </div>
-            <button id="copy-share-url-btn" class="chip-btn active" type="button">Copy URL</button>
-          </div>
-          <p class="tiny-note">
-            Cross-network multiplayer &amp; WebRTC voice chat work automatically when hosted on HTTPS (or via <code>cloudflared tunnel</code>).
-          </p>
-        </section>
-
-        <section class="custom-section">
-          <h3>My House</h3>
-          <div class="house-code-card">
-            <div>
-              <div class="code-caption">House Join Code</div>
-              <div id="my-house-code" class="house-code-value">------</div>
+            <div class="privacy-row">
+              <button id="house-privacy-btn" class="chip-btn" type="button">Privacy: Open (Join by Code)</button>
+              <button id="visit-my-house-btn" class="pastel-pill-btn" type="button">Enter My Apartment</button>
             </div>
-            <button id="copy-code-btn" class="chip-btn active" type="button">Copy</button>
-          </div>
-          <div class="privacy-row">
-            <button id="house-privacy-btn" class="chip-btn" type="button">Privacy: Open (Multiplayer)</button>
-            <button id="visit-my-house-btn" class="pastel-pill-btn" type="button">Enter My House</button>
-          </div>
-        </section>
+          </section>
 
-        <section class="custom-section">
-          <h3>Join Someone's House</h3>
-          <form id="join-house-form" class="join-form">
-            <input
-              id="join-code-input"
-              class="name-input"
-              type="text"
-              maxlength="8"
-              placeholder="Enter 6-char code"
-              autocomplete="off"
-            />
-            <button type="submit" class="pastel-pill-btn">Join</button>
-          </form>
-        </section>
+          <section class="custom-section">
+            <h3>Visit Friend's Apartment</h3>
+            <form id="join-house-form" class="join-form">
+              <input id="join-code-input" class="name-input" type="text" maxlength="8" placeholder="6-char code" autocomplete="off" />
+              <button type="submit" class="pastel-pill-btn">Visit</button>
+            </form>
+          </section>
 
-        <section id="house-theme-section" class="custom-section hidden">
-          <h3>Customize House Style</h3>
-          <div class="sub-label">Wall Color</div>
-          <div class="swatch-row" id="house-wall-swatches"></div>
-          <div class="sub-label">Flooring</div>
-          <div class="chip-row" id="house-floor-chips"></div>
-          <div class="sub-label">Trim Color</div>
-          <div class="swatch-row" id="house-trim-swatches"></div>
-          <div class="sub-label">Lighting Mood</div>
-          <div class="chip-row" id="house-lighting-chips"></div>
-        </section>
+          <section class="custom-section">
+            <h3>Choose Apartment Style</h3>
+            <div class="chip-row" id="house-aesthetic-chips"></div>
+          </section>
+
+          <section id="house-theme-section" class="custom-section hidden">
+            <h3>Fine-Tune Apartment Colors</h3>
+            <div class="sub-label">Wall Color</div>
+            <div class="swatch-row" id="house-wall-swatches"></div>
+            <div class="sub-label">Flooring</div>
+            <div class="chip-row" id="house-floor-chips"></div>
+            <div class="sub-label">Trim Color</div>
+            <div class="swatch-row" id="house-trim-swatches"></div>
+            <div class="sub-label">Lighting</div>
+            <div class="chip-row" id="house-lighting-chips"></div>
+          </section>
+        </div>
+
+        <div class="places-pane hidden" data-ppane="create">
+          <section class="custom-section">
+            <h3>Create Custom Public Server</h3>
+            <form id="create-server-form" class="create-server-form">
+              <input id="new-server-name" class="name-input" type="text" maxlength="28" placeholder="Server name..." />
+              <select id="new-server-mood" class="pastel-select">
+                <option value="cutecore">Cutecore Pink</option>
+                <option value="minimalist">Minimalist Modern</option>
+                <option value="cairo">Cairo Oasis</option>
+                <option value="cyberpunk">Cyberpunk Neon</option>
+                <option value="academia">Dark Academia</option>
+                <option value="cabin">Nordic Cabin</option>
+                <option value="kyoto">Zen Kyoto</option>
+                <option value="tropical">Tropical Oasis</option>
+                <option value="space">Space Station</option>
+                <option value="vaporwave">Retro Vaporwave</option>
+                <option value="gothic">Gothic Manor</option>
+              </select>
+              <button type="submit" class="pastel-pill-btn">Create &amp; Join</button>
+            </form>
+          </section>
+
+          <section class="custom-section">
+            <h3>Share Website Link</h3>
+            <div class="house-code-card">
+              <div class="share-url-wrap">
+                <div class="code-caption">Website URL</div>
+                <div id="share-url-text" class="share-url-text"></div>
+              </div>
+              <button id="copy-share-url-btn" class="chip-btn active" type="button">Copy</button>
+            </div>
+          </section>
+        </div>
       </div>
     </aside>
 
-    <!-- Pets Drawer -->
-    <aside id="pets-panel" class="customizer-panel collapsed">
-      <div class="panel-header">
-        <h2>&#128062; Cute Pets</h2>
-        <button class="icon-close-btn panel-close" data-panel="pets-panel" type="button">&times;</button>
-      </div>
-      <div class="panel-body">
-        <section class="custom-section">
-          <h3>Pet Name</h3>
-          <input id="pet-name-input" class="name-input" type="text" maxlength="16" placeholder="Pet name..." />
-        </section>
-        <section class="custom-section">
-          <h3>Choose Pet</h3>
-          <div class="chip-row" id="pet-species-chips"></div>
-        </section>
-        <section class="custom-section">
-          <h3>Pet Color</h3>
-          <div class="swatch-row" id="pet-color-swatches"></div>
-        </section>
-      </div>
-    </aside>
-
-    <!-- House Decorate Drawer -->
-    <aside id="decorate-panel" class="customizer-panel collapsed">
-      <div class="panel-header">
-        <h2>&#128715; Decorate House</h2>
-        <button class="icon-close-btn panel-close" data-panel="decorate-panel" type="button">&times;</button>
-      </div>
-      <div class="panel-body">
-        <p class="decorate-hint">
-          Click any furniture in your house to select it, then click the floor to move it!
-        </p>
-
-        <section id="selected-furniture-controls" class="custom-section hidden">
-          <h3>Selected Item</h3>
-          <div class="chip-row">
-            <button id="rotate-furniture-btn" class="chip-btn active" type="button">&#8635; Rotate 45&deg;</button>
-            <button id="delete-furniture-btn" class="chip-btn danger" type="button">&#128465; Remove</button>
-            <button id="deselect-furniture-btn" class="chip-btn" type="button">Done</button>
-          </div>
-        </section>
-
-        <section class="custom-section">
-          <h3>Add Furniture (<span id="catalog-count">480</span> Items)</h3>
-          <input
-            id="furniture-search-input"
-            class="name-input"
-            type="text"
-            placeholder="Search sofas, beds, neon, boba..."
-            autocomplete="off"
-          />
-          <div class="chip-row" id="furniture-category-chips" style="margin: 8px 0;"></div>
-          <div class="furniture-scroll-list" id="furniture-catalog-chips"></div>
-        </section>
-      </div>
-    </aside>
-
-    <!-- Avatar Style & Custom Clothes Studio Drawer -->
+    <!-- ROBLOX AVATAR EDITOR (+ PETS TAB) -->
     <aside id="customizer-panel" class="customizer-panel wide collapsed">
       <div class="panel-header">
-        <h2>&#10024; Avatar Style &amp; Clothes Studio</h2>
+        <h2>&#129489; Roblox Avatar Editor</h2>
         <button class="icon-close-btn panel-close" data-panel="customizer-panel" type="button">&times;</button>
       </div>
 
       <div class="studio-tabs">
-        <button class="studio-tab active" data-tab="body" type="button">Body Parts</button>
-        <button class="studio-tab" data-tab="facehair" type="button">Face &amp; Hair</button>
+        <button class="studio-tab active" data-tab="body" type="button">Body</button>
+        <button class="studio-tab" data-tab="facehair" type="button">Head &amp; Hats</button>
         <button class="studio-tab" data-tab="clothes" type="button">Clothes</button>
-        <button class="studio-tab" data-tab="maker" type="button">&#127912; Make Clothes</button>
-        <button class="studio-tab" data-tab="styles" type="button">Saved Styles</button>
+        <button class="studio-tab" data-tab="maker" type="button">&#127912; Designer</button>
+        <button class="studio-tab" data-tab="pets" type="button">&#128062; Pets</button>
+        <button class="studio-tab" data-tab="styles" type="button">Outfits</button>
       </div>
 
       <div class="panel-body">
-        <!-- TAB 1: BODY PARTS & SCALES -->
+        <!-- BODY -->
         <div class="studio-pane" data-pane="body">
           <section class="custom-section">
-            <h3>Display Name</h3>
-            <input id="player-name-input" class="name-input" type="text" maxlength="20" placeholder="Your cute name..." />
+            <h3>Username</h3>
+            <input id="player-name-input" class="name-input" type="text" maxlength="20" placeholder="Roblox name..." />
           </section>
-
           <section class="custom-section">
-            <h3>Head Shape</h3>
+            <h3>Head / Torso / Arms / Legs</h3>
+            <div class="sub-label">Head</div>
             <div class="chip-row" id="headshape-chips"></div>
-          </section>
-
-          <section class="custom-section">
-            <h3>Torso Style</h3>
+            <div class="sub-label">Torso</div>
             <div class="chip-row" id="torsoshape-chips"></div>
-          </section>
-
-          <section class="custom-section">
-            <h3>Arms Style</h3>
+            <div class="sub-label">Arms</div>
             <div class="chip-row" id="armshape-chips"></div>
-          </section>
-
-          <section class="custom-section">
-            <h3>Legs Style</h3>
+            <div class="sub-label">Legs</div>
             <div class="chip-row" id="legshape-chips"></div>
           </section>
-
           <section class="custom-section">
-            <h3>Proportions</h3>
-            <label class="slider-row">
-              <span>Height</span>
-              <input id="height-slider" type="range" min="0.78" max="1.25" step="0.02" value="1" />
-            </label>
-            <label class="slider-row">
-              <span>Width / Slimness</span>
-              <input id="width-slider" type="range" min="0.78" max="1.25" step="0.02" value="1" />
-            </label>
-            <label class="slider-row">
-              <span>Head Size</span>
-              <input id="headsize-slider" type="range" min="0.8" max="1.28" step="0.02" value="1" />
-            </label>
+            <h3>Body Scale</h3>
+            <label class="slider-row"><span>Height</span><input id="height-slider" type="range" min="0.78" max="1.25" step="0.02" value="1" /></label>
+            <label class="slider-row"><span>Width</span><input id="width-slider" type="range" min="0.78" max="1.25" step="0.02" value="1" /></label>
+            <label class="slider-row"><span>Head</span><input id="headsize-slider" type="range" min="0.8" max="1.28" step="0.02" value="1" /></label>
           </section>
-
           <section class="custom-section">
-            <h3>Skin Tone (All Parts)</h3>
+            <h3>Skin Tone</h3>
             <div class="swatch-row" id="skin-swatches"></div>
           </section>
-
           <section class="custom-section">
-            <h3>Individual Body Part Colors</h3>
+            <h3>Body Colors (Per Part)</h3>
             <div class="part-color-grid">
               <label>Head <input id="color-head" type="color" value="#ffe0d4" /></label>
               <label>Left Arm <input id="color-larm" type="color" value="#ffe0d4" /></label>
@@ -335,174 +245,245 @@
           </section>
         </div>
 
-        <!-- TAB 2: FACE, HAIR & ACCESSORIES -->
+        <!-- HEAD, FACES, HAIR & HATS -->
         <div class="studio-pane hidden" data-pane="facehair">
           <section class="custom-section">
-            <h3>Roblox Face</h3>
+            <h3>Roblox Faces</h3>
             <div class="chip-row" id="expression-chips"></div>
           </section>
-
           <section class="custom-section">
-            <h3>Hairstyle &amp; Color</h3>
+            <h3>Hair</h3>
             <div class="chip-row" id="hairstyle-chips"></div>
             <div class="swatch-row" id="haircolor-swatches"></div>
           </section>
-
           <section class="custom-section">
-            <h3>Cutecore Accessories</h3>
+            <h3>Hats &amp; Accessories</h3>
             <div class="chip-row" id="accessory-chips"></div>
           </section>
         </div>
 
-        <!-- TAB 3: PRESET CLOTHES & IMAGE UPLOAD -->
+        <!-- CLOTHES -->
         <div class="studio-pane hidden" data-pane="clothes">
           <section class="custom-section">
-            <h3>Top / Shirt Style</h3>
+            <h3>Shirt</h3>
             <div class="chip-row" id="topstyle-chips"></div>
             <div class="swatch-row" id="topcolor-swatches"></div>
           </section>
-
           <section class="custom-section">
             <h3>Sleeves</h3>
             <div class="chip-row" id="sleeve-chips"></div>
           </section>
-
           <section class="custom-section">
-            <h3>Shirt Graphic / Upload</h3>
+            <h3>T-Shirt Graphic / Upload</h3>
             <div class="chip-row" id="decal-chips"></div>
             <div class="upload-row">
-              <label class="upload-btn">
-                &#128085; Upload Shirt Image
-                <input id="shirt-upload-input" type="file" accept="image/*" hidden />
-              </label>
-              <button id="clear-shirt-upload-btn" class="chip-btn hidden" type="button">Clear Upload</button>
+              <label class="upload-btn">&#128085; Upload T-Shirt PNG<input id="shirt-upload-input" type="file" accept="image/*" hidden /></label>
+              <button id="clear-shirt-upload-btn" class="chip-btn hidden" type="button">Clear</button>
             </div>
           </section>
-
           <section class="custom-section">
-            <h3>Bottoms / Skirt &amp; Pants</h3>
+            <h3>Pants / Skirt</h3>
             <div class="chip-row" id="bottomstyle-chips"></div>
             <div class="swatch-row" id="bottomcolor-swatches"></div>
           </section>
         </div>
 
-        <!-- TAB 4: MAKE YOUR OWN CLOTHES PAINTER -->
+        <!-- CLOTHES DESIGNER -->
         <div class="studio-pane hidden" data-pane="maker">
           <section class="custom-section">
-            <h3>1. Select Clothing Part</h3>
+            <h3>Paint Custom Shirt &amp; Pants</h3>
             <div class="chip-row" id="maker-layer-chips">
               <button class="chip-btn active" data-layer="shirtFront" type="button">Shirt Front</button>
               <button class="chip-btn" data-layer="shirtBack" type="button">Shirt Back</button>
               <button class="chip-btn" data-layer="sleeves" type="button">Sleeves</button>
-              <button class="chip-btn" data-layer="pants" type="button">Pants / Bottom</button>
+              <button class="chip-btn" data-layer="pants" type="button">Pants</button>
             </div>
-          </section>
-
-          <section class="custom-section">
-            <h3>2. Paint &amp; Stamp</h3>
-            <div class="chip-row" id="maker-tool-chips">
+            <div class="chip-row" id="maker-tool-chips" style="margin-top:6px;">
               <button class="chip-btn active" data-tool="brush" type="button">Brush</button>
               <button class="chip-btn" data-tool="fill" type="button">Fill</button>
               <button class="chip-btn" data-tool="eraser" type="button">White</button>
-              <button class="chip-btn" data-tool="heart" type="button">&#9829; Heart</button>
-              <button class="chip-btn" data-tool="star" type="button">&#9733; Star</button>
-              <button class="chip-btn" data-tool="bow" type="button">&#127872; Bow</button>
+              <button class="chip-btn" data-tool="heart" type="button">&#9829;</button>
+              <button class="chip-btn" data-tool="star" type="button">&#9733;</button>
+              <button class="chip-btn" data-tool="bow" type="button">&#127872;</button>
             </div>
-
             <div class="maker-palette-row">
               <div class="swatch-row" id="maker-swatches"></div>
-              <input id="maker-color-picker" type="color" value="#ff3e96" title="Custom Color" />
+              <input id="maker-color-picker" type="color" value="#ff3e96" />
             </div>
-
-            <label class="slider-row">
-              <span>Brush Size</span>
-              <input id="maker-size-slider" type="range" min="3" max="24" step="1" value="10" />
-            </label>
-
-            <div class="maker-canvas-wrap">
-              <canvas id="clothes-maker-canvas"></canvas>
-            </div>
-
+            <label class="slider-row"><span>Size</span><input id="maker-size-slider" type="range" min="3" max="24" step="1" value="10" /></label>
+            <div class="maker-canvas-wrap"><canvas id="clothes-maker-canvas"></canvas></div>
             <div class="chip-row" style="margin-top: 8px;">
               <button id="maker-undo-btn" class="chip-btn" type="button">Undo</button>
-              <button id="maker-clear-btn" class="chip-btn" type="button">Clear Layer</button>
+              <button id="maker-clear-btn" class="chip-btn" type="button">Clear</button>
               <button id="maker-reset-presets-btn" class="chip-btn danger" type="button">Use Presets</button>
             </div>
-            <button id="maker-apply-btn" class="pastel-pill-btn" style="width:100%; margin-top: 8px;" type="button">
-              &#10024; Wear My Custom Clothes
-            </button>
+            <button id="maker-apply-btn" class="pastel-pill-btn" style="width:100%;margin-top:8px;" type="button">&#10024; Wear Custom Clothes</button>
           </section>
         </div>
 
-        <!-- TAB 5: SAVED AVATAR STYLES -->
+        <!-- PETS -->
+        <div class="studio-pane hidden" data-pane="pets">
+          <section class="custom-section">
+            <h3>Pet Name</h3>
+            <input id="pet-name-input" class="name-input" type="text" maxlength="16" placeholder="Pet name..." />
+          </section>
+          <section class="custom-section">
+            <h3>Species</h3>
+            <div class="chip-row" id="pet-species-chips"></div>
+          </section>
+          <section class="custom-section">
+            <h3>Color</h3>
+            <div class="swatch-row" id="pet-color-swatches"></div>
+          </section>
+        </div>
+
+        <!-- SAVED OUTFITS -->
         <div class="studio-pane hidden" data-pane="styles">
           <section class="custom-section">
-            <h3>Save Current Avatar Style</h3>
+            <h3>Save Current Outfit</h3>
             <form id="save-style-form" class="join-form">
-              <input id="style-name-input" class="name-input" type="text" maxlength="20" placeholder="Style name (e.g. Boba Queen)" />
+              <input id="style-name-input" class="name-input" type="text" maxlength="20" placeholder="Outfit name..." />
               <button type="submit" class="pastel-pill-btn">Save</button>
             </form>
           </section>
-
           <section class="custom-section">
-            <h3>My Saved Avatar Styles</h3>
+            <h3>Saved Outfits</h3>
             <div id="saved-styles-list" class="servers-list"></div>
           </section>
-
           <div class="panel-footer">
-            <button id="randomize-avatar-btn" class="pastel-pill-btn secondary" type="button">
-              &#127922; Randomize Cute Look
-            </button>
+            <button id="randomize-avatar-btn" class="pastel-pill-btn secondary" type="button">&#127922; Randomize Roblox Look</button>
           </div>
         </div>
       </div>
     </aside>
 
-    <!-- Photo Booth Polaroid Modal -->
-    <div id="polaroid-modal" class="polaroid-modal hidden">
-      <div class="polaroid-frame">
+    <!-- BACKPACK DRAWER (FISH + GROCERIES) -->
+    <aside id="bag-panel" class="customizer-panel collapsed">
+      <div class="panel-header">
+        <h2>&#127890; My Backpack</h2>
+        <button class="icon-close-btn panel-close" data-panel="bag-panel" type="button">&times;</button>
+      </div>
+      <div class="panel-body">
+        <section class="custom-section">
+          <h3>Caught Fish (<span id="fish-total">0</span>)</h3>
+          <div id="fish-bag-list" class="servers-list"></div>
+        </section>
+        <section class="custom-section">
+          <h3>Groceries &amp; Snacks (<span id="grocery-total">0</span>)</h3>
+          <div id="grocery-bag-list" class="servers-list"></div>
+        </section>
+      </div>
+    </aside>
+
+    <!-- PLAY & CAMERA SETTINGS DRAWER -->
+    <aside id="play-panel" class="customizer-panel collapsed">
+      <div class="panel-header">
+        <h2>&#127918; Games, Obby &amp; Controls</h2>
+        <button class="icon-close-btn panel-close" data-panel="play-panel" type="button">&times;</button>
+      </div>
+      <div class="panel-body">
+        <section class="custom-section">
+          <h3>Activities</h3>
+          <div class="privacy-row">
+            <button id="join-obby-btn" class="pastel-pill-btn" type="button">&#129495; Play Sky Obby</button>
+            <button id="toggle-minigames-btn" class="pastel-pill-btn secondary" type="button">&#127918; Open Minigames Hub</button>
+          </div>
+        </section>
+        <section class="custom-section">
+          <h3>Camera View</h3>
+          <div class="chip-row">
+            <button class="cam-btn active" data-cam="follow" type="button">Follow Player</button>
+            <button class="cam-btn" data-cam="overview" type="button">Wide Overview</button>
+            <button class="cam-btn" data-cam="photobooth" type="button">Landmark</button>
+          </div>
+        </section>
+        <section class="custom-section">
+          <h3>Input &amp; Mobile Touch</h3>
+          <button id="toggle-mobile-btn" class="chip-btn" type="button">&#128241; Toggle Touch Controls</button>
+          <p class="tiny-note" style="margin-top:8px;">
+            Walk: <kbd>WASD</kbd> &bull; Jump: <kbd>Space</kbd> &bull; Sit / Fish / Shop: <kbd>E</kbd> &bull; Pose: <kbd>P</kbd> &bull; Chat: <kbd>/</kbd>
+          </p>
+        </section>
+      </div>
+    </aside>
+
+    <!-- DECORATE APARTMENT DRAWER -->
+    <aside id="decorate-panel" class="customizer-panel collapsed">
+      <div class="panel-header">
+        <h2>&#128715; Decorate Apartment</h2>
+        <button class="icon-close-btn panel-close" data-panel="decorate-panel" type="button">&times;</button>
+      </div>
+      <div class="panel-body">
+        <p class="decorate-hint">Click furniture to select, click floor to move, or press R to rotate!</p>
+        <section id="selected-furniture-controls" class="custom-section hidden">
+          <h3>Selected Item</h3>
+          <div class="chip-row">
+            <button id="rotate-furniture-btn" class="chip-btn active" type="button">&#8635; Rotate 45&deg;</button>
+            <button id="delete-furniture-btn" class="chip-btn danger" type="button">&#128465; Remove</button>
+            <button id="deselect-furniture-btn" class="chip-btn" type="button">Done</button>
+          </div>
+        </section>
+        <section class="custom-section">
+          <h3>Catalog (<span id="catalog-count">648</span> Items)</h3>
+          <input id="furniture-search-input" class="name-input" type="text" placeholder="Search 648+ furniture..." autocomplete="off" />
+          <div class="chip-row" id="furniture-category-chips" style="margin: 8px 0;"></div>
+          <div class="furniture-scroll-list" id="furniture-catalog-chips"></div>
+        </section>
+      </div>
+    </aside>
+
+    <!-- GROCERY MARKET MODAL -->
+    <div id="grocery-modal" class="polaroid-modal hidden">
+      <div class="minigames-frame">
         <div class="polaroid-header">
-          <span>&#128248; Cutecore Photo Booth</span>
-          <button id="close-polaroid-btn" class="icon-close-btn" type="button">&times;</button>
+          <span>&#128722; Fresh Grocery Market</span>
+          <button id="close-grocery-btn" class="icon-close-btn" type="button">&times;</button>
         </div>
-        <img id="polaroid-img" alt="Photo booth snapshot" />
-        <div class="polaroid-caption">Rosy Sunset Memories &#9829;</div>
-        <div class="polaroid-actions">
-          <a id="download-polaroid-btn" class="pastel-pill-btn" download="cutecore-photobooth.png">
-            Save Polaroid
-          </a>
-        </div>
+        <p class="tiny-note">Buy groceries to hold &amp; snack on! (Free samples if you have 0 Stars)</p>
+        <div id="grocery-store-grid" class="mg-menu-grid"></div>
       </div>
     </div>
 
-    <!-- Fun Minigames Hub Modal -->
+    <!-- MINIGAMES MODAL -->
     <div id="minigames-modal" class="polaroid-modal hidden">
       <div class="minigames-frame">
         <div class="polaroid-header">
-          <span>&#127918; Cutecore Minigames</span>
+          <span>&#127918; Minigames</span>
           <button id="close-minigames-btn" class="icon-close-btn" type="button">&times;</button>
         </div>
         <div id="minigame-stage"></div>
       </div>
     </div>
 
-    <!-- Mobile Touch Controls (auto-shown on touch screens or via Touch button) -->
-    <div id="mobile-controls" class="mobile-controls hidden">
-      <div id="touch-joystick" class="touch-joystick" aria-label="Move Joystick">
-        <div id="joystick-knob" class="joystick-knob"></div>
+    <!-- POLAROID MODAL -->
+    <div id="polaroid-modal" class="polaroid-modal hidden">
+      <div class="polaroid-frame">
+        <div class="polaroid-header">
+          <span>&#128248; Snapshot</span>
+          <button id="close-polaroid-btn" class="icon-close-btn" type="button">&times;</button>
+        </div>
+        <img id="polaroid-img" alt="Snapshot" />
+        <div class="polaroid-caption">CozyVerse Memories &#9829;</div>
+        <div class="polaroid-actions">
+          <a id="download-polaroid-btn" class="pastel-pill-btn" download="cozyverse-photo.png">Save Photo</a>
+        </div>
       </div>
+    </div>
 
+    <!-- MOBILE TOUCH CONTROLS -->
+    <div id="mobile-controls" class="mobile-controls hidden">
+      <div id="touch-joystick" class="touch-joystick"><div id="joystick-knob" class="joystick-knob"></div></div>
       <div class="touch-actions">
-        <button id="touch-sit-btn" class="touch-circle-btn secondary" type="button">Sit / E</button>
+        <button id="touch-sit-btn" class="touch-circle-btn secondary" type="button">Act / E</button>
         <button id="touch-pose-btn" class="touch-circle-btn secondary" type="button">Pose</button>
-        <button id="touch-sprint-btn" class="touch-circle-btn secondary" type="button">Skip</button>
+        <button id="touch-sprint-btn" class="touch-circle-btn secondary" type="button">Run</button>
         <button id="touch-jump-btn" class="touch-circle-btn primary" type="button">&#11014; Jump</button>
       </div>
     </div>
 
-    <!-- Bottom-right Music Jukebox + rounded pastel pink mute/unmute button with white text -->
+    <!-- Bottom-right Music Jukebox + Rounded Pastel Pink Mute/Unmute Button with White Text -->
     <div class="music-dock">
-      <button id="music-next-btn" class="music-track-btn" type="button" title="Switch Music Track">
+      <button id="music-next-btn" class="music-track-btn" type="button" title="Next Track">
         &#127926; <span id="music-track-name">Rosy Sunset Lo-Fi</span> &#9197;
       </button>
       <button id="music-toggle-btn" class="music-btn" type="button" aria-pressed="true">
