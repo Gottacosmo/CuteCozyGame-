@@ -188,15 +188,16 @@
       </div>
     </aside>
 
-    <!-- ROBLOX AVATAR EDITOR (+ PETS TAB) -->
+    <!-- ROBLOX AVATAR EDITOR (+ .OBJ MODELS & PETS) -->
     <aside id="customizer-panel" class="customizer-panel wide collapsed">
       <div class="panel-header">
-        <h2>&#129489; Roblox Avatar Editor</h2>
+        <h2>&#129489; Avatar Menu</h2>
         <button class="icon-close-btn panel-close" data-panel="customizer-panel" type="button">&times;</button>
       </div>
 
       <div class="studio-tabs">
-        <button class="studio-tab active" data-tab="body" type="button">Body</button>
+        <button class="studio-tab active" data-tab="obj" type="button">&#127917; .OBJ Avatars</button>
+        <button class="studio-tab" data-tab="body" type="button">Classic R6</button>
         <button class="studio-tab" data-tab="facehair" type="button">Head &amp; Hats</button>
         <button class="studio-tab" data-tab="clothes" type="button">Clothes</button>
         <button class="studio-tab" data-tab="maker" type="button">&#127912; Designer</button>
@@ -205,12 +206,46 @@
       </div>
 
       <div class="panel-body">
-        <!-- BODY -->
-        <div class="studio-pane" data-pane="body">
+        <!-- .OBJ AVATARS + UPLOAD + ANIMATIONS -->
+        <div class="studio-pane" data-pane="obj">
           <section class="custom-section">
             <h3>Username</h3>
-            <input id="player-name-input" class="name-input" type="text" maxlength="20" placeholder="Roblox name..." />
+            <input id="player-name-input" class="name-input" type="text" maxlength="20" placeholder="Your name..." />
           </section>
+
+          <section class="custom-section">
+            <h3>Premade .OBJ Avatars</h3>
+            <div class="server-list" id="obj-premade-list"></div>
+          </section>
+
+          <section class="custom-section">
+            <h3>Upload Custom .OBJ Avatar</h3>
+            <div class="chip-row">
+              <button id="upload-obj-btn" class="chip-btn active" type="button">&#128193; Upload .OBJ</button>
+              <button id="upload-obj-tex-btn" class="chip-btn" type="button">&#128444; Texture (.png/.jpg)</button>
+              <button id="flip-obj-facing-btn" class="chip-btn" type="button">&#128260; Flip 180&deg;</button>
+              <button id="clear-obj-tex-btn" class="chip-btn hidden" type="button">Clear Tex</button>
+            </div>
+            <input id="custom-obj-file" type="file" accept=".obj,text/plain" class="hidden" />
+            <input id="custom-obj-tex-file" type="file" accept="image/*" class="hidden" />
+            <p id="obj-upload-status" class="tiny-note" style="margin-top:6px;">Upload any .obj character &amp; optional skin texture!</p>
+          </section>
+
+          <section class="custom-section">
+            <h3>Animations &amp; Emotes</h3>
+            <div class="chip-row" id="emote-anim-chips">
+              <button class="chip-btn" data-emote="wave" type="button">&#128075; Wave</button>
+              <button class="chip-btn" data-emote="dance" type="button">&#128131; Dance</button>
+              <button class="chip-btn" data-emote="cheer" type="button">&#128588; Cheer</button>
+              <button class="chip-btn" data-emote="spin" type="button">&#127744; Spin</button>
+              <button class="chip-btn" data-emote="pose" type="button">&#10024; Pose</button>
+            </div>
+            <p class="tiny-note" style="margin-top:6px;">Walk (WASD), Run (Shift), Jump (Space), and Sit (E) animate automatically on every .OBJ!</p>
+          </section>
+        </div>
+
+        <!-- BODY (CLASSIC R6) -->
+        <div class="studio-pane hidden" data-pane="body">
           <section class="custom-section">
             <h3>Head / Torso / Arms / Legs</h3>
             <div class="sub-label">Head</div>
@@ -424,8 +459,8 @@
           </div>
         </section>
         <section class="custom-section">
-          <h3>Catalog (<span id="catalog-count">648</span> Items)</h3>
-          <input id="furniture-search-input" class="name-input" type="text" placeholder="Search 648+ furniture..." autocomplete="off" />
+          <h3>Catalog (<span id="catalog-count">700</span> Items)</h3>
+          <input id="furniture-search-input" class="name-input" type="text" placeholder="Search 700+ furniture..." autocomplete="off" />
           <div class="chip-row" id="furniture-category-chips" style="margin: 8px 0;"></div>
           <div class="furniture-scroll-list" id="furniture-catalog-chips"></div>
         </section>

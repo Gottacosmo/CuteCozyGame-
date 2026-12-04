@@ -1,4 +1,4 @@
-import { CUSTOMIZATION_OPTIONS } from './character.js';
+import { CUSTOMIZATION_OPTIONS, PREMADE_OBJ_AVATARS } from './character.js';
 import { PET_OPTIONS } from './pet.js';
 import {
   FURNITURE_CATALOG,
@@ -231,11 +231,149 @@ export function setupUI({
     if (onAvatarChanged) onAvatarChanged();
   });
 
+  function renderObjMenu() {
+    const listEl = document.getElementById('obj-premade-list');
+    const flipBtn = document.getElementById('flip-obj-facing-btn');
+    const clearTexBtn = document.getElementById('clear-obj-tex-btn');
+    const statusEl = document.getElementById('obj-upload-status');
+    if (!listEl) return;
+
+    listEl.innerHTML = '';
+    const activeId = character.state.objModelId || 'avatar_cute';
+
+    const items = [
+      ...PREMADE_OBJ_AVATARS,
+      { id: 'procedural', name: 'Classic Blocky R6', emoji: '🧱', desc: 'Switch to editable R6 parts & clothes' },
+    ];
+
+    items.forEach((av) => {
+      const card = document.createElement('div');
+      card.className = 'server-card';
+      card.innerHTML = `
+        <div>
+          <div class="server-card-name">${av.emoji} ${av.name}</div>
+          <div class="server-card-meta">${av.desc}</div>
+        </div>`;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const isSelected = activeId === av.id;
+      btn.className = 'chip-btn' + (isSelected ? ' active' : '');
+      btn.textContent = isSelected ? 'Wearing' : 'Wear';
+      btn.addEventListener('click', () => {
+        character.applyCustomization({ objModelId: av.id, objFlipFacing: null });
+        renderObjMenu();
+        showToast(`Equipped ${av.emoji} ${av.name}!`);
+        if (onAvatarChanged) window.setTimeout(() => onAvatarChanged(), 50);
+      });
+      card.appendChild(btn);
+      listEl.appendChild(card);
+    });
+
+    if (flipBtn) {
+      const premade = PREMADE_OBJ_AVATARS.find((p) => p.id === activeId);
+      const effectiveFlip =
+        typeof character.state.objFlipFacing === 'boolean'
+          ? character.state.objFlipFacing
+          : premade
+          ? premade.flipFacing
+          : false;
+      flipBtn.classList.toggle('active', effectiveFlip);
+    }
+    if (clearTexBtn) {
+      clearTexBtn.classList.toggle('hidden', !character.state.customObjTexUrl);
+    }
+    if (statusEl && activeId === 'custom_obj' && character.state.customObjText) {
+      statusEl.textContent = `Custom .OBJ active (${Math.round(character.state.customObjText.length / 1024)} KB)`;
+    }
+  }
+
+  const objFileInput = document.getElementById('custom-obj-file');
+  const objTexFileInput = document.getElementById('custom-obj-tex-file');
+  document.getElementById('upload-obj-btn')?.addEventListener('click', () => objFileInput?.click());
+  document.getElementById('upload-obj-tex-btn')?.addEventListener('click', () => objTexFileInput?.click());
+
+  objFileInput?.addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const objText = String(reader.result || '');
+      character.applyCustomization({
+        objModelId: 'custom_obj',
+        customObjText: objText,
+        objFlipFacing: null,
+      });
+      renderObjMenu();
+      showToast(`Loaded custom avatar: ${file.name}!`);
+      if (objText.length > 480000) {
+        showToast('Loaded locally (over 480 KB, too large to stream to others).', 3600);
+      } else if (onAvatarChanged) {
+        window.setTimeout(() => onAvatarChanged(), 60);
+      }
+    };
+    reader.readAsText(file);
+    objFileInput.value = '';
+  });
+
+  objTexFileInput?.addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 512;
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.width * scale));
+        c.height = Math.max(1, Math.round(img.height * scale));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        const texUrl = c.toDataURL('image/png');
+        character.applyCustomization({ customObjTexUrl: texUrl });
+        renderObjMenu();
+        showToast(`Applied texture: ${file.name}!`);
+        if (onAvatarChanged) window.setTimeout(() => onAvatarChanged(), 60);
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+    objTexFileInput.value = '';
+  });
+
+  document.getElementById('flip-obj-facing-btn')?.addEventListener('click', () => {
+    const premade = PREMADE_OBJ_AVATARS.find((p) => p.id === character.state.objModelId);
+    const cur =
+      typeof character.state.objFlipFacing === 'boolean'
+        ? character.state.objFlipFacing
+        : premade
+        ? premade.flipFacing
+        : false;
+    character.applyCustomization({ objFlipFacing: !cur });
+    renderObjMenu();
+    if (onAvatarChanged) onAvatarChanged();
+  });
+
+  document.getElementById('clear-obj-tex-btn')?.addEventListener('click', () => {
+    character.applyCustomization({ customObjTexUrl: null });
+    renderObjMenu();
+    if (onAvatarChanged) onAvatarChanged();
+  });
+
+  document.querySelectorAll('#emote-anim-chips .chip-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const emote = btn.dataset.emote || 'pose';
+      character.triggerEmote(emote);
+    });
+  });
+
+  renderObjMenu();
+
   function renderAvatarControls() {
     const st = character.state;
     const accSet = new Set(st.accessories || []);
     const updateAvatar = (patch) => {
-      character.applyCustomization(patch);
+      character.applyCustomization({ objModelId: 'procedural', ...patch });
+      renderObjMenu();
       renderAvatarControls();
       if (onAvatarChanged) onAvatarChanged();
     };
@@ -268,7 +406,9 @@ export function setupUI({
   renderAvatarControls();
 
   randomizeBtn.addEventListener('click', () => {
+    character.state.objModelId = 'procedural';
     character.randomize();
+    renderObjMenu();
     renderAvatarControls();
     if (onAvatarChanged) onAvatarChanged();
   });
@@ -277,7 +417,9 @@ export function setupUI({
   const clothesMaker = new ClothesMaker({
     canvasEl: document.getElementById('clothes-maker-canvas'),
     onApply: (urls) => {
+      character.state.objModelId = 'procedural';
       character.setCustomMadeOutfit(urls);
+      renderObjMenu();
       showToast('Custom clothes applied!');
       window.setTimeout(() => onAvatarChanged && onAvatarChanged(), 80);
     },

@@ -145,7 +145,7 @@ export const AESTHETICS = [
     bulbColors: ['#ffd699', '#fff4e0'],
     scenery: 'pine_mountains',
     lighting: 'cabin',
-    editionKey: 'caramel',
+    editionKey: 'warm_oak',
     bgHex: '#c9d8eb',
     fogHex: '#d4dfed',
     fogDensity: 0.011,

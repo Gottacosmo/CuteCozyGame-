@@ -519,10 +519,12 @@ export function getStarterFurnitureForAesthetic(aestheticId = 'cutecore') {
     { uid: 'f8', type: `armchair_${ed}`, x: -3.6, z: 5.8, rotY: 2.2 },
     { uid: 'f9', type: `bobacounter_${ed}`, x: 4.8, z: 5.2, rotY: 3.14 },
     { uid: 'f10', type: `bookshelf_${ed}`, x: -8.1, z: 1.5, rotY: 1.57 },
-    { uid: 'f11', type: `plant_${ed}`, x: -7.6, z: -6.8, rotY: 0.0 },
+    { uid: 'f11', type: `indoor_tree_${ed}`, x: -7.6, z: -6.8, rotY: 0.0 },
     { uid: 'f12', type: `plant_${ed}`, x: 7.6, z: 6.8, rotY: 0.0 },
     { uid: 'f13', type: `floorlamp_${ed}`, x: -7.4, z: 5.8, rotY: 0.0 },
     { uid: 'f14', type: `neonsign_${ed}`, x: 1.8, z: -8.6, rotY: 0.0 },
+    { uid: 'f15', type: `fireplace_${ed}`, x: -2.2, z: -8.5, rotY: 0.0 },
+    { uid: 'f16', type: `kitchenette_${ed}`, x: 1.5, z: 7.5, rotY: 3.14 },
   ];
 }
 

@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { loadObjAvatarRig, PREMADE_OBJ_AVATARS } from './objAvatar.js';
+
+export { PREMADE_OBJ_AVATARS };
 
 export const CUSTOMIZATION_OPTIONS = {
   skinTones: [
@@ -691,6 +694,10 @@ export class RobloxAvatar {
       bottomStyle: 'skirt',
       bottomColor: '#fff8fc',
       decal: 'heart',
+      objModelId: 'avatar_cute',
+      customObjText: null,
+      customObjTexUrl: null,
+      objFlipFacing: null,
       customShirtDataUrl: null,
       customShirtFrontUrl: null,
       customShirtBackUrl: null,
@@ -699,6 +706,10 @@ export class RobloxAvatar {
       expression: 'kawaii',
       accessories: ['catEars', 'pinkBow'],
     };
+
+    this._buildSeq = 0;
+    this.activeEmote = null;
+    this.emoteTimer = 0;
 
     this._customShirtImg = null;
     this._customMadeImages = {
@@ -746,7 +757,93 @@ export class RobloxAvatar {
     });
   }
 
+  _attachNameSprite(heightY = 2.15) {
+    if (this.rig.nameSprite) {
+      this.root.remove(this.rig.nameSprite);
+    }
+    const displayBubble = this.chatFilterFn ? this.chatFilterFn(this.chatText) : this.chatText;
+    const spriteMat = new THREE.SpriteMaterial({
+      map: createNameplateTexture(this.displayName, displayBubble, this.isSpeaking),
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+    });
+    const nameSprite = new THREE.Sprite(spriteMat);
+    nameSprite.position.set(0, heightY, 0);
+    nameSprite.scale.set(2.15, 0.82, 1);
+    nameSprite.renderOrder = 20;
+    this.root.add(nameSprite);
+    this.rig.nameSprite = nameSprite;
+  }
+
+  _createPlaceholderRig() {
+    const bodyRoot = new THREE.Group();
+    const torsoGroup = new THREE.Group();
+    torsoGroup.position.y = 0.9;
+    bodyRoot.add(torsoGroup);
+    const rig = {
+      bodyRoot,
+      torsoGroup,
+      head: new THREE.Group(),
+      leftArm: new THREE.Group(),
+      rightArm: new THREE.Group(),
+      leftLeg: new THREE.Group(),
+      rightLeg: new THREE.Group(),
+      heldGroup: new THREE.Group(),
+    };
+    torsoGroup.add(rig.head, rig.leftArm, rig.rightArm);
+    bodyRoot.add(rig.leftLeg, rig.rightLeg);
+    rig.rightArm.add(rig.heldGroup);
+    return rig;
+  }
+
   _buildAvatar() {
+    const buildSeq = ++this._buildSeq;
+    while (this.root.children.length > 0) {
+      this.root.remove(this.root.children[0]);
+    }
+
+    const useObj =
+      this.state.objModelId &&
+      this.state.objModelId !== 'procedural' &&
+      (this.state.objModelId !== 'custom_obj' || this.state.customObjText);
+
+    if (useObj) {
+      this.rig = this._createPlaceholderRig();
+      this.root.add(this.rig.bodyRoot);
+      this._attachNameSprite(2.25);
+      this.root.rotation.y = this.facingAngle;
+
+      loadObjAvatarRig({
+        presetId: this.state.objModelId,
+        customObjText: this.state.customObjText,
+        customObjTexUrl: this.state.customObjTexUrl,
+        flipFacingOverride: this.state.objFlipFacing,
+        heightScale: this.state.heightScale,
+      })
+        .then((objRig) => {
+          if (this._buildSeq !== buildSeq) return;
+          while (this.root.children.length > 0) {
+            this.root.remove(this.root.children[0]);
+          }
+          this.rig = objRig;
+          this.root.add(objRig.bodyRoot);
+          this._attachHeldProp();
+          this._attachNameSprite((objRig.height || 1.85) + 0.42);
+          this.root.rotation.y = this.facingAngle;
+        })
+        .catch((err) => {
+          if (this._buildSeq !== buildSeq) return;
+          console.warn('OBJ avatar load failed, falling back to procedural rig:', err);
+          this._buildProceduralAvatar();
+        });
+      return;
+    }
+
+    this._buildProceduralAvatar();
+  }
+
+  _buildProceduralAvatar() {
     while (this.root.children.length > 0) {
       this.root.remove(this.root.children[0]);
     }
@@ -1144,19 +1241,7 @@ export class RobloxAvatar {
     bodyRoot.add(this.rig.rightLeg);
 
     // Floating Nameplate & Chat Bubble Sprite
-    const displayBubble = this.chatFilterFn ? this.chatFilterFn(this.chatText) : this.chatText;
-    const spriteMat = new THREE.SpriteMaterial({
-      map: createNameplateTexture(this.displayName, displayBubble, this.isSpeaking),
-      transparent: true,
-      depthTest: false,
-      depthWrite: false,
-    });
-    const nameSprite = new THREE.Sprite(spriteMat);
-    nameSprite.position.set(0, 2.15 * hScale + (hdScale - 1) * 0.4, 0);
-    nameSprite.scale.set(2.15, 0.82, 1);
-    nameSprite.renderOrder = 20;
-    this.root.add(nameSprite);
-    this.rig.nameSprite = nameSprite;
+    this._attachNameSprite(2.15 * hScale + (hdScale - 1) * 0.4);
 
     this.root.rotation.y = this.facingAngle;
   }
@@ -1216,6 +1301,75 @@ export class RobloxAvatar {
       );
       bread.position.set(0.03, 0.14, 0.08);
       this.rig.heldGroup.add(bag, bread);
+    } else if (this.heldItemType === 'fruit') {
+      const fruit = new THREE.Mesh(
+        new THREE.SphereGeometry(0.13, 12, 10),
+        this._plastic('#ff4f79', 0.3)
+      );
+      fruit.position.set(0, 0.02, 0.12);
+      const leaf = new THREE.Mesh(
+        new THREE.BoxGeometry(0.08, 0.03, 0.05),
+        this._plastic('#4cb866', 0.45)
+      );
+      leaf.position.set(0.04, 0.15, 0.12);
+      this.rig.heldGroup.add(fruit, leaf);
+    } else if (this.heldItemType === 'marshmallow') {
+      const stick = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.012, 0.015, 0.72, 6),
+        this._plastic('#8c5a3c', 0.7)
+      );
+      stick.rotation.x = Math.PI / 2.4;
+      stick.position.set(0, 0.06, 0.34);
+      const mallow = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.065, 0.065, 0.11, 10),
+        this._plastic('#fff3d6', 0.35)
+      );
+      mallow.rotation.x = Math.PI / 2.4;
+      mallow.position.set(0, 0.16, 0.66);
+      this.rig.heldGroup.add(stick, mallow);
+    } else if (this.heldItemType === 'drink') {
+      const cup = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.09, 0.07, 0.22, 12),
+        this._plastic('#ff9ec4', 0.25)
+      );
+      cup.position.set(0, 0.02, 0.12);
+      const lid = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.095, 0.095, 0.03, 12),
+        this._plastic('#ffffff', 0.25)
+      );
+      lid.position.set(0, 0.14, 0.12);
+      const straw = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.012, 0.012, 0.14, 6),
+        this._plastic('#68e8d0', 0.3)
+      );
+      straw.position.set(0.02, 0.2, 0.12);
+      this.rig.heldGroup.add(cup, lid, straw);
+    } else if (this.heldItemType === 'bow') {
+      const arc = new THREE.Mesh(
+        new THREE.TorusGeometry(0.34, 0.022, 8, 18, Math.PI),
+        this._plastic('#8c5838', 0.5)
+      );
+      arc.rotation.z = -Math.PI / 2;
+      arc.position.set(0, 0.05, 0.2);
+      const arrow = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.01, 0.01, 0.56, 6),
+        this._plastic('#f5e6c8', 0.4)
+      );
+      arrow.rotation.x = Math.PI / 2;
+      arrow.position.set(0, 0.05, 0.28);
+      this.rig.heldGroup.add(arc, arrow);
+    } else if (this.heldItemType === 'gem') {
+      const crystal = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.14, 0),
+        new THREE.MeshStandardMaterial({
+          color: '#66f0ff',
+          emissive: '#22c8ff',
+          emissiveIntensity: 0.9,
+          roughness: 0.15,
+        })
+      );
+      crystal.position.set(0, 0.05, 0.12);
+      this.rig.heldGroup.add(crystal);
     }
   }
 
@@ -1292,6 +1446,7 @@ export class RobloxAvatar {
       'heightScale', 'widthScale', 'headScale',
       'hairStyle', 'hairColor', 'topStyle', 'topColor', 'sleeveStyle',
       'bottomStyle', 'bottomColor', 'decal', 'expression',
+      'objModelId', 'customObjText', 'customObjTexUrl', 'objFlipFacing',
     ];
     directKeys.forEach((k) => {
       if (partial[k] !== undefined) this.state[k] = partial[k];
@@ -1306,7 +1461,15 @@ export class RobloxAvatar {
   }
 
   getSerializableState() {
-    return { ...this.state, accessories: [...this.state.accessories] };
+    const copy = { ...this.state, accessories: [...this.state.accessories] };
+    if (copy.objModelId !== 'custom_obj') {
+      copy.customObjText = null;
+      copy.customObjTexUrl = null;
+    } else {
+      if (copy.customObjText && copy.customObjText.length > 480000) copy.customObjText = null;
+      if (copy.customObjTexUrl && copy.customObjTexUrl.length > 220000) copy.customObjTexUrl = null;
+    }
+    return copy;
   }
 
   applySerializableState(data) {
@@ -1381,8 +1544,19 @@ export class RobloxAvatar {
 
   triggerPose() {
     this.poseTimer = 2.0;
+    this.activeEmote = 'pose';
+    this.emoteTimer = 2.0;
     if (this.isGrounded && !this.seatedOn) {
       this.velocityY = 3.2;
+      this.isGrounded = false;
+    }
+  }
+
+  triggerEmote(emoteName = 'wave') {
+    this.activeEmote = emoteName;
+    this.emoteTimer = emoteName === 'dance' ? 6.0 : 2.6;
+    if (emoteName === 'cheer' && this.isGrounded && !this.seatedOn) {
+      this.velocityY = 3.6;
       this.isGrounded = false;
     }
   }
@@ -1412,12 +1586,28 @@ export class RobloxAvatar {
     if (this.poseTimer > 0) {
       this.poseTimer = Math.max(0, this.poseTimer - dt);
     }
+    if (this.emoteTimer > 0) {
+      this.emoteTimer = Math.max(0, this.emoteTimer - dt);
+      if (this.emoteTimer <= 0) this.activeEmote = null;
+    }
+    if (isMovingInput || input.jump) {
+      this.activeEmote = null;
+      this.emoteTimer = 0;
+    }
 
     if (this.seatedOn) {
       this.currentAnim = this.poseTimer > 0 ? 'pose' : 'sit';
       this._animateByName(dt, this.currentAnim);
       return;
     }
+
+    this.boostTimer = Math.max(0, (this.boostTimer || 0) - dt);
+    this._glideVel = this._glideVel || new THREE.Vector2(0, 0);
+    const onIce = Boolean(
+      !roomData.isObby &&
+      roomData.isIceZone &&
+      roomData.isIceZone(this.root.position.x, this.root.position.z)
+    );
 
     if (isMovingInput) {
       const mag = Math.min(1, rawMag);
@@ -1427,9 +1617,20 @@ export class RobloxAvatar {
       const worldX = moveVec.x * cos + moveVec.y * sin;
       const worldZ = -moveVec.x * sin + moveVec.y * cos;
 
-      const speed = (input.sprint ? 6.0 : 4.2) * mag;
-      this.root.position.x += worldX * speed * dt;
-      this.root.position.z += worldZ * speed * dt;
+      const boostMult = this.boostTimer > 0 ? 1.75 : 1.0;
+      const speed = (input.sprint ? 6.2 : 4.4) * mag * boostMult;
+      if (onIce) {
+        const targetVx = worldX * speed * 1.28;
+        const targetVz = worldZ * speed * 1.28;
+        this._glideVel.x += (targetVx - this._glideVel.x) * Math.min(1, dt * 3.0);
+        this._glideVel.y += (targetVz - this._glideVel.y) * Math.min(1, dt * 3.0);
+        this.root.position.x += this._glideVel.x * dt;
+        this.root.position.z += this._glideVel.y * dt;
+      } else {
+        this._glideVel.set(0, 0);
+        this.root.position.x += worldX * speed * dt;
+        this.root.position.z += worldZ * speed * dt;
+      }
 
       const targetYaw = Math.atan2(worldX, worldZ);
       let diff = targetYaw - this.facingAngle;
@@ -1439,17 +1640,25 @@ export class RobloxAvatar {
       this.root.rotation.y = this.facingAngle;
 
       this.walkTime += dt * (input.sprint ? 12 : 8.5);
+    } else if (onIce && this._glideVel.lengthSq() > 0.01) {
+      this._glideVel.multiplyScalar(Math.max(0, 1 - dt * 1.15));
+      this.root.position.x += this._glideVel.x * dt;
+      this.root.position.z += this._glideVel.y * dt;
+    } else {
+      this._glideVel.set(0, 0);
     }
 
     if (input.jump && this.isGrounded) {
-      this.velocityY = roomData.isObby ? 7.2 : 5.7;
+      this.velocityY = roomData.isObby ? 7.2 : 5.9;
       this.isGrounded = false;
       if (obbyCallbacks && obbyCallbacks.onJump) obbyCallbacks.onJump();
     }
 
+    const gravScale = roomData.gravityScale || 1.0;
+
     if (roomData.isObby && Array.isArray(roomData.platforms)) {
       const prevY = this.root.position.y;
-      this.velocityY -= 17.5 * dt;
+      this.velocityY -= 17.5 * gravScale * dt;
       const nextY = prevY + this.velocityY * dt;
 
       let landedPlat = null;
@@ -1475,7 +1684,7 @@ export class RobloxAvatar {
         this.root.position.z += landedPlat.deltaZ || 0;
 
         if (landedPlat.bounce) {
-          this.velocityY = 10.8;
+          this.velocityY = landedPlat.bounceVel || 10.8;
           this.isGrounded = false;
           if (obbyCallbacks && obbyCallbacks.onBounce) obbyCallbacks.onBounce();
         } else {
@@ -1516,12 +1725,59 @@ export class RobloxAvatar {
       if (this.root.position.y < -6 && obbyCallbacks && obbyCallbacks.onFall) {
         obbyCallbacks.onFall();
       }
+    } else if (Array.isArray(roomData.platforms) && roomData.platforms.length > 0) {
+      const prevY = this.root.position.y;
+      this.velocityY -= 16.8 * gravScale * dt;
+      const nextY = prevY + this.velocityY * dt;
+      const baseFloor = roomData.groundHeightAt
+        ? roomData.groundHeightAt(this.root.position.x, this.root.position.z)
+        : 0;
+
+      let landedPlat = null;
+      let highestY = baseFloor;
+
+      for (const p of roomData.platforms) {
+        if (p.active === false) continue;
+        const margin = 0.24;
+        if (
+          Math.abs(this.root.position.x - p.x) <= p.hw + margin &&
+          Math.abs(this.root.position.z - p.z) <= p.hd + margin
+        ) {
+          if (this.velocityY <= 0 && prevY >= p.y - 0.48 && nextY <= p.y + 0.12 && p.y >= highestY) {
+            highestY = p.y;
+            landedPlat = p;
+          }
+        }
+      }
+
+      if (landedPlat) {
+        this.root.position.y = landedPlat.y;
+        if (landedPlat.boost) {
+          if (this.boostTimer <= 0.1 && roomData.onBoost) roomData.onBoost();
+          this.boostTimer = 1.65;
+        }
+        if (landedPlat.bounce) {
+          this.velocityY = landedPlat.bounceVel || 10.2;
+          this.isGrounded = false;
+          if (roomData.onBounce) roomData.onBounce();
+        } else {
+          this.velocityY = 0;
+          this.isGrounded = true;
+        }
+      } else if (nextY <= baseFloor) {
+        this.root.position.y = baseFloor;
+        this.velocityY = 0;
+        this.isGrounded = true;
+      } else {
+        this.root.position.y = nextY;
+        this.isGrounded = false;
+      }
     } else {
       const distFromCenter = Math.hypot(this.root.position.x, this.root.position.z);
       const groundY = distFromCenter < 3.4 ? 0.1 : 0;
 
       if (!this.isGrounded || this.root.position.y > groundY) {
-        this.velocityY -= 16.5 * dt;
+        this.velocityY -= 16.5 * gravScale * dt;
         this.root.position.y += this.velocityY * dt;
         if (this.root.position.y <= groundY) {
           this.root.position.y = groundY;
@@ -1551,7 +1807,8 @@ export class RobloxAvatar {
       }
     }
 
-    if (this.poseTimer > 0) this.currentAnim = 'pose';
+    if (this.emoteTimer > 0 && this.activeEmote) this.currentAnim = this.activeEmote;
+    else if (this.poseTimer > 0) this.currentAnim = 'pose';
     else if (!this.isGrounded) this.currentAnim = 'jump';
     else if (isMovingInput) this.currentAnim = input.sprint ? 'run' : 'walk';
     else this.currentAnim = 'idle';
@@ -1581,8 +1838,25 @@ export class RobloxAvatar {
 
   _animateByName(dt, anim) {
     this.idleTime += dt;
+    if (!this.rig || !this.rig.bodyRoot) return;
+
+    if (anim === 'spin') {
+      this.rig.bodyRoot.rotation.x = 0;
+      this.rig.bodyRoot.rotation.y += dt * 7.5;
+      this.rig.bodyRoot.position.y = Math.abs(Math.sin(this.idleTime * 6)) * 0.08;
+      this.rig.leftArm.rotation.z = -0.95;
+      this.rig.rightArm.rotation.z = 0.95;
+      this.rig.leftArm.rotation.x = 0;
+      this.rig.rightArm.rotation.x = 0;
+      this.rig.leftLeg.rotation.x = 0.15;
+      this.rig.rightLeg.rotation.x = -0.15;
+      return;
+    }
+
+    this.rig.bodyRoot.rotation.y = THREE.MathUtils.lerp(this.rig.bodyRoot.rotation.y, 0, dt * 12);
 
     if (anim === 'sit') {
+      this.rig.bodyRoot.rotation.x = 0;
       this.rig.bodyRoot.position.y = 0;
       this.rig.leftLeg.rotation.x = -Math.PI * 0.46;
       this.rig.rightLeg.rotation.x = -Math.PI * 0.46;
@@ -1594,42 +1868,74 @@ export class RobloxAvatar {
       return;
     }
 
-    if (anim === 'pose') {
+    if (anim === 'wave') {
+      this.rig.bodyRoot.rotation.x = 0;
+      this.rig.leftArm.rotation.x = 0;
+      this.rig.leftArm.rotation.z = -0.08;
+      this.rig.rightArm.rotation.x = -2.4;
+      this.rig.rightArm.rotation.z = 0.25 + Math.sin(this.idleTime * 11) * 0.35;
+      this.rig.leftLeg.rotation.x = 0;
+      this.rig.rightLeg.rotation.x = 0;
+      this.rig.head.rotation.z = Math.sin(this.idleTime * 4) * 0.07;
+      return;
+    }
+
+    if (anim === 'dance') {
+      const t = this.idleTime * 7.2;
+      this.rig.bodyRoot.rotation.x = 0.04;
+      this.rig.bodyRoot.position.y = Math.abs(Math.sin(t)) * 0.12;
+      this.rig.leftArm.rotation.x = -1.35 + Math.sin(t) * 0.7;
+      this.rig.rightArm.rotation.x = -1.35 - Math.sin(t) * 0.7;
+      this.rig.leftArm.rotation.z = -0.35 - Math.cos(t) * 0.25;
+      this.rig.rightArm.rotation.z = 0.35 + Math.cos(t) * 0.25;
+      this.rig.leftLeg.rotation.x = Math.sin(t) * 0.48;
+      this.rig.rightLeg.rotation.x = -Math.sin(t) * 0.48;
+      this.rig.head.rotation.z = Math.sin(t * 0.5) * 0.14;
+      return;
+    }
+
+    if (anim === 'pose' || anim === 'cheer') {
+      this.rig.bodyRoot.rotation.x = 0;
       this.rig.leftArm.rotation.x = -2.45;
       this.rig.rightArm.rotation.x = -2.45;
-      this.rig.leftArm.rotation.z = -0.35 - Math.sin(this.idleTime * 10) * 0.12;
-      this.rig.rightArm.rotation.z = 0.35 + Math.sin(this.idleTime * 10) * 0.12;
-      this.rig.leftLeg.rotation.x = 0.12;
-      this.rig.rightLeg.rotation.x = -0.12;
-      this.rig.head.rotation.z = Math.sin(this.idleTime * 5) * 0.06;
+      this.rig.leftArm.rotation.z = -0.35 - Math.sin(this.idleTime * 10) * 0.16;
+      this.rig.rightArm.rotation.z = 0.35 + Math.sin(this.idleTime * 10) * 0.16;
+      this.rig.leftLeg.rotation.x = Math.sin(this.idleTime * 8) * 0.16;
+      this.rig.rightLeg.rotation.x = -Math.sin(this.idleTime * 8) * 0.16;
+      this.rig.head.rotation.z = Math.sin(this.idleTime * 5) * 0.07;
       return;
     }
 
     if (anim === 'jump') {
+      this.rig.bodyRoot.rotation.x = 0;
       this.rig.leftArm.rotation.x = -2.1;
       this.rig.rightArm.rotation.x = -2.1;
       this.rig.leftArm.rotation.z = -0.25;
       this.rig.rightArm.rotation.z = 0.25;
-      this.rig.leftLeg.rotation.x = 0.25;
-      this.rig.rightLeg.rotation.x = -0.25;
+      this.rig.leftLeg.rotation.x = 0.28;
+      this.rig.rightLeg.rotation.x = -0.28;
       return;
     }
 
     if (anim === 'walk' || anim === 'run') {
-      const swing = Math.sin(this.walkTime) * 0.72;
+      const isRun = anim === 'run';
+      const amp = isRun ? 0.92 : 0.72;
+      const swing = Math.sin(this.walkTime) * amp;
+      this.rig.bodyRoot.rotation.x = isRun ? 0.08 : 0.02;
       this.rig.leftLeg.rotation.x = swing;
       this.rig.rightLeg.rotation.x = -swing;
-      this.rig.leftArm.rotation.x = -swing * 0.82;
-      this.rig.rightArm.rotation.x = swing * 0.82;
-      this.rig.leftArm.rotation.z = -0.04;
-      this.rig.rightArm.rotation.z = 0.04;
-      this.rig.bodyRoot.position.y = Math.abs(Math.sin(this.walkTime)) * 0.04;
-      this.rig.head.rotation.z = Math.sin(this.walkTime) * 0.03;
+      this.rig.leftArm.rotation.x = -swing * 0.84;
+      this.rig.rightArm.rotation.x = swing * 0.84;
+      this.rig.leftArm.rotation.z = -0.05;
+      this.rig.rightArm.rotation.z = 0.05;
+      this.rig.bodyRoot.position.y = Math.abs(Math.sin(this.walkTime)) * (isRun ? 0.065 : 0.04);
+      this.rig.head.rotation.z = Math.sin(this.walkTime) * 0.035;
       return;
     }
 
-    // Classic Roblox gentle breathing idle
+    // Classic gentle breathing idle
     const breath = Math.sin(this.idleTime * 2.2);
+    this.rig.bodyRoot.rotation.x = THREE.MathUtils.lerp(this.rig.bodyRoot.rotation.x, 0, dt * 10);
     this.rig.leftLeg.rotation.x = THREE.MathUtils.lerp(this.rig.leftLeg.rotation.x, 0, dt * 10);
     this.rig.rightLeg.rotation.x = THREE.MathUtils.lerp(this.rig.rightLeg.rotation.x, 0, dt * 10);
     this.rig.leftArm.rotation.x = THREE.MathUtils.lerp(this.rig.leftArm.rotation.x, 0, dt * 10);

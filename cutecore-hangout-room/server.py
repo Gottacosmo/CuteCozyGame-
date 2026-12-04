@@ -15,6 +15,7 @@ import socket
 import socketserver
 import struct
 import threading
+import urllib.parse
 import uuid
 import webbrowser
 
@@ -29,6 +30,8 @@ MIME_TYPES = {
     '.js': 'application/javascript; charset=utf-8',
     '.mjs': 'application/javascript; charset=utf-8',
     '.json': 'application/json; charset=utf-8',
+    '.obj': 'text/plain; charset=utf-8',
+    '.mtl': 'text/plain; charset=utf-8',
     '.png': 'image/png',
     '.jpg': 'image/jpeg',
     '.svg': 'image/svg+xml',
@@ -179,7 +182,7 @@ def ws_read_frame(conn: socket.socket):
     elif length == 127:
         (length,) = struct.unpack('!Q', recv_exact(conn, 8))
 
-    if length > 2 * 1024 * 1024:
+    if length > 6 * 1024 * 1024:
         raise ValueError('Frame too large')
 
     mask_key = recv_exact(conn, 4) if masked else None
@@ -293,7 +296,7 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
         self._serve_static()
 
     def _serve_static(self):
-        req_path = self.path.split('?', 1)[0]
+        req_path = urllib.parse.unquote(self.path.split('?', 1)[0])
         if req_path == '/':
             req_path = '/index.html'
 

@@ -159,8 +159,18 @@ const bloomPass = new UnrealBloomPass(
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
 
+function wireOutdoorCallbacks(rd) {
+  if (!rd) return;
+  rd.onBounce = () => musicPlayer.playSfx('bounce');
+  rd.onBoost = () => {
+    musicPlayer.playSfx('pop');
+    if (ui) ui.showToast('⚡ Speed Boost!', 1200);
+  };
+}
+
 // Initial Outdoor World ('sakura_pond'), Roblox Avatar & Pet
 let roomData = buildOutdoorPlace(scene, 'sakura_pond');
+wireOutdoorCallbacks(roomData);
 applyPlaceLighting(getPlace('sakura_pond'));
 
 let isHouseOwner = false;
@@ -418,6 +428,7 @@ multiplayer = new MultiplayerClient({
       } else {
         const placeObj = getPlace(roomId);
         roomData = buildOutdoorPlace(scene, roomId);
+        wireOutdoorCallbacks(roomData);
         character.root.position.set(0, 0, 7.2);
         localPet.root.position.set(-0.8, 0, 6.8);
         ui.setObbyHudVisible(false);
@@ -581,6 +592,34 @@ function findNearestSeat(maxDist = 1.9) {
   return nearest;
 }
 
+function handleWorldAction(zone) {
+  const now = performance.now();
+  const cooldownMs = (zone.cooldownSec || 4) * 1000;
+  const elapsedSince = now - (zone.lastUsedAt || -999999);
+  if (elapsedSince < cooldownMs) {
+    const rem = Math.ceil((cooldownMs - elapsedSince) / 1000);
+    ui.showToast(`Ready in ${rem}s!`, 1300);
+    return;
+  }
+  zone.lastUsedAt = now;
+  const res = zone.onTrigger ? zone.onTrigger() : {};
+  if (res.openMinigames) {
+    minigames.modal.classList.remove('hidden');
+    minigames.showMenu();
+    musicPlayer.playSfx(res.sfx || 'pop');
+    return;
+  }
+  if (res.rewardStars) minigames.addStars(res.rewardStars);
+  if (res.holdItem) character.setHeldItem(res.holdItem);
+  if (res.bagItem) {
+    groceryBag.unshift(res.bagItem);
+    ui.renderBag({ fishBag, groceryBag });
+  }
+  if (res.pose) character.triggerPose();
+  musicPlayer.playSfx(res.sfx || 'pop');
+  if (res.toast) ui.showToast(res.toast);
+}
+
 function triggerPrimaryAction() {
   if (character.seatedOn) {
     character.standUp();
@@ -589,6 +628,11 @@ function triggerPrimaryAction() {
   const fishZone = findNearestZone(roomData.fishingSpots);
   if (fishZone) {
     handleFishingAction();
+    return;
+  }
+  const actionZone = findNearestZone(roomData.actionZones);
+  if (actionZone) {
+    handleWorldAction(actionZone);
     return;
   }
   const shopZone = findNearestZone(roomData.groceryZones);
@@ -820,6 +864,7 @@ function animate() {
     ui.setInteractionPrompt(true, 'E', `Stand Up from ${character.seatedOn.label}`);
   } else {
     const fishZone = findNearestZone(roomData.fishingSpots);
+    const actionZone = findNearestZone(roomData.actionZones);
     const shopZone = findNearestZone(roomData.groceryZones);
     const aptZone = findNearestZone(roomData.apartmentZones);
     const nearSeat = findNearestSeat();
@@ -832,6 +877,10 @@ function animate() {
           ? 'Waiting for fish... (E to cancel)'
           : `Cast Fishing Line (${fishZone.label})`;
       ui.setInteractionPrompt(true, 'E', msg);
+    } else if (actionZone) {
+      const remMs = (actionZone.cooldownSec || 4) * 1000 - (performance.now() - (actionZone.lastUsedAt || -999999));
+      const label = remMs > 400 ? `${actionZone.label} (${Math.ceil(remMs / 1000)}s)` : actionZone.label;
+      ui.setInteractionPrompt(true, 'E', label);
     } else if (shopZone) {
       ui.setInteractionPrompt(true, 'E', `Shop Groceries (${shopZone.label})`);
     } else if (aptZone) {
