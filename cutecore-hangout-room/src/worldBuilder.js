@@ -3,6 +3,32 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { getPlace } from './places.js';
 import { createFurnitureByType, getFurnitureMeta, registerSeatsForItem } from './furnitureCatalog.js';
 
+function createLobbyTileTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#fff5ee';
+  ctx.fillRect(0, 0, 256, 256);
+  const colors = ['#fff5ee', '#ffeef6', '#f7eaf2', '#fdf2ea'];
+  const step = 64;
+  for (let y = 0; y < 256; y += step) {
+    for (let x = 0; x < 256; x += step) {
+      ctx.fillStyle = colors[((x / step) + (y / step)) % colors.length];
+      ctx.fillRect(x, y, step, step);
+      ctx.strokeStyle = 'rgba(235, 198, 214, 0.45)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x + 1, y + 1, step - 2, step - 2);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(14, 14);
+  return tex;
+}
+
 function mat(color, roughness = 0.55, extra = {}) {
   return new THREE.MeshStandardMaterial({
     color,
@@ -1319,6 +1345,7 @@ export function buildOutdoorPlace(scene, placeId) {
   const actionZones = [];
   const animatedObjects = [];
   let waterMesh = null;
+  let customBounds = null;
   let gravityScale = 1.0;
   let isIceZoneFn = null;
 
@@ -1344,20 +1371,28 @@ export function buildOutdoorPlace(scene, placeId) {
 
   switch (place.id) {
     case 'lobby': {
-      // Grand Open-Space House-Styled Atrium (Open Sky overhead, pastel trim perimeter & 4 full furnished rooms!)
-      const floorTile = new THREE.Mesh(new RoundedBoxGeometry(64, 0.16, 64, 2, 0.06), mat('#fff6f0', 0.45));
-      floorTile.position.set(0, 0.08, 0);
+      // Lower outer meadow ground cleanly below the courtyard slab so zero Z-fighting can occur
+      ground.position.y = -0.18;
+      customBounds = { minX: -30.5, maxX: 30.5, minZ: -30.5, maxZ: 30.5 };
+
+      // House-styled Open-Sky Atrium Floor (top surface flush at y = 0.000)
+      const floorMat = new THREE.MeshStandardMaterial({
+        map: createLobbyTileTexture(),
+        roughness: 0.34,
+        metalness: 0.03,
+      });
+      const floorTile = new THREE.Mesh(new THREE.BoxGeometry(64, 0.3, 64), floorMat);
+      floorTile.position.set(0, -0.15, 0);
       floorTile.receiveShadow = true;
       group.add(floorTile);
 
-      // House-style Pastel Border Trim & Low Open Courtyard Balustrades
-      const trimBorder = new THREE.Mesh(new THREE.BoxGeometry(64.4, 0.24, 64.4), mat('#ffffff', 0.3));
-      trimBorder.position.set(0, 0.04, 0);
-      group.add(trimBorder);
-      [[-31.8, 0, 0.4, 64], [31.8, 0, 0.4, 64], [0, -31.8, 64, 0.4], [0, 31.8, 64, 0.4]].forEach(([bx, bz, bw, bd]) => {
+      // House-style Perimeter Molding & Low Open Courtyard Balustrades
+      [[-31.8, 0, 0.5, 64.4], [31.8, 0, 0.5, 64.4], [0, -31.8, 64.4, 0.5], [0, 31.8, 64.4, 0.5]].forEach(([bx, bz, bw, bd]) => {
+        const trimBase = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.16, 0.24, bd + 0.16), mat('#ffffff', 0.3));
+        trimBase.position.set(bx, 0.12, bz);
         const rail = new THREE.Mesh(new RoundedBoxGeometry(bw, 0.9, bd, 2, 0.05), mat('#f9d0e2', 0.4));
-        rail.position.set(bx, 0.45, bz);
-        group.add(rail);
+        rail.position.set(bx, 0.55, bz);
+        group.add(trimBase, rail);
       });
       for (let i = -3; i <= 3; i++) {
         [[-31.6, i * 10], [31.6, i * 10], [i * 10, -31.6], [i * 10, 31.6]].forEach(([px, pz]) => {
@@ -1369,13 +1404,18 @@ export function buildOutdoorPlace(scene, placeId) {
         });
       }
 
-      // Glowing Central Atrium Reflecting Pool & Lotus Fountain
+      // Raised Stone-Rim Atrium Fountain (above y=0 floor, no clipping!)
+      const rimBowl = new THREE.Mesh(new THREE.CylinderGeometry(5.9, 6.2, 0.48, 32), mat('#ffffff', 0.35));
+      rimBowl.position.set(0, 0.24, -3.5);
+      const basinFloor = new THREE.Mesh(new THREE.CylinderGeometry(5.45, 5.45, 0.18, 32), mat('#cbe8f2', 0.4));
+      basinFloor.position.set(0, 0.1, -3.5);
       waterMesh = new THREE.Mesh(
-        new THREE.CylinderGeometry(5.6, 5.6, 0.14, 32),
-        new THREE.MeshPhysicalMaterial({ color: '#70e0eb', transparent: true, opacity: 0.8, roughness: 0.08 })
+        new THREE.CylinderGeometry(5.5, 5.5, 0.16, 32),
+        new THREE.MeshPhysicalMaterial({ color: '#70e0eb', transparent: true, opacity: 0.82, roughness: 0.08 })
       );
-      waterMesh.position.set(0, 0.14, -3.5);
-      group.add(waterMesh);
+      waterMesh.position.set(0, 0.36, -3.5);
+      group.add(rimBowl, basinFloor, waterMesh);
+      colliders.push({ x: 0, z: -3.5, radius: 5.8 });
 
       // House Zone 1 (NW): Cozy Living Room Lounge Deck
       addHangoutDeck(group, platforms, seats, colliders, {
@@ -1431,7 +1471,6 @@ export function buildOutdoorPlace(scene, placeId) {
         { label: 'Lounge', color: '#ffe0ef', tipColor: '#ff5eb8', dir: -1 },
         { label: 'Arcade', color: '#e3f7ff', tipColor: '#00bcd4', dir: 1 },
       ], colliders);
-      addGrassAndFlowers(group, 50, 12, 29, '#6fc977', ['#ffb8da', '#ffffff', '#ffe875']);
       break;
     }
 
@@ -2194,8 +2233,10 @@ export function buildOutdoorPlace(scene, placeId) {
     platforms,
     actionZones,
     animatedObjects,
-    hasWater: Boolean(waterMesh),
+    hasWater: Boolean(waterMesh) && place.id !== 'lobby',
   });
+
+  const waterBaseY = waterMesh ? waterMesh.position.y : 0.06;
 
   return {
     group,
@@ -2214,12 +2255,12 @@ export function buildOutdoorPlace(scene, placeId) {
     isIceZone: isIceZoneFn,
     onBounce: null,
     onBoost: null,
-    bounds: { minX: -HALF + 2, maxX: HALF - 2, minZ: -HALF + 2, maxZ: HALF - 2 },
+    bounds: customBounds || { minX: -HALF + 2, maxX: HALF - 2, minZ: -HALF + 2, maxZ: HALF - 2 },
     photoBoothCenter: new THREE.Vector3(0, 0, 0),
     update(elapsed) {
       for (const fn of animatedObjects) fn(elapsed);
       if (waterMesh && place.id !== 'winter_rink') {
-        waterMesh.position.y = 0.06 + Math.sin(elapsed * 1.6) * 0.022;
+        waterMesh.position.y = waterBaseY + Math.sin(elapsed * 1.6) * 0.022;
       }
     },
     dispose() {

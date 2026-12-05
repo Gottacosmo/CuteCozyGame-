@@ -586,6 +586,85 @@ const input = {
   analogY: 0,
 };
 
+// Gamepad / Controller Support (Xbox, PlayStation, Switch Pro, USB/Bluetooth)
+const gpInput = { analogX: 0, analogY: 0, jump: false, sprint: false };
+const gpPrevButtons = new Map();
+const _gpOffset = new THREE.Vector3();
+const _gpSpherical = new THREE.Spherical();
+
+window.addEventListener('gamepadconnected', (e) => {
+  ui?.showToast(`🎮 Controller connected: ${(e.gamepad?.id || 'Gamepad').slice(0, 32)}`, 3200);
+});
+window.addEventListener('gamepaddisconnected', () => {
+  gpInput.analogX = 0;
+  gpInput.analogY = 0;
+  gpInput.jump = false;
+  gpInput.sprint = false;
+  ui?.showToast('🎮 Controller disconnected.', 2200);
+});
+
+function pollGamepad(dt, inStudio) {
+  gpInput.analogX = 0;
+  gpInput.analogY = 0;
+  gpInput.jump = false;
+  gpInput.sprint = false;
+
+  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  const gp = Array.from(pads || []).find((p) => p && p.connected);
+  if (!gp) return;
+
+  const deadzone = (v, dz = 0.16) => (Math.abs(v) < dz ? 0 : (v - Math.sign(v) * dz) / (1 - dz));
+  let lx = deadzone(gp.axes[0] || 0);
+  let ly = deadzone(gp.axes[1] || 0);
+  if (gp.buttons[12]?.pressed) ly = -1; // D-pad Up
+  if (gp.buttons[13]?.pressed) ly = 1;  // D-pad Down
+  if (gp.buttons[14]?.pressed) lx = -1; // D-pad Left
+  if (gp.buttons[15]?.pressed) lx = 1;  // D-pad Right
+  gpInput.analogX = THREE.MathUtils.clamp(lx, -1, 1);
+  gpInput.analogY = THREE.MathUtils.clamp(ly, -1, 1);
+
+  // Right Stick Camera Orbit
+  const rx = deadzone(gp.axes[2] || 0, 0.16);
+  const ry = deadzone(gp.axes[3] || 0, 0.16);
+  if (Math.abs(rx) > 0.01 || Math.abs(ry) > 0.01) {
+    _gpOffset.copy(camera.position).sub(controls.target);
+    _gpSpherical.setFromVector3(_gpOffset);
+    _gpSpherical.theta -= rx * dt * 2.4;
+    _gpSpherical.phi = THREE.MathUtils.clamp(_gpSpherical.phi + ry * dt * 1.7, 0.2, Math.PI * 0.475);
+    _gpOffset.setFromSpherical(_gpSpherical);
+    camera.position.copy(controls.target).add(_gpOffset);
+  }
+
+  if (inStudio) return;
+
+  const wasPressed = (idx) => {
+    const cur = Boolean(gp.buttons[idx]?.pressed);
+    const prev = Boolean(gpPrevButtons.get(idx));
+    gpPrevButtons.set(idx, cur);
+    return cur && !prev;
+  };
+
+  const aPressed = Boolean(gp.buttons[0]?.pressed);
+  gpInput.jump = aPressed;
+  if (aPressed && character.seatedOn) character.standUp();
+  if (wasPressed(1) && character.seatedOn) character.standUp();
+  if (wasPressed(2)) triggerPrimaryAction(); // X / Square -> Interact
+  if (wasPressed(3)) character.triggerPose(); // Y / Triangle -> Pose
+  if (wasPressed(9)) takeSnapshot(); // Start / Options -> Photo
+
+  gpInput.sprint = Boolean(
+    gp.buttons[4]?.pressed ||
+    gp.buttons[5]?.pressed ||
+    gp.buttons[6]?.pressed ||
+    gp.buttons[7]?.pressed ||
+    gp.buttons[10]?.pressed
+  );
+  // Snapshot remaining button edge states cleanly
+  gp.buttons.forEach((b, idx) => {
+    if (![1, 2, 3, 9].includes(idx)) gpPrevButtons.set(idx, Boolean(b?.pressed));
+  });
+}
+
 const mobileControlsEl = document.getElementById('mobile-controls');
 const toggleMobileBtn = document.getElementById('toggle-mobile-btn');
 const joystickEl = document.getElementById('touch-joystick');
@@ -924,9 +1003,21 @@ function animate() {
   const cameraYaw = Math.atan2(camForward.x, camForward.z) + Math.PI;
 
   const inStudio = Boolean(placeStudio && placeStudio.isOpen());
+  pollGamepad(dt, inStudio);
+
   if (!inStudio) {
+    const frameInput = {
+      forward: input.forward,
+      backward: input.backward,
+      left: input.left,
+      right: input.right,
+      sprint: input.sprint || gpInput.sprint,
+      jump: input.jump || gpInput.jump,
+      analogX: Math.abs(gpInput.analogX) > 0.14 ? gpInput.analogX : input.analogX,
+      analogY: Math.abs(gpInput.analogY) > 0.14 ? gpInput.analogY : input.analogY,
+    };
     prevCharPos.copy(character.root.position);
-    character.update(dt, input, cameraYaw, roomData, roomData.isObby ? obbyCallbacks : null);
+    character.update(dt, frameInput, cameraYaw, roomData, roomData.isObby ? obbyCallbacks : null);
     localPet.update(dt, character.root.position, character.facingAngle);
     multiplayer.update(dt);
 
