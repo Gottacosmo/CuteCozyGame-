@@ -1740,10 +1740,17 @@ export class RobloxAvatar {
       for (const p of (roomData.platforms || [])) {
         if (p.active === false) continue;
         const margin = 0.24;
-        if (
-          Math.abs(this.root.position.x - p.x) <= p.hw + margin &&
-          Math.abs(this.root.position.z - p.z) <= p.hd + margin
-        ) {
+        let lx = this.root.position.x - p.x;
+        let lz = this.root.position.z - p.z;
+        if (p.rotY) {
+          const c = Math.cos(p.rotY);
+          const s = Math.sin(p.rotY);
+          const rx = lx * c - lz * s;
+          const rz = lx * s + lz * c;
+          lx = rx;
+          lz = rz;
+        }
+        if (Math.abs(lx) <= p.hw + margin && Math.abs(lz) <= p.hd + margin) {
           if (this.velocityY <= 0 && prevY >= p.y - 0.48 && nextY <= p.y + 0.12 && p.y >= highestY) {
             highestY = p.y;
             landedPlat = p;
@@ -1753,17 +1760,24 @@ export class RobloxAvatar {
 
       if (landedPlat) {
         this.root.position.y = landedPlat.y;
-        if (landedPlat.boost) {
-          if (this.boostTimer <= 0.1 && roomData.onBoost) roomData.onBoost();
-          this.boostTimer = 1.65;
-        }
-        if (landedPlat.bounce) {
-          this.velocityY = landedPlat.bounceVel || 10.2;
-          this.isGrounded = false;
-          if (roomData.onBounce) roomData.onBounce();
+        if (landedPlat.hazard && roomData.onHazard) {
+          roomData.onHazard();
         } else {
-          this.velocityY = 0;
-          this.isGrounded = true;
+          if (landedPlat.checkpointIndex != null && roomData.onCheckpoint) {
+            roomData.onCheckpoint(landedPlat.checkpointIndex, landedPlat.isFinish);
+          }
+          if (landedPlat.boost) {
+            if (this.boostTimer <= 0.1 && roomData.onBoost) roomData.onBoost();
+            this.boostTimer = 1.65;
+          }
+          if (landedPlat.bounce) {
+            this.velocityY = landedPlat.bounceVel || 11.4;
+            this.isGrounded = false;
+            if (roomData.onBounce) roomData.onBounce();
+          } else {
+            this.velocityY = 0;
+            this.isGrounded = true;
+          }
         }
       } else if (nextY <= baseFloor) {
         this.root.position.y = baseFloor;
@@ -1772,6 +1786,10 @@ export class RobloxAvatar {
       } else {
         this.root.position.y = nextY;
         this.isGrounded = false;
+      }
+
+      if (typeof roomData.fallResetY === 'number' && this.root.position.y < roomData.fallResetY && roomData.onFall) {
+        roomData.onFall();
       }
     } else {
       const distFromCenter = Math.hypot(this.root.position.x, this.root.position.z);
@@ -1805,6 +1823,33 @@ export class RobloxAvatar {
         const push = (minDist - dist) / dist;
         this.root.position.x += dx * push;
         this.root.position.z += dz * push;
+      }
+    }
+
+    if (Array.isArray(roomData.boxColliders)) {
+      const py = this.root.position.y;
+      for (const bc of roomData.boxColliders) {
+        if (py + 0.15 >= bc.topY - 0.35 || py + 1.55 <= bc.bottomY) continue;
+        const dx = this.root.position.x - bc.x;
+        const dz = this.root.position.z - bc.z;
+        const cos = Math.cos(bc.rotY || 0);
+        const sin = Math.sin(bc.rotY || 0);
+        const lx = dx * cos - dz * sin;
+        const lz = dx * sin + dz * cos;
+        const ex = bc.hw + charRadius;
+        const ez = bc.hd + charRadius;
+        if (Math.abs(lx) < ex && Math.abs(lz) < ez) {
+          const ox = ex - Math.abs(lx);
+          const oz = ez - Math.abs(lz);
+          let plx = 0;
+          let plz = 0;
+          if (ox < oz) plx = lx >= 0 ? ox : -ox;
+          else plz = lz >= 0 ? oz : -oz;
+          const wCos = Math.cos(-(bc.rotY || 0));
+          const wSin = Math.sin(-(bc.rotY || 0));
+          this.root.position.x += plx * wCos - plz * wSin;
+          this.root.position.z += plx * wSin + plz * wCos;
+        }
       }
     }
 

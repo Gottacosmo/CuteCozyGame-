@@ -212,12 +212,27 @@ export function setupPlaceStudio({
         const actions = document.createElement('div');
         actions.className = 'chip-row';
 
+        const playBtn = document.createElement('button');
+        playBtn.type = 'button';
+        playBtn.className = 'chip-btn';
+        playBtn.textContent = 'Play';
+        playBtn.addEventListener('click', async () => {
+          const loaded = await accountClient.getPlace(p.id);
+          closeVisualOnly();
+          onPlayCustomPlace(loaded);
+        });
+
         const editBtn = document.createElement('button');
         editBtn.type = 'button';
         editBtn.className = 'chip-btn active';
         editBtn.textContent = 'Edit';
         editBtn.addEventListener('click', async () => {
           const loaded = await accountClient.getPlace(p.id);
+          if (loaded && loaded.format === 'roblox_v1') {
+            closeVisualOnly();
+            onPlayCustomPlace(loaded);
+            return;
+          }
           open(loaded);
         });
 
@@ -232,7 +247,7 @@ export function setupPlaceStudio({
           showToast(`Deleted "${p.name}".`);
         });
 
-        actions.append(editBtn, delBtn);
+        actions.append(playBtn, editBtn, delBtn);
         card.appendChild(actions);
         listEl.appendChild(card);
       });

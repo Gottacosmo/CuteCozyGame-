@@ -399,7 +399,7 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _read_json_body(self, max_bytes: int = 10 * 1024 * 1024) -> dict:
+    def _read_json_body(self, max_bytes: int = 100 * 1024 * 1024) -> dict:
         try:
             length = int(self.headers.get('Content-Length', '0'))
         except ValueError:

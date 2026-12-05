@@ -1,4 +1,5 @@
 import { CUSTOMIZATION_OPTIONS, PREMADE_OBJ_AVATARS, MAX_AVATAR_OBJ_BYTES } from './character.js';
+import { MAX_ROBLOX_UPLOAD_BYTES } from './robloxImporter.js';
 import { PET_OPTIONS } from './pet.js';
 import {
   FURNITURE_CATALOG,
@@ -52,6 +53,7 @@ export function setupUI({
   onBuyGrocery,
   onHoldGrocery,
   onOpenPlaceStudio,
+  onUploadRobloxPlace,
   onAuthLogin,
   onAuthRegister,
   onAuthLogout,
@@ -1051,10 +1053,24 @@ export function setupUI({
   const starsCountEl = document.getElementById('stars-count');
   function setStarsCount(n) { starsCountEl.textContent = String(n); }
 
-  // ACCOUNT MODAL & PLACE STUDIO TRIGGER
+  // ACCOUNT MODAL & PLACE STUDIO / ROBLOX UPLOAD TRIGGERS
   document.getElementById('open-place-studio-btn')?.addEventListener('click', () => {
     panels.forEach((p) => p && p.classList.add('collapsed'));
     if (onOpenPlaceStudio) onOpenPlaceStudio();
+  });
+  const rblxPlaceInput = document.getElementById('upload-rblx-place-file');
+  document.getElementById('upload-rblx-place-btn')?.addEventListener('click', () => rblxPlaceInput?.click());
+  rblxPlaceInput?.addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    if (file.size > MAX_ROBLOX_UPLOAD_BYTES) {
+      showToast('Roblox place file must be 100 MB or smaller!', 3800);
+      rblxPlaceInput.value = '';
+      return;
+    }
+    panels.forEach((p) => p && p.classList.add('collapsed'));
+    if (onUploadRobloxPlace) await onUploadRobloxPlace(file);
+    rblxPlaceInput.value = '';
   });
 
   const accountModal = document.getElementById('account-modal');

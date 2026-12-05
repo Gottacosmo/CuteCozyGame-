@@ -19,6 +19,7 @@ import { setupUI } from './ui.js';
 import { AccountClient } from './accountClient.js';
 import { setupPlaceStudio } from './studioController.js';
 import { buildCustomPlace, STUDIO_SKY_PRESETS, sampleTerrainHeight } from './placeDesigner.js';
+import { parseRobloxUpload, buildRobloxPlace } from './robloxImporter.js';
 
 const canvas = document.getElementById('scene-canvas');
 
@@ -173,6 +174,38 @@ function wireOutdoorCallbacks(rd) {
   rd.onBoost = () => {
     musicPlayer.playSfx('pop');
     if (ui) ui.showToast('⚡ Speed Boost!', 1200);
+  };
+  rd.onHazard = () => {
+    musicPlayer.playSfx('miss');
+    const sp = rd.getCheckpointPos ? rd.getCheckpointPos() : rd.spawnPos || [0, 1.5, 4];
+    character.velocityY = 0;
+    character.isGrounded = true;
+    character.root.position.set(sp[0], sp[1], sp[2]);
+    ui?.showToast('🔥 Respawned at checkpoint!', 1500);
+  };
+  rd.onFall = () => {
+    musicPlayer.playSfx('miss');
+    const sp = rd.getCheckpointPos ? rd.getCheckpointPos() : rd.spawnPos || [0, 1.5, 4];
+    character.velocityY = 0;
+    character.isGrounded = true;
+    character.root.position.set(sp[0], sp[1], sp[2]);
+  };
+  rd.onCheckpoint = (idx, isFinish) => {
+    if (rd.markCheckpoint && rd.markCheckpoint(idx)) {
+      if (rd.setCheckpointPos) {
+        const cp = rd.platforms?.find((p) => p.checkpointIndex === idx);
+        if (cp) rd.setCheckpointPos([cp.x, cp.y + 0.15, cp.z]);
+      }
+      if (isFinish) {
+        minigames?.addStars(10);
+        musicPlayer.playSfx('win');
+        ui?.showToast('🏆 Finished Roblox Stage! (+10 ★)');
+      } else {
+        minigames?.addStars(2);
+        musicPlayer.playSfx('checkpoint');
+        ui?.showToast(`🏁 Checkpoint ${idx} reached! (+2 ★)`, 1800);
+      }
+    }
   };
 }
 
@@ -374,6 +407,29 @@ ui = setupUI({
     accountClient.queueSave({ bag: gatherAccountState().bag });
   },
   onOpenPlaceStudio: () => placeStudio && placeStudio.open(),
+  onUploadRobloxPlace: async (file) => {
+    try {
+      ui.showToast(`Loading Roblox place "${file.name}"...`, 2200);
+      const spec = await parseRobloxUpload(file);
+      launchCustomOrRobloxPlace(spec);
+      const info = `${spec.parts.length} parts${spec.prompts.length ? `, ${spec.prompts.length} prompts` : ''}`;
+      if (accountClient.isSignedIn()) {
+        try {
+          spec.isPublic = true;
+          const saved = await accountClient.savePlace(spec);
+          spec.id = saved.placeId;
+          placeStudio?.refreshSavedPlacesList();
+          ui.showToast(`🎮 Loaded & published "${spec.name}" (${info})!`, 3800);
+        } catch {
+          ui.showToast(`🎮 Loaded "${spec.name}" (${info}) locally!`, 3400);
+        }
+      } else {
+        ui.showToast(`🎮 Loaded "${spec.name}" (${info})! Sign in to save & publish.`, 3800);
+      }
+    } catch (err) {
+      ui.showToast(err.message || 'Could not parse Roblox file.', 4600);
+    }
+  },
   onAuthLogin: async (username, password) => {
     const acc = await accountClient.login({ username, password });
     applyRestoredAccount(acc);
@@ -520,13 +576,11 @@ multiplayer = new MultiplayerClient({
         roomData = buildCustomPlace(scene, null);
         ui.setObbyHudVisible(false);
         accountClient.getPlace(serverInfo.customPlaceId).then((customSpec) => {
-          roomData.dispose();
-          roomData = buildCustomPlace(scene, customSpec);
-          wireOutdoorCallbacks(roomData);
-          const sy = sampleTerrainHeight(customSpec, 0, 7.2);
-          character.root.position.set(0, sy, 7.2);
-          localPet.root.position.set(-0.8, sy, 6.8);
-          applySkyPreset(customSpec.skyPreset || 'sakura');
+          launchCustomOrRobloxPlace(customSpec, {
+            roomId,
+            serverName: serverInfo.name,
+            isOwner: false,
+          });
         }).catch(() => {});
       } else {
         const placeObj = getPlace(roomId);
@@ -1099,6 +1153,37 @@ function animate() {
   composer.render();
 }
 
+function launchCustomOrRobloxPlace(spec, opts = {}) {
+  character.root.visible = true;
+  localPet.root.visible = true;
+  controls.maxDistance = 24;
+  if (roomData && roomData.dispose) roomData.dispose();
+  if (spec && spec.format === 'roblox_v1') {
+    roomData = buildRobloxPlace(scene, spec);
+    const sp = spec.spawn || [0, 1.5, 4];
+    character.velocityY = 0;
+    character.isGrounded = false;
+    character.root.position.set(sp[0], sp[1], sp[2]);
+    localPet.root.position.set(sp[0] - 0.8, sp[1], sp[2] - 0.5);
+  } else {
+    roomData = buildCustomPlace(scene, spec);
+    const sy = sampleTerrainHeight(spec, 0, 7.2);
+    character.root.position.set(0, sy, 7.2);
+    localPet.root.position.set(-0.8, sy, 6.8);
+  }
+  wireOutdoorCallbacks(roomData);
+  applySkyPreset((spec && spec.skyPreset) || 'sakura');
+  ui.setObbyHudVisible(false);
+  ui.setRoomUI({
+    roomId: opts.roomId || (spec && spec.id) || 'custom_draft',
+    serverInfo: { name: opts.serverName || `🌟 ${(spec && spec.name) || 'Custom Place'}` },
+    house: null,
+    isOwner: opts.isOwner !== undefined ? opts.isOwner : true,
+  });
+  applyCameraPreset('follow');
+  ui.setActiveCamPreset('follow');
+}
+
 placeStudio = setupPlaceStudio({
   scene,
   canvas,
@@ -1118,25 +1203,8 @@ placeStudio = setupPlaceStudio({
     ui.setObbyHudVisible(false);
   },
   onPlayCustomPlace: (spec) => {
-    character.root.visible = true;
-    localPet.root.visible = true;
-    controls.maxDistance = 24;
-    if (roomData && roomData.dispose) roomData.dispose();
-    roomData = buildCustomPlace(scene, spec);
-    wireOutdoorCallbacks(roomData);
-    const sy = sampleTerrainHeight(spec, 0, 7.2);
-    character.root.position.set(0, sy, 7.2);
-    localPet.root.position.set(-0.8, sy, 6.8);
-    applySkyPreset(spec.skyPreset || 'sakura');
-    ui.setRoomUI({
-      roomId: spec.id || 'custom_draft',
-      serverInfo: { name: `🌟 ${spec.name || 'My Custom Place'}` },
-      house: null,
-      isOwner: true,
-    });
-    applyCameraPreset('follow');
-    ui.setActiveCamPreset('follow');
-    ui.showToast(`Playing "${spec.name || 'My Custom Place'}"!`);
+    launchCustomOrRobloxPlace(spec);
+    ui.showToast(`Playing "${(spec && spec.name) || 'My Custom Place'}"!`);
   },
   onExitStudio: () => {
     character.root.visible = true;
