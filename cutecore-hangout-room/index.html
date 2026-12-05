@@ -50,6 +50,7 @@
         <button id="toggle-customizer-btn" class="nav-pill-btn" type="button">&#129489; Avatar</button>
         <button id="toggle-bag-btn" class="nav-pill-btn" type="button">&#127890; Bag</button>
         <button id="toggle-play-btn" class="nav-pill-btn" type="button">&#127918; Play</button>
+        <button id="fly-toggle-btn" class="nav-pill-btn" type="button">&#129725; Fly</button>
         <button id="voice-toggle-btn" class="nav-pill-btn voice-btn" type="button">
           &#127908; <span id="voice-label">Mic</span>
         </button>
@@ -108,7 +109,7 @@
         <div class="places-pane" data-ppane="places">
           <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
             <button id="open-place-studio-btn" class="pastel-pill-btn" style="flex:1;" type="button">&#127959; Design Place (3D Studio)</button>
-            <button id="upload-rblx-place-btn" class="chip-btn active" style="padding:8px 12px;" type="button" title="Supports .rblx, .rbx, .rbxl, .rbxlx, .rbxm, .rbxmx (max 100 MB)">&#127918; Upload .rblx / .rbx (100MB)</button>
+            <button id="upload-rblx-place-btn" class="chip-btn active" style="padding:8px 12px;" type="button" title="Supports .rblx, .rbx, .rbxl, .rbxlx, .rbxm, .rbxmx (max 1000 MB)">&#127918; Upload .rblx / .rbx (1000MB)</button>
             <input id="upload-rblx-place-file" type="file" accept=".rblx,.rbx,.rbxl,.rbxlx,.rbxm,.rbxmx,.xml" class="hidden" />
           </div>
           <input id="place-search-input" class="name-input" type="text" placeholder="Search river, cairo, city, beach..." autocomplete="off" />
@@ -442,8 +443,8 @@
           <h3>Input, Controller &amp; Mobile Touch</h3>
           <button id="toggle-mobile-btn" class="chip-btn" type="button">&#128241; Toggle Touch Controls</button>
           <p class="tiny-note" style="margin-top:8px;">
-            Walk: <kbd>WASD</kbd> / Left Stick &bull; Look: Right Stick &bull; Jump: <kbd>Space</kbd> / <kbd>A</kbd> &bull; Sprint: <kbd>Shift</kbd> / <kbd>LT</kbd><br />
-            Interact: <kbd>E</kbd> / <kbd>X</kbd> &bull; Pose: <kbd>Y</kbd> &bull; Snapshot: <kbd>P</kbd> / <kbd>Start</kbd> &bull; Chat: <kbd>/</kbd>
+            Walk: <kbd>WASD</kbd> / Left Stick &bull; Look: Right Stick &bull; Jump / Fly Up: <kbd>Space</kbd> / <kbd>A</kbd> &bull; Sprint: <kbd>Shift</kbd> / <kbd>LT</kbd><br />
+            Fly (Wings): <kbd>F</kbd> &bull; Fly Down: <kbd>C</kbd> / <kbd>Q</kbd> / <kbd>B</kbd> &bull; Interact: <kbd>E</kbd> / <kbd>X</kbd> &bull; Pose: <kbd>Y</kbd> &bull; Snapshot: <kbd>P</kbd> / <kbd>Start</kbd> &bull; Chat: <kbd>/</kbd>
           </p>
         </section>
       </div>
@@ -516,6 +517,8 @@
     <div id="mobile-controls" class="mobile-controls hidden">
       <div id="touch-joystick" class="touch-joystick"><div id="joystick-knob" class="joystick-knob"></div></div>
       <div class="touch-actions">
+        <button id="touch-fly-btn" class="touch-circle-btn secondary" type="button">&#129725; Fly</button>
+        <button id="touch-flydown-btn" class="touch-circle-btn secondary hidden" type="button">&#11015; Down</button>
         <button id="touch-sit-btn" class="touch-circle-btn secondary" type="button">Act / E</button>
         <button id="touch-pose-btn" class="touch-circle-btn secondary" type="button">Pose</button>
         <button id="touch-sprint-btn" class="touch-circle-btn secondary" type="button">Run</button>

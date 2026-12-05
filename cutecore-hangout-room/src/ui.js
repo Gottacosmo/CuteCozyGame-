@@ -1064,7 +1064,7 @@ export function setupUI({
     const file = e.target.files && e.target.files[0];
     if (!file) return;
     if (file.size > MAX_ROBLOX_UPLOAD_BYTES) {
-      showToast('Roblox place file must be 100 MB or smaller!', 3800);
+      showToast('Roblox place file must be 1000 MB or smaller!', 3800);
       rblxPlaceInput.value = '';
       return;
     }

@@ -706,11 +706,14 @@ export class RobloxAvatar {
       customPantsUrl: null,
       expression: 'kawaii',
       accessories: ['catEars', 'pinkBow'],
+      isFlying: false,
     };
 
     this._buildSeq = 0;
     this.activeEmote = null;
     this.emoteTimer = 0;
+    this.isFlying = false;
+    this.flyingMove = false;
 
     this._customShirtImg = null;
     this._customMadeImages = {
@@ -830,6 +833,7 @@ export class RobloxAvatar {
           this.rig = objRig;
           this.root.add(objRig.bodyRoot);
           this._attachHeldProp();
+          this._syncWings();
           this._attachNameSprite((objRig.height || 1.85) + 0.42);
           this.root.rotation.y = this.facingAngle;
         })
@@ -1242,9 +1246,101 @@ export class RobloxAvatar {
     bodyRoot.add(this.rig.rightLeg);
 
     // Floating Nameplate & Chat Bubble Sprite
+    this._syncWings();
     this._attachNameSprite(2.15 * hScale + (hdScale - 1) * 0.4);
 
     this.root.rotation.y = this.facingAngle;
+  }
+
+  setFlying(enabled) {
+    const next = Boolean(enabled);
+    if (this.isFlying === next) return;
+    this.isFlying = next;
+    this.state.isFlying = next;
+    if (next) {
+      if (this.seatedOn) this.standUp();
+      this.isGrounded = false;
+      this.velocityY = 0;
+      if (this.root.position.y < 0.35) this.root.position.y += 0.35;
+    }
+    this._syncWings();
+  }
+
+  _syncWings() {
+    if (!this.rig || !this.rig.torsoGroup) return;
+    if (this.rig.wingsRoot && this.rig.wingsRoot.parent) {
+      this.rig.wingsRoot.parent.remove(this.rig.wingsRoot);
+    }
+    this.rig.wingsRoot = null;
+    this.rig.leftWing = null;
+    this.rig.rightWing = null;
+
+    if (!this.isFlying && !this.state.isFlying && this.remoteAnim !== 'fly') return;
+
+    const wingsRoot = new THREE.Group();
+    const mountY = this.rig.isObjRig ? 1.24 * ((this.rig.height || 1.85) / 1.85) : 0.14;
+    const mountZ = this.rig.isObjRig ? -0.18 : -0.22;
+    wingsRoot.position.set(0, mountY, mountZ);
+
+    const outerMat = new THREE.MeshStandardMaterial({
+      color: '#fff6fb',
+      emissive: '#ffb8df',
+      emissiveIntensity: 0.45,
+      roughness: 0.28,
+      metalness: 0.08,
+    });
+    const tipMat = new THREE.MeshStandardMaterial({
+      color: '#ff96ce',
+      emissive: '#ff5eb8',
+      emissiveIntensity: 0.55,
+      roughness: 0.25,
+    });
+    const trimMat = new THREE.MeshStandardMaterial({
+      color: '#ffe29a',
+      emissive: '#ffba42',
+      emissiveIntensity: 0.4,
+      metalness: 0.45,
+      roughness: 0.25,
+    });
+
+    const buildWingSide = (sideSign) => {
+      const pivot = new THREE.Group();
+      pivot.position.set(sideSign * 0.11, 0.04, 0);
+
+      // Gold shoulder spine bar
+      const spine = new THREE.Mesh(new RoundedBoxGeometry(0.76, 0.06, 0.06, 2, 0.02), trimMat);
+      spine.position.set(sideSign * 0.36, 0.16, -0.02);
+      spine.rotation.z = sideSign * 0.28;
+      pivot.add(spine);
+
+      // 4 layered sculpted feathers fanning downward
+      const specs = [
+        { len: 0.96, h: 0.19, y: 0.16, rot: 0.24, mat: outerMat },
+        { len: 0.84, h: 0.17, y: 0.01, rot: 0.06, mat: tipMat },
+        { len: 0.68, h: 0.15, y: -0.14, rot: -0.14, mat: outerMat },
+        { len: 0.50, h: 0.13, y: -0.27, rot: -0.34, mat: tipMat },
+      ];
+      specs.forEach((f, idx) => {
+        const blade = new THREE.Mesh(
+          new RoundedBoxGeometry(f.len, f.h, 0.045, 2, 0.02),
+          f.mat
+        );
+        blade.position.set(sideSign * (f.len * 0.52 + 0.04), f.y, -idx * 0.012);
+        blade.rotation.z = sideSign * f.rot;
+        blade.castShadow = true;
+        pivot.add(blade);
+      });
+
+      return pivot;
+    };
+
+    const leftWing = buildWingSide(-1);
+    const rightWing = buildWingSide(1);
+    wingsRoot.add(leftWing, rightWing);
+    this.rig.torsoGroup.add(wingsRoot);
+    this.rig.wingsRoot = wingsRoot;
+    this.rig.leftWing = leftWing;
+    this.rig.rightWing = rightWing;
   }
 
   _refreshNameplate() {
@@ -1482,6 +1578,7 @@ export class RobloxAvatar {
     } else {
       this._customShirtImg = null;
     }
+    if (data.isFlying !== undefined) this.isFlying = Boolean(data.isFlying);
     if (
       data.customShirtFrontUrl ||
       data.customShirtBackUrl ||
@@ -1610,7 +1707,38 @@ export class RobloxAvatar {
       roomData.isIceZone(this.root.position.x, this.root.position.z)
     );
 
-    if (isMovingInput) {
+    this.flyingMove = isMovingInput || Boolean(input.jump) || Boolean(input.flyDown);
+
+    if (this.isFlying) {
+      if (isMovingInput) {
+        const mag = Math.min(1, rawMag);
+        moveVec.normalize();
+        const sin = Math.sin(cameraYaw);
+        const cos = Math.cos(cameraYaw);
+        const worldX = moveVec.x * cos + moveVec.y * sin;
+        const worldZ = -moveVec.x * sin + moveVec.y * cos;
+        const flySpeed = (input.sprint ? 13.5 : 8.2) * mag;
+        this.root.position.x += worldX * flySpeed * dt;
+        this.root.position.z += worldZ * flySpeed * dt;
+
+        const targetYaw = Math.atan2(worldX, worldZ);
+        let diff = targetYaw - this.facingAngle;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        this.facingAngle += diff * Math.min(1, dt * 12);
+        this.root.rotation.y = this.facingAngle;
+        this.walkTime += dt * 10;
+      }
+      const liftDir = (input.jump ? 1 : 0) - (input.flyDown ? 1 : 0);
+      this.root.position.y += liftDir * 6.8 * dt;
+      const baseFloor = roomData.groundHeightAt
+        ? roomData.groundHeightAt(this.root.position.x, this.root.position.z)
+        : 0;
+      const minFlyY = roomData.isObby ? -3 : baseFloor;
+      this.root.position.y = THREE.MathUtils.clamp(this.root.position.y, minFlyY, 58);
+      this.velocityY = 0;
+      this.isGrounded = false;
+    } else if (isMovingInput) {
       const mag = Math.min(1, rawMag);
       moveVec.normalize();
       const sin = Math.sin(cameraYaw);
@@ -1649,7 +1777,7 @@ export class RobloxAvatar {
       this._glideVel.set(0, 0);
     }
 
-    if (input.jump && this.isGrounded) {
+    if (!this.isFlying && input.jump && this.isGrounded) {
       this.velocityY = roomData.isObby ? 7.2 : 5.9;
       this.isGrounded = false;
       if (obbyCallbacks && obbyCallbacks.onJump) obbyCallbacks.onJump();
@@ -1657,7 +1785,9 @@ export class RobloxAvatar {
 
     const gravScale = roomData.gravityScale || 1.0;
 
-    if (roomData.isObby && Array.isArray(roomData.platforms)) {
+    if (this.isFlying) {
+      // Gravity suspended in Flight Mode; check checkpoints/hazards if landing gently
+    } else if (roomData.isObby && Array.isArray(roomData.platforms)) {
       const prevY = this.root.position.y;
       this.velocityY -= 17.5 * gravScale * dt;
       const nextY = prevY + this.velocityY * dt;
@@ -1854,6 +1984,7 @@ export class RobloxAvatar {
     }
 
     if (this.emoteTimer > 0 && this.activeEmote) this.currentAnim = this.activeEmote;
+    else if (this.isFlying) this.currentAnim = 'fly';
     else if (this.poseTimer > 0) this.currentAnim = 'pose';
     else if (!this.isGrounded) this.currentAnim = 'jump';
     else if (isMovingInput) this.currentAnim = input.sprint ? 'run' : 'walk';
@@ -1866,6 +1997,11 @@ export class RobloxAvatar {
     if (this.chatText && performance.now() > this.chatExpiresAt) {
       this.chatText = '';
       this._refreshNameplate();
+    }
+
+    const shouldHaveWings = this.isFlying || this.state.isFlying || this.remoteAnim === 'fly';
+    if (shouldHaveWings !== Boolean(this.rig && this.rig.wingsRoot)) {
+      this._syncWings();
     }
 
     this.root.position.lerp(this.remoteTargetPos, Math.min(1, dt * 12));
@@ -1885,6 +2021,28 @@ export class RobloxAvatar {
   _animateByName(dt, anim) {
     this.idleTime += dt;
     if (!this.rig || !this.rig.bodyRoot) return;
+
+    if (this.rig.leftWing && this.rig.rightWing) {
+      const freq = this.flyingMove || anim === 'fly' ? 10.5 : 6.2;
+      const flap = Math.sin(this.idleTime * freq) * 0.56 + 0.34;
+      this.rig.leftWing.rotation.y = flap;
+      this.rig.rightWing.rotation.y = -flap;
+      this.rig.leftWing.rotation.z = flap * 0.2;
+      this.rig.rightWing.rotation.z = -flap * 0.2;
+    }
+
+    if (anim === 'fly') {
+      this.rig.bodyRoot.rotation.x = this.flyingMove ? 0.22 : 0.06;
+      this.rig.bodyRoot.position.y = Math.sin(this.idleTime * 3.4) * 0.09;
+      this.rig.leftArm.rotation.x = -0.3;
+      this.rig.rightArm.rotation.x = -0.3;
+      this.rig.leftArm.rotation.z = -0.32;
+      this.rig.rightArm.rotation.z = 0.32;
+      this.rig.leftLeg.rotation.x = 0.25 + Math.sin(this.idleTime * 3.4) * 0.08;
+      this.rig.rightLeg.rotation.x = 0.36 - Math.sin(this.idleTime * 3.4) * 0.08;
+      this.rig.head.rotation.z = Math.sin(this.idleTime * 2.0) * 0.04;
+      return;
+    }
 
     if (anim === 'spin') {
       this.rig.bodyRoot.rotation.x = 0;

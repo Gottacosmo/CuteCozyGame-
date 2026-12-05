@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export const MAX_ROBLOX_UPLOAD_BYTES = 100 * 1024 * 1024;
+export const MAX_ROBLOX_UPLOAD_BYTES = 1000 * 1024 * 1024;
 const ROBLOX_SCALE = 0.36; // ~5.1 stud Roblox character -> 1.85m CozyVerse character
 
 const BRICK_COLORS = {
@@ -558,7 +558,7 @@ function buildImportedSpecFromTree(instances, filename) {
 
 export async function parseRobloxUpload(file) {
   if (file && file.size > MAX_ROBLOX_UPLOAD_BYTES) {
-    throw new Error('Roblox file exceeds the 100 MB upload limit!');
+    throw new Error('Roblox file exceeds the 1000 MB upload limit!');
   }
   const buf = await file.arrayBuffer();
   const bytes = new Uint8Array(buf);

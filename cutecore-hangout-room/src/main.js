@@ -302,6 +302,7 @@ function applyRestoredAccount(acc) {
     ui.refreshAvatarUI();
     ui.setAccountState(acc);
   }
+  syncFlyUI();
   if (multiplayer) {
     multiplayer.sendAuthBind(accountClient.token);
     multiplayer.sendAvatarUpdate();
@@ -636,12 +637,13 @@ const input = {
   right: false,
   sprint: false,
   jump: false,
+  flyDown: false,
   analogX: 0,
   analogY: 0,
 };
 
 // Gamepad / Controller Support (Xbox, PlayStation, Switch Pro, USB/Bluetooth)
-const gpInput = { analogX: 0, analogY: 0, jump: false, sprint: false };
+const gpInput = { analogX: 0, analogY: 0, jump: false, flyDown: false, sprint: false };
 const gpPrevButtons = new Map();
 const _gpOffset = new THREE.Vector3();
 const _gpSpherical = new THREE.Spherical();
@@ -653,6 +655,7 @@ window.addEventListener('gamepaddisconnected', () => {
   gpInput.analogX = 0;
   gpInput.analogY = 0;
   gpInput.jump = false;
+  gpInput.flyDown = false;
   gpInput.sprint = false;
   ui?.showToast('🎮 Controller disconnected.', 2200);
 });
@@ -661,6 +664,7 @@ function pollGamepad(dt, inStudio) {
   gpInput.analogX = 0;
   gpInput.analogY = 0;
   gpInput.jump = false;
+  gpInput.flyDown = false;
   gpInput.sprint = false;
 
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
@@ -700,6 +704,7 @@ function pollGamepad(dt, inStudio) {
 
   const aPressed = Boolean(gp.buttons[0]?.pressed);
   gpInput.jump = aPressed;
+  gpInput.flyDown = Boolean(gp.buttons[1]?.pressed && character.isFlying);
   if (aPressed && character.seatedOn) character.standUp();
   if (wasPressed(1) && character.seatedOn) character.standUp();
   if (wasPressed(2)) triggerPrimaryAction(); // X / Square -> Interact
@@ -727,6 +732,34 @@ const touchJumpBtn = document.getElementById('touch-jump-btn');
 const touchSprintBtn = document.getElementById('touch-sprint-btn');
 const touchSitBtn = document.getElementById('touch-sit-btn');
 const touchPoseBtn = document.getElementById('touch-pose-btn');
+const flyToggleBtn = document.getElementById('fly-toggle-btn');
+const touchFlyBtn = document.getElementById('touch-fly-btn');
+const touchFlyDownBtn = document.getElementById('touch-flydown-btn');
+
+function syncFlyUI() {
+  const flying = Boolean(character?.isFlying);
+  flyToggleBtn?.classList.toggle('active', flying);
+  touchFlyBtn?.classList.toggle('active', flying);
+  touchFlyDownBtn?.classList.toggle('hidden', !flying);
+  if (touchJumpBtn) {
+    touchJumpBtn.innerHTML = flying ? '&#11014; Up' : '&#11014; Jump';
+  }
+}
+
+function toggleFly(forceState) {
+  const next = typeof forceState === 'boolean' ? forceState : !character.isFlying;
+  character.setFlying(next);
+  if (!character.isFlying) input.flyDown = false;
+  syncFlyUI();
+  if (multiplayer) multiplayer.sendAvatarUpdate();
+  musicPlayer?.playSfx('pop');
+  ui?.showToast(
+    character.isFlying
+      ? '🪽 Wings equipped! Space / A to ascend • C / Q / B to descend'
+      : '🪽 Landed & tucked wings.',
+    2800
+  );
+}
 
 let mobileControlsOn =
   window.matchMedia('(pointer: coarse)').matches ||
@@ -895,6 +928,25 @@ touchPoseBtn.addEventListener('click', (e) => {
   character.triggerPose();
 });
 
+flyToggleBtn?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  toggleFly();
+});
+
+touchFlyBtn?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  toggleFly();
+});
+
+touchFlyDownBtn?.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  if (character.isFlying) input.flyDown = true;
+});
+touchFlyDownBtn?.addEventListener('pointerup', () => { input.flyDown = false; });
+touchFlyDownBtn?.addEventListener('pointercancel', () => { input.flyDown = false; });
+syncFlyUI();
+
 function takeSnapshot() {
   character.triggerPose();
   window.setTimeout(() => {
@@ -933,6 +985,14 @@ window.addEventListener('keydown', (e) => {
       input.jump = true;
       if (character.seatedOn) character.standUp();
       e.preventDefault();
+      break;
+    case 'KeyF':
+      toggleFly();
+      break;
+    case 'KeyC':
+    case 'KeyQ':
+    case 'ControlLeft':
+      if (character.isFlying) input.flyDown = true;
       break;
     case 'KeyE':
       triggerPrimaryAction();
@@ -978,6 +1038,11 @@ window.addEventListener('keyup', (e) => {
       break;
     case 'Space':
       input.jump = false;
+      break;
+    case 'KeyC':
+    case 'KeyQ':
+    case 'ControlLeft':
+      input.flyDown = false;
       break;
   }
 });
@@ -1067,6 +1132,7 @@ function animate() {
       right: input.right,
       sprint: input.sprint || gpInput.sprint,
       jump: input.jump || gpInput.jump,
+      flyDown: input.flyDown || gpInput.flyDown,
       analogX: Math.abs(gpInput.analogX) > 0.14 ? gpInput.analogX : input.analogX,
       analogY: Math.abs(gpInput.analogY) > 0.14 ? gpInput.analogY : input.analogY,
     };
@@ -1097,7 +1163,7 @@ function animate() {
     camera.position.y = THREE.MathUtils.clamp(
       camera.position.y,
       roomData.isObby ? -4 : 0.6,
-      roomData.isObby || roomData.isOutdoor ? 28 : 5.85
+      character.isFlying ? 72 : (roomData.isObby || roomData.isOutdoor ? 28 : 5.85)
     );
   }
 
