@@ -608,6 +608,19 @@ export class DreamyMusicPlayer {
       this._playBellNote(880, now, 0.14, 0.08, 'sine');
     } else if (type === 'miss') {
       this._playBellNote(220, now, 0.22, 0.08, 'triangle');
+    } else if (type === 'horn') {
+      [349.23, 440.0].forEach((freq) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.06, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+        osc.start(now);
+        osc.stop(now + 0.26);
+      });
     }
   }
 

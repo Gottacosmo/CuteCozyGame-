@@ -6,6 +6,9 @@ import { pbrMat, makeRealisticWaterMaterial } from './realisticMaterials.js';
 import { addRealisticObjectsSuite } from './placeProps.js';
 import { addExtraWorldThings } from './worldFeatures.js';
 import { buildNeighborhoodWorld } from './neighborhoodBuilder.js';
+import { buildPlaceTerrain, buildPlaceBackdrop, getBiomeTerrainHeight } from './terrainAndBackdrop.js';
+
+let _currentTerrainYAt = () => 0;
 
 function createLobbyTileTexture() {
   const c = document.createElement('canvas');
@@ -267,7 +270,7 @@ function addGrassAndFlowers(parent, count, radiusMin, radiusMax, grassColor = '#
     if (Math.abs(x) < 4.5 && Math.abs(z - 7) < 4.5) continue;
 
     const cluster = new THREE.Group();
-    cluster.position.set(x, 0, z);
+    cluster.position.set(x, _currentTerrainYAt(x, z), z);
     for (let b = 0; b < 3; b++) {
       const blade = new THREE.Mesh(grassGeo, grassM);
       blade.position.set((b - 1) * 0.14, 0.2, (b % 2) * 0.1);
@@ -290,7 +293,7 @@ function addGrassAndFlowers(parent, count, radiusMin, radiusMax, grassColor = '#
 
 function addTree(parent, x, z, style = 'sakura', colliders = null) {
   const g = new THREE.Group();
-  g.position.set(x, 0, z);
+  g.position.set(x, _currentTerrainYAt(x, z), z);
   const barkMat = pbrMat('bark', style === 'palm' ? '#8c623d' : '#664636', { roughness: 0.88, repX: 1, repY: 3 });
 
   if (style === 'palm') {
@@ -382,7 +385,7 @@ function addTree(parent, x, z, style = 'sakura', colliders = null) {
 
 function addLampPost(parent, x, z, glowColor = '#ffe4a8') {
   const g = new THREE.Group();
-  g.position.set(x, 0, z);
+  g.position.set(x, _currentTerrainYAt(x, z), z);
   const ironMat = pbrMat('metal', '#292d36', { roughness: 0.34, metalness: 0.78, repX: 1, repY: 1 });
   const base = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 0.5, 10), ironMat);
   base.position.y = 0.25;
@@ -1247,7 +1250,7 @@ function addBiomeRichEnrichment(parent, place, { seats, colliders, platforms, ac
     if (!isSafe(lx, lz, 1.2)) continue;
     addLampPost(parent, lx, lz, place.wallAccent || '#ffe4a8');
     const baseRing = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 0.22, 10), mat(place.pathColor || '#d8d2cb', 0.6));
-    baseRing.position.set(lx, 0.11, lz);
+    baseRing.position.set(lx, _currentTerrainYAt(lx, lz) + 0.11, lz);
     parent.add(baseRing);
     lampsPlaced++;
   }
@@ -1270,7 +1273,7 @@ function addBiomeRichEnrichment(parent, place, { seats, colliders, platforms, ac
     if (!isSafe(px, pz, 1.15)) continue;
 
     const pGroup = new THREE.Group();
-    pGroup.position.set(px, 0, pz);
+    pGroup.position.set(px, _currentTerrainYAt(px, pz), pz);
     const col = propColors[i % propColors.length];
 
     if (i % 4 === 0) {
@@ -1408,18 +1411,26 @@ export function buildOutdoorPlace(scene, placeId) {
 
   const seats = [];
   const colliders = [];
+  const boxColliders = [];
   const platforms = [];
   const fishingSpots = [];
   const groceryZones = [];
   const apartmentZones = [];
   const actionZones = [];
+  const vehicles = [];
   const animatedObjects = [];
   let waterMesh = null;
   let customBounds = null;
   let gravityScale = 1.0;
   let isIceZoneFn = null;
 
-  const SIZE = 84;
+  const terrainYAt = (x, z) =>
+    place.id === 'lobby' && Math.max(Math.abs(x), Math.abs(z)) <= 32
+      ? 0
+      : getBiomeTerrainHeight(place, x, z);
+  _currentTerrainYAt = terrainYAt;
+
+  const SIZE = 96;
   const HALF = SIZE / 2;
 
   const groundKind =
@@ -1429,14 +1440,9 @@ export function buildOutdoorPlace(scene, placeId) {
     : ['gothic_manor', 'space_outpost', 'winter_rink', 'nordic_pine'].includes(place.id) ? 'stone'
     : 'grass';
 
-  // Vast Photorealistic PBR Biome Ground
-  const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(SIZE * 2.2, SIZE * 2.2),
-    pbrMat(groundKind, place.groundColor, { repX: 28, repY: 28 })
-  );
-  ground.rotation.x = -Math.PI / 2;
-  ground.receiveShadow = true;
-  group.add(ground);
+  // Sculpted 3D Biome Terrain + Slope/Elevation Vertex Shading + Distant 3D Horizon Panorama
+  buildPlaceTerrain(group, place, groundKind);
+  buildPlaceBackdrop(group, place, animatedObjects);
 
   // Tactile PBR Stone / Asphalt Path Builder
   const addPath = (x, z, w, d, col = place.pathColor) => {
@@ -1452,8 +1458,6 @@ export function buildOutdoorPlace(scene, placeId) {
 
   switch (place.id) {
     case 'lobby': {
-      // Lower outer meadow ground cleanly below the courtyard slab so zero Z-fighting can occur
-      ground.position.y = -0.18;
       customBounds = { minX: -30.5, maxX: 30.5, minZ: -30.5, maxZ: 30.5 };
 
       // House-styled Open-Sky Atrium Floor (top surface flush at y = 0.000)
@@ -1666,10 +1670,12 @@ export function buildOutdoorPlace(scene, placeId) {
       buildNeighborhoodWorld(group, {
         seats,
         colliders,
+        boxColliders,
         platforms,
         groceryZones,
         apartmentZones,
         actionZones,
+        vehicles,
         animatedObjects,
       });
       break;
@@ -2338,6 +2344,8 @@ export function buildOutdoorPlace(scene, placeId) {
     actionZones,
     animatedObjects,
     hasWater: Boolean(waterMesh) && place.id !== 'lobby',
+    vehicles,
+    terrainYAt,
   });
 
   addExtraWorldThings(group, place, {
@@ -2346,6 +2354,8 @@ export function buildOutdoorPlace(scene, placeId) {
     actionZones,
     animatedObjects,
   });
+
+  _currentTerrainYAt = () => 0;
 
   let waterBumpMap = null;
   if (waterMesh && place.id !== 'winter_rink' && place.waterColor) {
@@ -2364,13 +2374,16 @@ export function buildOutdoorPlace(scene, placeId) {
     place,
     seats,
     colliders,
+    boxColliders,
     platforms,
     fishingSpots,
     groceryZones,
     apartmentZones,
     actionZones,
+    vehicles,
     gravityScale,
     isIceZone: isIceZoneFn,
+    groundHeightAt: terrainYAt,
     onBounce: null,
     onBoost: null,
     bounds: customBounds || { minX: -HALF + 2, maxX: HALF - 2, minZ: -HALF + 2, maxZ: HALF - 2 },

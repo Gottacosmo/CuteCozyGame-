@@ -306,7 +306,7 @@ export function setupUI({
     const file = e.target.files && e.target.files[0];
     if (!file) return;
     if (file.size > MAX_AVATAR_OBJ_BYTES) {
-      showToast('Uploaded .OBJ must be 3 MB or smaller!', 3800);
+      showToast('Uploaded .OBJ must be 10 MB or smaller!', 3800);
       objFileInput.value = '';
       return;
     }
@@ -314,7 +314,7 @@ export function setupUI({
     reader.onload = () => {
       const objText = String(reader.result || '');
       if (objText.length > MAX_AVATAR_OBJ_BYTES) {
-        showToast('Uploaded .OBJ exceeds the 3 MB limit!', 3800);
+        showToast('Uploaded .OBJ exceeds the 10 MB limit!', 3800);
         return;
       }
       character.applyCustomization({

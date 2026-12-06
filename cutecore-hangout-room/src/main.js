@@ -22,6 +22,7 @@ import { buildCustomPlace, STUDIO_SKY_PRESETS, sampleTerrainHeight } from './pla
 import { parseRobloxUpload, buildRobloxPlace } from './robloxImporter.js';
 import { updateSceneEnvironment } from './realisticMaterials.js';
 import { ExtraFeaturesController } from './extraFeatures.js';
+import { VehicleController, buildDrivableCarRig, registerDrivableVehicle } from './vehicles.js';
 
 const canvas = document.getElementById('scene-canvas');
 
@@ -268,6 +269,7 @@ const localPet = new CutePet(scene, { species: 'bunny', color: '#ffc2df', name: 
 localPet.root.position.set(-0.8, 0, 6.8);
 
 const musicPlayer = new DreamyMusicPlayer();
+let vehicleCtrl = null;
 
 // Backpack State (Fishing + Groceries)
 const fishBag = [];
@@ -519,6 +521,43 @@ minigames = new MinigamesManager({
 });
 ui.renderBag({ fishBag, groceryBag });
 
+vehicleCtrl = new VehicleController({
+  character,
+  musicPlayer,
+  ui,
+  camera,
+  controls,
+});
+
+function spawnPlayerCar() {
+  if (!roomData || roomData.isHouse) {
+    ui?.showToast('Head outside to spawn & drive a car!', 2000);
+    return;
+  }
+  if (vehicleCtrl.isDriving()) vehicleCtrl.exitVehicle();
+  const colors = ['#ff5eb8', '#5ec8f2', '#f5cd30', '#4cb87a', '#9a70ff', '#ff705e'];
+  const col = colors[Math.floor(Math.random() * colors.length)];
+  const p = character.root.position;
+  const rotY = character.facingAngle;
+  const cx = THREE.MathUtils.clamp(p.x + Math.sin(rotY) * 3.8, (roomData.bounds?.minX || -42) + 2, (roomData.bounds?.maxX || 42) - 2);
+  const cz = THREE.MathUtils.clamp(p.z + Math.cos(rotY) * 3.8, (roomData.bounds?.minZ || -42) + 2, (roomData.bounds?.maxZ || 42) - 2);
+  const gy = roomData.groundHeightAt ? roomData.groundHeightAt(cx, cz) : 0;
+  const rig = buildDrivableCarRig({ color: col, label: 'Custom Cruiser', isSport: Math.random() > 0.5 });
+  roomData.group.add(rig.group);
+  const collider = { x: cx, z: cz, radius: 1.95 };
+  roomData.colliders.push(collider);
+  const veh = registerDrivableVehicle(roomData, rig, { x: cx, z: cz, rotY, collider, baseY: gy });
+  vehicleCtrl.enterVehicle(veh);
+}
+
+document.getElementById('spawn-car-btn')?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  spawnPlayerCar();
+});
+document.getElementById('vehicle-horn-btn')?.addEventListener('click', () => vehicleCtrl?.honkHorn());
+document.getElementById('vehicle-lights-btn')?.addEventListener('click', () => vehicleCtrl?.toggleHeadlights());
+document.getElementById('vehicle-exit-btn')?.addEventListener('click', () => vehicleCtrl?.exitVehicle());
+
 let obbyCheckpoint = 0;
 let obbyStartTime = performance.now();
 let obbyFinishSec = null;
@@ -610,6 +649,7 @@ multiplayer = new MultiplayerClient({
   onServersUpdated: (servers, currentRoomId) => ui.setServersList(servers, currentRoomId),
   onJoinError: (msg) => ui.showToast(msg, 3800),
   onRoomChanged: ({ roomId, serverInfo, house, isOwner }) => {
+    vehicleCtrl?.exitVehicle();
     stopFishing();
     character.standUp();
     roomData.dispose();
@@ -928,6 +968,10 @@ function findNearestSeat(maxDist = 1.9) {
 }
 
 function handleWorldAction(zone) {
+  if (zone.kind === 'drive_vehicle' && zone.vehicleRef) {
+    vehicleCtrl?.enterVehicle(zone.vehicleRef);
+    return;
+  }
   const now = performance.now();
   const cooldownMs = (zone.cooldownSec || 4) * 1000;
   const elapsedSince = now - (zone.lastUsedAt || -999999);
@@ -956,6 +1000,10 @@ function handleWorldAction(zone) {
 }
 
 function triggerPrimaryAction() {
+  if (vehicleCtrl?.isDriving()) {
+    vehicleCtrl.exitVehicle();
+    return;
+  }
   if (character.seatedOn) {
     character.standUp();
     return;
@@ -1025,6 +1073,7 @@ character.setChatFilterFn((t) => filterChatText(t, ui.isModerationEnabled()));
 
 window.addEventListener('keydown', (e) => {
   if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+  if (placeStudio && placeStudio.isOpen()) return;
 
   switch (e.code) {
     case 'KeyW':
@@ -1048,9 +1097,19 @@ window.addEventListener('keydown', (e) => {
       input.sprint = true;
       break;
     case 'Space':
-      input.jump = true;
-      if (character.seatedOn) character.standUp();
+      if (vehicleCtrl?.isDriving()) {
+        vehicleCtrl.exitVehicle();
+      } else {
+        input.jump = true;
+        if (character.seatedOn) character.standUp();
+      }
       e.preventDefault();
+      break;
+    case 'KeyH':
+      if (vehicleCtrl?.isDriving()) vehicleCtrl.honkHorn();
+      break;
+    case 'KeyL':
+      if (vehicleCtrl?.isDriving()) vehicleCtrl.toggleHeadlights();
       break;
     case 'KeyF':
       toggleFly();
@@ -1203,7 +1262,11 @@ function animate() {
       analogY: Math.abs(gpInput.analogY) > 0.14 ? gpInput.analogY : input.analogY,
     };
     prevCharPos.copy(character.root.position);
-    character.update(dt, frameInput, cameraYaw, roomData, roomData.isObby ? obbyCallbacks : null);
+    if (vehicleCtrl && vehicleCtrl.isDriving()) {
+      vehicleCtrl.update(dt, frameInput, roomData);
+    } else {
+      character.update(dt, frameInput, cameraYaw, roomData, roomData.isObby ? obbyCallbacks : null);
+    }
     localPet.update(dt, character.root.position, character.facingAngle);
     multiplayer.update(dt);
 
@@ -1226,10 +1289,11 @@ function animate() {
 
     camera.position.x = THREE.MathUtils.clamp(camera.position.x, roomData.bounds.minX, roomData.bounds.maxX);
     camera.position.z = THREE.MathUtils.clamp(camera.position.z, roomData.bounds.minZ, roomData.bounds.maxZ);
+    const camFloor = roomData.groundHeightAt ? roomData.groundHeightAt(camera.position.x, camera.position.z) + 0.65 : 0.6;
     camera.position.y = THREE.MathUtils.clamp(
       camera.position.y,
-      roomData.isObby ? -4 : 0.6,
-      character.isFlying ? 72 : (roomData.isObby || roomData.isOutdoor ? 28 : 5.85)
+      roomData.isObby ? -4 : camFloor,
+      character.isFlying ? 72 : (roomData.isObby || roomData.isOutdoor ? 42 : 5.85)
     );
   }
 
@@ -1248,6 +1312,7 @@ function animate() {
   extraFeatures.update(dt, elapsed);
 
   if (inStudio) {
+    placeStudio.update?.(dt, elapsed);
     ui.setInteractionPrompt(false);
     composer.render();
     return;
@@ -1259,7 +1324,9 @@ function animate() {
   }
 
   // Context Prompt
-  if (decorateMode) {
+  if (vehicleCtrl?.isDriving()) {
+    ui.setInteractionPrompt(false);
+  } else if (decorateMode) {
     ui.setInteractionPrompt(true, 'Click / R', selectedFurnitureUid ? 'Click floor to move • R to Rotate' : 'Click furniture to select');
   } else if (character.seatedOn) {
     ui.setInteractionPrompt(true, 'E', `Stand Up from ${character.seatedOn.label}`);
@@ -1342,11 +1409,19 @@ placeStudio = setupPlaceStudio({
   setRoomData: (rd) => { roomData = rd; },
   applySkyPreset,
   onEnterStudio: () => {
+    vehicleCtrl?.exitVehicle();
     stopFishing();
+    input.forward = false;
+    input.backward = false;
+    input.left = false;
+    input.right = false;
+    input.jump = false;
+    input.sprint = false;
+    input.flyDown = false;
     character.standUp();
     character.root.visible = false;
     localPet.root.visible = false;
-    controls.maxDistance = 80;
+    controls.maxDistance = 120;
     ui.closeAllPanels();
     ui.setObbyHudVisible(false);
   },

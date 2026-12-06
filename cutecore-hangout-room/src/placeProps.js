@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { pbrMat, makeRealisticWaterMaterial } from './realisticMaterials.js';
+import { buildDrivableCarRig, registerDrivableVehicle } from './vehicles.js';
+import { getBiomeTerrainHeight } from './terrainAndBackdrop.js';
 
 function gMat(color, intensity = 1.4) {
   return new THREE.MeshStandardMaterial({
@@ -11,100 +13,20 @@ function gMat(color, intensity = 1.4) {
   });
 }
 
-/** Clearcoat PBR Sedan / City Car with tinted glass, mirrors, headlights & alloy wheels */
-export function addRealisticSedanCar(parent, colliders, actionZones, { x, z, rotY = 0, color = '#d6456b', label = 'City Coupe' }) {
-  const g = new THREE.Group();
-  g.position.set(x, 0, z);
-  g.rotation.y = rotY;
-
-  const paintMat = new THREE.MeshPhysicalMaterial({
-    color,
-    roughness: 0.16,
-    metalness: 0.52,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.06,
-    envMapIntensity: 1.4,
-  });
-  const glassMat = new THREE.MeshPhysicalMaterial({
-    color: '#1b2638',
-    roughness: 0.06,
-    metalness: 0.15,
-    clearcoat: 1.0,
-    transparent: true,
-    opacity: 0.78,
-    envMapIntensity: 1.6,
-  });
-  const chromeMat = pbrMat('metal', '#e4e8ee', { roughness: 0.18, metalness: 0.88, repX: 1, repY: 1 });
-  const tireMat = pbrMat('asphalt', '#1d1f24', { roughness: 0.88, metalness: 0.04, repX: 1, repY: 1 });
-
-  const chassis = new THREE.Mesh(new RoundedBoxGeometry(1.95, 0.56, 4.35, 3, 0.12), paintMat);
-  chassis.position.y = 0.56;
-  chassis.castShadow = true;
-  chassis.receiveShadow = true;
-  g.add(chassis);
-
-  const cabin = new THREE.Mesh(new RoundedBoxGeometry(1.68, 0.54, 2.25, 3, 0.16), paintMat);
-  cabin.position.set(0, 1.04, -0.15);
-  cabin.castShadow = true;
-  g.add(cabin);
-
-  const windshield = new THREE.Mesh(new RoundedBoxGeometry(1.56, 0.42, 2.32, 2, 0.08), glassMat);
-  windshield.position.set(0, 1.01, -0.15);
-  g.add(windshield);
-
-  const grille = new THREE.Mesh(new RoundedBoxGeometry(1.05, 0.24, 0.08, 2, 0.03), chromeMat);
-  grille.position.set(0, 0.5, 2.18);
-  const bumperF = new THREE.Mesh(new RoundedBoxGeometry(1.92, 0.14, 0.18, 2, 0.04), chromeMat);
-  bumperF.position.set(0, 0.32, 2.15);
-  const bumperB = bumperF.clone();
-  bumperB.position.z = -2.15;
-  g.add(grille, bumperF, bumperB);
-
-  // Headlights & Taillights
-  [-0.68, 0.68].forEach((ox) => {
-    const hl = new THREE.Mesh(new RoundedBoxGeometry(0.32, 0.14, 0.06, 2, 0.02), gMat('#fff6d6', 1.8));
-    hl.position.set(ox, 0.6, 2.17);
-    const tl = new THREE.Mesh(new RoundedBoxGeometry(0.34, 0.14, 0.06, 2, 0.02), gMat('#ff2e4c', 1.6));
-    tl.position.set(ox, 0.62, -2.17);
-    const mir = new THREE.Mesh(new RoundedBoxGeometry(0.18, 0.1, 0.12, 2, 0.03), paintMat);
-    mir.position.set(ox * 1.38, 0.92, 0.68);
-    g.add(hl, tl, mir);
-  });
-
-  // Wheels + Alloy Rims
-  const wheelGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.24, 16);
-  wheelGeo.rotateZ(Math.PI / 2);
-  const rimGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.26, 12);
-  rimGeo.rotateZ(Math.PI / 2);
-  [[-0.92, 1.32], [0.92, 1.32], [-0.92, -1.32], [0.92, -1.32]].forEach(([wx, wz]) => {
-    const wheel = new THREE.Mesh(wheelGeo, tireMat);
-    wheel.position.set(wx, 0.34, wz);
-    wheel.castShadow = true;
-    const rim = new THREE.Mesh(rimGeo, chromeMat);
-    rim.position.set(wx, 0.34, wz);
-    g.add(wheel, rim);
-  });
-
-  parent.add(g);
-  colliders.push({ x, z, radius: 1.95 });
-
-  if (actionZones) {
-    actionZones.push({
-      id: `car-${x.toFixed(1)}-${z.toFixed(1)}`,
-      x,
-      z,
-      radius: 3.1,
-      kind: 'stargaze',
-      label: `🚗 Beep Horn (${label})`,
-      cooldownSec: 6,
-      lastUsedAt: -999999,
-      onTrigger: () => ({
-        toast: `🚗 Beep beep! Admired the ${label} (+1 ★)`,
-        rewardStars: 1,
-        sfx: 'pop',
-      }),
-    });
-  }
+/** Clearcoat PBR Drivable Sedan / Sport Roadster with steering wheels, glass cabin & seats */
+export function addRealisticSedanCar(
+  parent,
+  colliders,
+  actionZones,
+  { x, z, rotY = 0, color = '#d6456b', label = 'City Coupe', vehicles = null, terrainYAt = null, isSport = false }
+) {
+  const rig = buildDrivableCarRig({ color, label, isSport });
+  const baseY = terrainYAt ? terrainYAt(x, z) : 0;
+  parent.add(rig.group);
+  const collider = { x, z, radius: 1.95 };
+  colliders.push(collider);
+  registerDrivableVehicle({ vehicles, actionZones }, rig, { x, z, rotY, collider, baseY });
+  return rig.group;
 }
 
 /** Realistic marble-top Bistro Cafe table set with umbrella, chairs & espresso cups */
@@ -685,9 +607,11 @@ export function addRealisticAmbientLife(parent, animatedObjects, { biomeId, hasW
 export function addRealisticObjectsSuite(
   parent,
   place,
-  { seats, colliders, platforms, actionZones, animatedObjects, hasWater }
+  { seats, colliders, platforms, actionZones, animatedObjects, hasWater = false, vehicles = null, terrainYAt = null }
 ) {
+  if (!place || place.isObby || place.id === 'obby_sky') return;
   const boundLimit = place.id === 'lobby' ? 27.5 : 36.5;
+  const sampleY = terrainYAt || ((qx, qz) => getBiomeTerrainHeight(place, qx, qz));
 
   const isFree = (px, pz, minClear = 2.6) => {
     if (Math.abs(px) > boundLimit || Math.abs(pz) > boundLimit) return false;
@@ -750,20 +674,24 @@ export function addRealisticObjectsSuite(
     }
   }
 
-  // 4. Clearcoat Coupe Car (urban/road places) OR Wooden Rowboat (water places) + Cedar Picnic Table
+  // 4. Drivable Car in Urban AND Scenic Open Worlds (plus Rowboat on water places)
   const isUrban = ['city_market', 'apartments', 'cyberpunk_city', 'paris_cafe', 'skate_park', 'lobby', 'minimalist_plaza'].includes(place.id);
-  if (isUrban) {
-    const carSlot = findSlot([[9.5, 22, -1.57], [-9.5, 22, 1.57], [22, 11, 0], [-22, -15, 0.2], [11, -21, 1.57]], 2.7);
+  if (place.id !== 'neighborhood') {
+    const carSlot = findSlot([[9.5, 22, -1.57], [-9.5, 22, 1.57], [22, 11, 0], [-22, -15, 0.2], [11, -21, 1.57], [16, 18, -0.8]], 2.5);
     if (carSlot) {
       addRealisticSedanCar(parent, colliders, actionZones, {
         x: carSlot[0],
         z: carSlot[1],
         rotY: carSlot[2],
         color: place.wallAccent || '#ff5eb8',
-        label: place.id === 'cyberpunk_city' ? 'Neon GT Coupe' : 'Pastel Roadster',
+        label: place.id === 'cyberpunk_city' ? 'Neon GT Coupe' : isUrban ? 'City Sportster' : `${place.name.split(' ')[0]} Cruiser`,
+        vehicles,
+        terrainYAt: sampleY,
+        isSport: place.id === 'tropical_beach' || place.id === 'vaporwave_pier' || place.id === 'cyberpunk_city',
       });
     }
-  } else if (hasWater) {
+  }
+  if (!isUrban && hasWater) {
     const boatSlot = findSlot([[-14, -10, 0.5], [-19, -15, -0.7], [-12, -16, 1.1]], 0.5);
     if (boatSlot) {
       addRealisticRowboat(parent, animatedObjects, {
@@ -846,12 +774,13 @@ export function addRealisticObjectsSuite(
   });
 
   // 9. 1,000 Batched Instanced Realistic Environmental Objects per Place (in <= 8 GPU draw calls!)
-  add1000InstancedBiomeObjects(parent, place, { colliders });
+  add1000InstancedBiomeObjects(parent, place, { colliders, terrainYAt: sampleY });
 }
 
 export const PLACE_INSTANCED_OBJECT_COUNT = 1000;
 
-export function add1000InstancedBiomeObjects(parent, place, { colliders = [] } = {}) {
+export function add1000InstancedBiomeObjects(parent, place, { colliders = [], terrainYAt = null } = {}) {
+  const sampleY = terrainYAt || ((qx, qz) => getBiomeTerrainHeight(place, qx, qz));
   const isSciFi = ['cyberpunk_city', 'space_outpost', 'vaporwave_pier'].includes(place.id);
   const isDesert = ['cairo_oasis', 'tropical_beach'].includes(place.id);
   const isWinter = ['nordic_pine', 'winter_rink'].includes(place.id);
@@ -912,8 +841,9 @@ export function add1000InstancedBiomeObjects(parent, place, { colliders = [] } =
     pbrMat('foliage', '#ffffff', { roughness: 0.85, repX: 1, repY: 1 }),
     (d, c, i) => {
       const [x, z] = pickSpot(0.2);
+      const y0 = sampleY(x, z);
       const sc = 0.7 + rand() * 0.9;
-      d.position.set(x, 0.24 * sc, z);
+      d.position.set(x, y0 + 0.24 * sc, z);
       d.rotation.set((rand() - 0.5) * 0.22, rand() * Math.PI, (rand() - 0.5) * 0.22);
       d.scale.set(sc, sc, sc);
       c.set(grassPal[i % grassPal.length]);
@@ -928,8 +858,9 @@ export function add1000InstancedBiomeObjects(parent, place, { colliders = [] } =
     new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.45, emissive: isSciFi ? '#442255' : '#000000' }),
     (d, c, i) => {
       const [x, z] = pickSpot(0.2);
+      const y0 = sampleY(x, z);
       const sc = 0.65 + rand() * 0.85;
-      d.position.set(x, 0.28 * sc, z);
+      d.position.set(x, y0 + 0.28 * sc, z);
       d.rotation.set(0, rand() * Math.PI, 0);
       d.scale.set(sc * 1.25, sc * 0.7, sc * 1.25);
       c.set(flPal[i % flPal.length]);
@@ -944,8 +875,9 @@ export function add1000InstancedBiomeObjects(parent, place, { colliders = [] } =
     pbrMat('foliage', '#ffffff', { roughness: 0.78, repX: 1, repY: 1 }),
     (d, c) => {
       const [x, z] = pickSpot(0.5);
+      const y0 = sampleY(x, z);
       const sc = 0.65 + rand() * 0.8;
-      d.position.set(x, 0.34 * sc, z);
+      d.position.set(x, y0 + 0.34 * sc, z);
       d.rotation.set(0, rand() * Math.PI, 0);
       d.scale.set(sc * 1.25, sc * 0.8, sc * 1.15);
       c.set(shrubCol);
@@ -960,8 +892,9 @@ export function add1000InstancedBiomeObjects(parent, place, { colliders = [] } =
     pbrMat('stone', '#ffffff', { roughness: 0.86, repX: 1, repY: 1 }),
     (d, c) => {
       const [x, z] = pickSpot(0.45);
+      const y0 = sampleY(x, z);
       const sc = 0.55 + rand() * 1.15;
-      d.position.set(x, 0.22 * sc, z);
+      d.position.set(x, y0 + 0.22 * sc, z);
       d.rotation.set(rand(), rand(), rand());
       d.scale.set(sc * 1.3, sc * 0.72, sc * 1.1);
       c.set(rockCol);
@@ -975,8 +908,9 @@ export function add1000InstancedBiomeObjects(parent, place, { colliders = [] } =
     pbrMat('cobble', '#ffffff', { roughness: 0.7, repX: 1, repY: 1 }),
     (d, c) => {
       const [x, z] = pickSpot(0.15);
+      const y0 = sampleY(x, z);
       const sc = 0.7 + rand() * 0.7;
-      d.position.set(x, 0.035, z);
+      d.position.set(x, y0 + 0.035, z);
       d.rotation.set(0, rand() * Math.PI, 0);
       d.scale.set(sc, 1, sc * 0.85);
       c.set(place.pathColor || '#d8d2cb');
@@ -990,7 +924,8 @@ export function add1000InstancedBiomeObjects(parent, place, { colliders = [] } =
     pbrMat(isUrban ? 'metal' : 'wood', '#ffffff', { roughness: 0.48, repX: 1, repY: 1 }),
     (d, c) => {
       const [x, z] = pickSpot(0.35);
-      d.position.set(x, 0.42, z);
+      const y0 = sampleY(x, z);
+      d.position.set(x, y0 + 0.42, z);
       d.rotation.set(0, rand() * Math.PI, 0);
       d.scale.set(1, 0.85 + rand() * 0.4, 1);
       c.set(isUrban ? '#444b57' : '#8c5e3c');
@@ -1003,23 +938,24 @@ export function add1000InstancedBiomeObjects(parent, place, { colliders = [] } =
   const treeCoords = [];
   for (let i = 0; i < 50; i++) {
     const a = (i / 50) * Math.PI * 2 + (rand() - 0.5) * 0.08;
-    const r = (place.id === 'neighborhood' ? 56 : 39) + rand() * 11;
+    const r = (place.id === 'neighborhood' ? 58 : 39) + rand() * 14;
     const tx = Math.cos(a) * r;
     const tz = Math.sin(a) * r;
     const sc = 0.85 + rand() * 0.55;
-    treeCoords.push({ x: tx, z: tz, sc });
+    const ty = sampleY(tx, tz);
+    treeCoords.push({ x: tx, y: ty, z: tz, sc });
     if (r < 42) colliders.push({ x: tx, z: tz, radius: 0.65 * sc });
   }
   buildBatch(50, new THREE.CylinderGeometry(0.2, 0.34, 2.8, 8), trunkMat, (d, c, i) => {
     const t = treeCoords[i];
-    d.position.set(t.x, 1.4 * t.sc, t.z);
+    d.position.set(t.x, t.y + 1.4 * t.sc, t.z);
     d.rotation.set(0, rand() * Math.PI, 0);
     d.scale.set(t.sc, t.sc, t.sc);
     c.set('#ffffff');
   });
   buildBatch(50, new THREE.DodecahedronGeometry(1.75, 1), leafMat, (d, c, i) => {
     const t = treeCoords[i];
-    d.position.set(t.x, 3.55 * t.sc, t.z);
+    d.position.set(t.x, t.y + 3.55 * t.sc, t.z);
     d.rotation.set(rand() * 0.4, rand() * Math.PI, rand() * 0.4);
     d.scale.set(t.sc * 1.12, t.sc * 0.9, t.sc * 1.12);
     c.set(

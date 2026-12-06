@@ -1,11 +1,14 @@
 import * as THREE from 'three';
+import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import {
   STUDIO_SKY_PRESETS,
   DESIGNER_PROPS,
-  TERRAIN_GRID,
   TERRAIN_SIZE,
   createDefaultPlaceSpec,
+  generateTerrainPreset,
   normalizePlaceSpec,
+  sampleTerrainHeight,
+  createPreviewPropMesh,
   buildCustomPlace,
   downloadPlaceJson,
   exportPlaceAsObj,
@@ -22,6 +25,8 @@ const STUDIO_PAINT_SWATCHES = [
   { label: 'Midnight Indigo', color: '#2b224f' },
   { label: 'Volcanic Ember', color: '#ff6e40' },
   { label: 'Sunflower Gold', color: '#ffd447' },
+  { label: 'Forest Moss', color: '#4d9157' },
+  { label: 'Asphalt', color: '#343844' },
 ];
 
 export function setupPlaceStudio({
@@ -44,27 +49,131 @@ export function setupPlaceStudio({
   const placeNameInput = document.getElementById('studio-place-name');
   const skySelect = document.getElementById('studio-sky-select');
   const publishBtn = document.getElementById('studio-publish-btn');
+  const snapSelect = document.getElementById('studio-snap-select');
+  const gridToggleBtn = document.getElementById('studio-grid-toggle-btn');
+  const modeBadgeEl = document.getElementById('studio-mode-badge');
+
+  // Brush / Water elements
   const brushSizeSlider = document.getElementById('studio-brush-size');
   const brushPowerSlider = document.getElementById('studio-brush-power');
   const brushColorInput = document.getElementById('studio-brush-color');
   const waterToggleBtn = document.getElementById('studio-water-toggle-btn');
   const waterHeightSlider = document.getElementById('studio-water-height');
   const waterColorInput = document.getElementById('studio-water-color');
+
+  // Asset Library elements
+  const assetSearchInput = document.getElementById('studio-asset-search');
+
+  // Properties Inspector & Explorer elements
+  const noSelectionEl = document.getElementById('studio-no-selection');
   const selObjPanel = document.getElementById('studio-selected-obj-panel');
+  const objNameInput = document.getElementById('studio-obj-name');
+  const posXInput = document.getElementById('studio-pos-x');
+  const posYInput = document.getElementById('studio-pos-y');
+  const posZInput = document.getElementById('studio-pos-z');
+  const rotXInput = document.getElementById('studio-rot-x');
+  const rotYInput = document.getElementById('studio-rot-y');
+  const rotZInput = document.getElementById('studio-rot-z');
+  const scaleXInput = document.getElementById('studio-scale-x');
+  const scaleYInput = document.getElementById('studio-scale-y');
+  const scaleZInput = document.getElementById('studio-scale-z');
   const selObjColorInput = document.getElementById('studio-obj-color');
+  const selObjMatSelect = document.getElementById('studio-obj-mat');
+  const selObjOpacity = document.getElementById('studio-obj-opacity');
+  const selObjRough = document.getElementById('studio-obj-rough');
+  const selObjMetal = document.getElementById('studio-obj-metal');
+  const selObjBehavior = document.getElementById('studio-obj-behavior');
+  const selObjCollide = document.getElementById('studio-obj-collide');
+  const selObjShadow = document.getElementById('studio-obj-shadow');
+  const explorerListEl = document.getElementById('studio-explorer-list');
+  const objCountBadgeEl = document.getElementById('studio-obj-count');
 
   let studioOpen = false;
-  let activeTab = 'terrain'; // 'terrain' | 'models' | 'saved'
+  let activeTool = 'place'; // 'select' | 'translate' | 'rotate' | 'scale' | 'place' | 'sculpt'
+  let activeLeftTab = 'models';
+  let activeRightTab = 'props';
+  let activeAssetCat = 'all';
+  let assetSearchQuery = '';
+  let gridSnap = 1.0;
+  let showGridOverlay = true;
+
   let brushMode = 'raise';
   let brushRadius = 5.0;
   let brushPower = 0.45;
   let brushColor = '#8cd98e';
-  let activePropKind = 'sakura_tree';
+  let activePropKind = 'block';
   let activeCustomModelId = null;
   let selectedObjUid = null;
+  let ghostRotY = 0;
   let draftSpec = createDefaultPlaceSpec('My Dream Place');
 
-  // Visual 3D Brush Ring Cursor
+  // Undo / Redo Stacks
+  const undoStack = [];
+  const redoStack = [];
+  const snapshotSpec = () => JSON.stringify({
+    skyPreset: draftSpec.skyPreset,
+    waterEnabled: draftSpec.waterEnabled,
+    waterHeight: draftSpec.waterHeight,
+    waterColor: draftSpec.waterColor,
+    heights: draftSpec.heights,
+    colors: draftSpec.colors,
+    objects: draftSpec.objects,
+  });
+
+  function pushUndo() {
+    const snap = snapshotSpec();
+    if (undoStack.length && undoStack[undoStack.length - 1] === snap) return;
+    undoStack.push(snap);
+    if (undoStack.length > 40) undoStack.shift();
+    redoStack.length = 0;
+  }
+
+  function applySnapshot(snapJson) {
+    try {
+      const parsed = JSON.parse(snapJson);
+      draftSpec.skyPreset = parsed.skyPreset;
+      draftSpec.waterEnabled = parsed.waterEnabled;
+      draftSpec.waterHeight = parsed.waterHeight;
+      draftSpec.waterColor = parsed.waterColor;
+      draftSpec.heights = parsed.heights;
+      draftSpec.colors = parsed.colors;
+      draftSpec.objects = parsed.objects;
+      syncToolbarFromDraft();
+      const rd = getRoomData();
+      if (rd) {
+        rd.syncTerrainGeometry?.();
+        rd.syncWater?.();
+        rd.rebuildObjects?.();
+      }
+      applySkyPreset(draftSpec.skyPreset || 'sakura');
+      selectObject(selectedObjUid && draftSpec.objects.some((o) => o.uid === selectedObjUid) ? selectedObjUid : null);
+      renderExplorerList();
+    } catch {}
+  }
+
+  function undo() {
+    if (undoStack.length === 0) {
+      showToast('Nothing to undo.');
+      return;
+    }
+    redoStack.push(snapshotSpec());
+    const prev = undoStack.pop();
+    applySnapshot(prev);
+    showToast('↶ Undid edit', 1000);
+  }
+
+  function redo() {
+    if (redoStack.length === 0) {
+      showToast('Nothing to redo.');
+      return;
+    }
+    undoStack.push(snapshotSpec());
+    const next = redoStack.pop();
+    applySnapshot(next);
+    showToast('↷ Redid edit', 1000);
+  }
+
+  // 3D Brush Ring Cursor
   const cursorGeo = new THREE.RingGeometry(0.92, 1.0, 36);
   cursorGeo.rotateX(-Math.PI / 2);
   const cursorMat = new THREE.MeshBasicMaterial({ color: '#ff3e96', side: THREE.DoubleSide, depthTest: false });
@@ -72,6 +181,136 @@ export function setupPlaceStudio({
   brushCursor.visible = false;
   brushCursor.renderOrder = 30;
   scene.add(brushCursor);
+
+  // Subtle Studio Work Grid Helper
+  const studioGrid = new THREE.GridHelper(TERRAIN_SIZE, TERRAIN_SIZE / 2, '#ff6eb4', '#cbb0ff');
+  studioGrid.position.y = 0.03;
+  studioGrid.material.opacity = 0.25;
+  studioGrid.material.transparent = true;
+  studioGrid.visible = false;
+  scene.add(studioGrid);
+
+  // Translucent Placement Ghost Preview
+  let ghostGroup = new THREE.Group();
+  ghostGroup.visible = false;
+  scene.add(ghostGroup);
+
+  function refreshGhostPreview() {
+    while (ghostGroup.children.length > 0) ghostGroup.remove(ghostGroup.children[0]);
+    const meta = DESIGNER_PROPS.find((p) => p.id === activePropKind);
+    const previewMesh = createPreviewPropMesh(
+      {
+        kind: activePropKind,
+        modelId: activePropKind === 'custom_obj' ? activeCustomModelId : null,
+        color: meta?.defaultColor || '#ff9ecb',
+        material: meta?.defaultMat || 'plastic',
+        rotY: ghostRotY,
+        scale: 1,
+      },
+      draftSpec
+    );
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(1.1, 1.32, 24),
+      new THREE.MeshBasicMaterial({ color: '#66f2b2', side: THREE.DoubleSide, transparent: true, opacity: 0.7 })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.06;
+    ghostGroup.add(previewMesh, ring);
+    ghostGroup.rotation.y = ghostRotY;
+  }
+
+  // Interactive 3D TransformControls Gizmo (Move / Rotate / Scale!)
+  const transformCtrl = new TransformControls(camera, canvas);
+  const tcHelper = typeof transformCtrl.getHelper === 'function' ? transformCtrl.getHelper() : transformCtrl;
+  tcHelper.visible = false;
+  scene.add(tcHelper);
+
+  let gizmoDragging = false;
+  let preGizmoSnap = null;
+
+  transformCtrl.addEventListener('dragging-changed', (ev) => {
+    gizmoDragging = Boolean(ev.value);
+    controls.enabled = !gizmoDragging;
+    if (gizmoDragging) {
+      preGizmoSnap = snapshotSpec();
+    } else if (preGizmoSnap) {
+      const obj = draftSpec.objects.find((o) => o.uid === selectedObjUid);
+      const rd = getRoomData();
+      const mesh = rd?.objectMeshMap?.get(selectedObjUid);
+      if (obj && mesh) {
+        if (undoStack[undoStack.length - 1] !== preGizmoSnap) undoStack.push(preGizmoSnap);
+        redoStack.length = 0;
+        obj.x = Number(mesh.position.x.toFixed(2));
+        obj.z = Number(mesh.position.z.toFixed(2));
+        const gy = sampleTerrainHeight(draftSpec, obj.x, obj.z);
+        obj.yOffset = Number((mesh.position.y - gy).toFixed(2));
+        obj.rotX = Number(mesh.rotation.x.toFixed(3));
+        obj.rotY = Number(mesh.rotation.y.toFixed(3));
+        obj.rotZ = Number(mesh.rotation.z.toFixed(3));
+        obj.scaleX = Number(mesh.scale.x.toFixed(2));
+        obj.scaleY = Number(mesh.scale.y.toFixed(2));
+        obj.scaleZ = Number(mesh.scale.z.toFixed(2));
+        obj.scale = obj.scaleX;
+        rd.rebuildObjects?.();
+        attachGizmoToSelected();
+        updateSelectedObjInspector();
+      }
+      preGizmoSnap = null;
+    }
+  });
+
+  function applySnapSettings() {
+    if (gridSnap > 0) {
+      transformCtrl.setTranslationSnap(gridSnap);
+      transformCtrl.setRotationSnap(THREE.MathUtils.degToRad(15));
+      transformCtrl.setScaleSnap(0.1);
+    } else {
+      transformCtrl.setTranslationSnap(null);
+      transformCtrl.setRotationSnap(null);
+      transformCtrl.setScaleSnap(null);
+    }
+  }
+  applySnapSettings();
+
+  function attachGizmoToSelected() {
+    const rd = getRoomData();
+    const isGizmoTool = activeTool === 'translate' || activeTool === 'rotate' || activeTool === 'scale';
+    if (!studioOpen || !selectedObjUid || !isGizmoTool || !rd?.objectMeshMap) {
+      transformCtrl.detach();
+      tcHelper.visible = false;
+      return;
+    }
+    const obj = draftSpec.objects.find((o) => o.uid === selectedObjUid);
+    const mesh = rd.objectMeshMap.get(selectedObjUid);
+    if (!mesh || (obj && obj.locked)) {
+      transformCtrl.detach();
+      tcHelper.visible = false;
+      return;
+    }
+    transformCtrl.setMode(activeTool);
+    transformCtrl.attach(mesh);
+    tcHelper.visible = true;
+  }
+
+  function setTool(tool) {
+    activeTool = tool;
+    document.querySelectorAll('#studio-tool-ribbon [data-stool]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.stool === tool);
+    });
+    const labels = {
+      select: 'Select',
+      translate: 'Move Gizmo',
+      rotate: 'Rotate Gizmo',
+      scale: 'Scale Gizmo',
+      place: 'Place Object',
+      sculpt: 'Terrain Brush',
+    };
+    if (modeBadgeEl) modeBadgeEl.textContent = labels[tool] || tool;
+
+    brushCursor.visible = studioOpen && tool === 'sculpt';
+    ghostGroup.visible = false;
+    attachGizmoToSelected();
+  }
 
   // Populate Sky Presets
   STUDIO_SKY_PRESETS.forEach((p) => {
@@ -97,6 +336,7 @@ export function setupPlaceStudio({
         brushMode = 'paint';
         updateBrushModeUI();
         renderPaintSwatches();
+        setTool('sculpt');
       });
       row.appendChild(btn);
     });
@@ -112,17 +352,33 @@ export function setupPlaceStudio({
     const row = document.getElementById('studio-prop-chips');
     if (!row) return;
     row.innerHTML = '';
-    DESIGNER_PROPS.forEach((pr) => {
+    const q = assetSearchQuery.trim().toLowerCase();
+    const list = DESIGNER_PROPS.filter((pr) => {
+      if (activeAssetCat !== 'all' && pr.cat !== activeAssetCat) return false;
+      if (q && !pr.label.toLowerCase().includes(q) && !pr.id.toLowerCase().includes(q)) return false;
+      return true;
+    });
+
+    if (list.length === 0) {
+      row.innerHTML = '<div class="tiny-note" style="grid-column:span 2;">No matching assets.</div>';
+      return;
+    }
+
+    list.forEach((pr) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       const active = activePropKind === pr.id && !activeCustomModelId;
       btn.className = 'chip-btn' + (active ? ' active' : '');
       btn.textContent = pr.label;
+      btn.title = `${pr.label} — Click anywhere in scene to place!`;
       btn.addEventListener('click', () => {
         activePropKind = pr.id;
         activeCustomModelId = null;
+        setTool('place');
+        refreshGhostPreview();
         renderPropChips();
         renderUploadedModelsList();
+        showToast(`Selected ${pr.label} — click ground to place or press + Spawn`, 1500);
       });
       row.appendChild(btn);
     });
@@ -146,11 +402,151 @@ export function setupPlaceStudio({
       btn.addEventListener('click', () => {
         activePropKind = 'custom_obj';
         activeCustomModelId = mid;
+        setTool('place');
+        refreshGhostPreview();
         renderUploadedModelsList();
         renderPropChips();
       });
       row.appendChild(btn);
     });
+  }
+
+  function renderExplorerList() {
+    if (objCountBadgeEl) objCountBadgeEl.textContent = String(draftSpec.objects.length);
+    if (!explorerListEl) return;
+    explorerListEl.innerHTML = '';
+    if (draftSpec.objects.length === 0) {
+      explorerListEl.innerHTML = '<div class="tiny-note">Scene has 0 objects. Pick one in the Toolbox and click the ground to place!</div>';
+      return;
+    }
+    draftSpec.objects.forEach((o, idx) => {
+      const meta = DESIGNER_PROPS.find((p) => p.id === o.kind);
+      const card = document.createElement('div');
+      card.className = 'server-card' + (o.uid === selectedObjUid ? ' active' : '');
+      card.style.padding = '6px 8px';
+      card.style.cursor = 'pointer';
+      if (o.uid === selectedObjUid) card.style.borderColor = '#ff5eb8';
+
+      const left = document.createElement('div');
+      left.style.flex = '1';
+      left.innerHTML = `<div class="server-card-name" style="font-size:12px;">${o.name || meta?.label || o.kind} #${idx + 1}</div>
+        <div class="server-card-meta" style="font-size:10px;">(${o.x}, ${(sampleTerrainHeight(draftSpec, o.x, o.z) + (o.yOffset || 0)).toFixed(1)}, ${o.z})</div>`;
+      left.addEventListener('click', () => {
+        selectObject(o.uid);
+        if (activeTool === 'place' || activeTool === 'sculpt') setTool('translate');
+      });
+
+      const acts = document.createElement('div');
+      acts.style.display = 'flex';
+      acts.style.gap = '3px';
+
+      const visBtn = document.createElement('button');
+      visBtn.type = 'button';
+      visBtn.className = 'chip-btn';
+      visBtn.textContent = o.hidden ? '🚫' : '👁';
+      visBtn.title = 'Toggle Visibility';
+      visBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        pushUndo();
+        o.hidden = !o.hidden;
+        getRoomData()?.rebuildObjects?.();
+        attachGizmoToSelected();
+        renderExplorerList();
+      });
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'chip-btn danger';
+      delBtn.textContent = '✕';
+      delBtn.title = 'Delete';
+      delBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        deleteObjectByUid(o.uid);
+      });
+
+      acts.append(visBtn, delBtn);
+      card.append(left, acts);
+      explorerListEl.appendChild(card);
+    });
+  }
+
+  function updateSelectedObjInspector() {
+    const obj = draftSpec.objects.find((o) => o.uid === selectedObjUid);
+    if (!obj) {
+      selObjPanel?.classList.add('hidden');
+      noSelectionEl?.classList.remove('hidden');
+      return;
+    }
+    noSelectionEl?.classList.add('hidden');
+    selObjPanel?.classList.remove('hidden');
+
+    const meta = DESIGNER_PROPS.find((p) => p.id === obj.kind);
+    const gy = sampleTerrainHeight(draftSpec, obj.x, obj.z);
+    const wy = gy + (Number(obj.yOffset) || 0);
+
+    if (objNameInput) objNameInput.value = obj.name || meta?.label || obj.kind;
+    if (posXInput) posXInput.value = Number(obj.x || 0).toFixed(2);
+    if (posYInput) posYInput.value = wy.toFixed(2);
+    if (posZInput) posZInput.value = Number(obj.z || 0).toFixed(2);
+    if (rotXInput) rotXInput.value = Math.round(THREE.MathUtils.radToDeg(obj.rotX || 0));
+    if (rotYInput) rotYInput.value = Math.round(THREE.MathUtils.radToDeg(obj.rotY || 0));
+    if (rotZInput) rotZInput.value = Math.round(THREE.MathUtils.radToDeg(obj.rotZ || 0));
+    if (scaleXInput) scaleXInput.value = Number(obj.scaleX ?? obj.scale ?? 1).toFixed(2);
+    if (scaleYInput) scaleYInput.value = Number(obj.scaleY ?? obj.scale ?? 1).toFixed(2);
+    if (scaleZInput) scaleZInput.value = Number(obj.scaleZ ?? obj.scale ?? 1).toFixed(2);
+
+    if (selObjColorInput) selObjColorInput.value = obj.color || meta?.defaultColor || '#ff9ecb';
+    if (selObjMatSelect) selObjMatSelect.value = obj.material || meta?.defaultMat || 'plastic';
+    if (selObjOpacity) selObjOpacity.value = obj.opacity ?? 1;
+    if (selObjRough) selObjRough.value = obj.roughness ?? 0.45;
+    if (selObjMetal) selObjMetal.value = obj.metalness ?? 0.05;
+    if (selObjBehavior) selObjBehavior.value = obj.behavior || 'auto';
+    if (selObjCollide) selObjCollide.checked = obj.collidable !== false;
+    if (selObjShadow) selObjShadow.checked = obj.castShadow !== false;
+  }
+
+  function selectObject(uid) {
+    selectedObjUid = uid || null;
+    const rd = getRoomData();
+    rd?.setSelectedUid?.(selectedObjUid);
+    attachGizmoToSelected();
+    updateSelectedObjInspector();
+    renderExplorerList();
+  }
+
+  function deleteObjectByUid(uid) {
+    if (!uid) return;
+    pushUndo();
+    draftSpec.objects = draftSpec.objects.filter((o) => o.uid !== uid);
+    if (selectedObjUid === uid) selectedObjUid = null;
+    const rd = getRoomData();
+    rd?.rebuildObjects?.();
+    selectObject(null);
+  }
+
+  function duplicateSelected() {
+    const obj = draftSpec.objects.find((o) => o.uid === selectedObjUid);
+    if (!obj) return;
+    pushUndo();
+    const copy = {
+      ...obj,
+      uid: `obj_${Date.now().toString(36)}_${Math.floor(Math.random() * 999)}`,
+      name: `${obj.name || obj.kind} Copy`,
+      x: Number((obj.x + 1.5).toFixed(2)),
+      z: Number((obj.z + 1.5).toFixed(2)),
+    };
+    draftSpec.objects.push(copy);
+    getRoomData()?.rebuildObjects?.();
+    selectObject(copy.uid);
+    showToast('⧉ Duplicated object!', 1000);
+  }
+
+  function focusSelected() {
+    const obj = draftSpec.objects.find((o) => o.uid === selectedObjUid);
+    if (!obj) return;
+    const gy = sampleTerrainHeight(draftSpec, obj.x, obj.z) + (Number(obj.yOffset) || 0);
+    controls.target.set(obj.x, gy + 1.0, obj.z);
+    camera.position.set(obj.x + 8, gy + 7, obj.z + 10);
   }
 
   function syncToolbarFromDraft() {
@@ -166,25 +562,349 @@ export function setupPlaceStudio({
   }
 
   function rebuildStudioWorld() {
+    transformCtrl.detach();
+    tcHelper.visible = false;
     const cur = getRoomData();
     if (cur && cur.dispose) cur.dispose();
     const rd = buildCustomPlace(scene, draftSpec);
     setRoomData(rd);
     applySkyPreset(draftSpec.skyPreset || 'sakura');
-    selectedObjUid = null;
-    selObjPanel.classList.add('hidden');
+    selectObject(null);
   }
 
-  function updateSelectedObjInspector() {
-    const obj = draftSpec.objects.find((o) => o.uid === selectedObjUid);
-    if (!obj) {
-      selObjPanel.classList.add('hidden');
+  function snapVal(v) {
+    if (!gridSnap || gridSnap <= 0) return Number(v.toFixed(2));
+    return Number((Math.round(v / gridSnap) * gridSnap).toFixed(2));
+  }
+
+  function placeObjectAt(worldX, worldY, worldZ) {
+    const rd = getRoomData();
+    if (!rd) return;
+    pushUndo();
+    const sx = snapVal(THREE.MathUtils.clamp(worldX, -TERRAIN_SIZE / 2 + 1, TERRAIN_SIZE / 2 - 1));
+    const sz = snapVal(THREE.MathUtils.clamp(worldZ, -TERRAIN_SIZE / 2 + 1, TERRAIN_SIZE / 2 - 1));
+    const terrainY = sampleTerrainHeight(draftSpec, sx, sz);
+    const yOff = Number(Math.max(0, worldY - terrainY).toFixed(2));
+    const meta = DESIGNER_PROPS.find((p) => p.id === activePropKind);
+    const uid = `obj_${Date.now().toString(36)}_${Math.floor(Math.random() * 999)}`;
+
+    draftSpec.objects.push({
+      uid,
+      name: meta ? meta.label.replace(/^[^\s]+\s/, '') : 'Custom Model',
+      kind: activePropKind,
+      modelId: activePropKind === 'custom_obj' ? activeCustomModelId : null,
+      x: sx,
+      yOffset: yOff,
+      z: sz,
+      rotX: 0,
+      rotY: Number(ghostRotY.toFixed(3)),
+      rotZ: 0,
+      scale: 1.0,
+      scaleX: 1.0,
+      scaleY: 1.0,
+      scaleZ: 1.0,
+      color: meta ? meta.defaultColor : null,
+      material: meta?.defaultMat || 'plastic',
+      behavior: meta?.defaultBehavior || 'static',
+      collidable: true,
+      castShadow: true,
+      opacity: 1,
+    });
+
+    rd.rebuildObjects?.();
+    selectObject(uid);
+  }
+
+  // Left & Right Dock Tab Switching
+  document.querySelectorAll('.studio-dock-left [data-dtab]').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      activeLeftTab = tab.dataset.dtab;
+      document.querySelectorAll('.studio-dock-left [data-dtab]').forEach((t) => t.classList.toggle('active', t.dataset.dtab === activeLeftTab));
+      document.querySelectorAll('.studio-dock-left .studio-dpane').forEach((p) => p.classList.toggle('hidden', p.dataset.dpane !== activeLeftTab));
+      if (activeLeftTab === 'terrain') setTool('sculpt');
+      else if (activeLeftTab === 'models' && activeTool === 'sculpt') setTool('place');
+      if (activeLeftTab === 'saved') refreshSavedPlacesList();
+    });
+  });
+
+  document.querySelectorAll('.studio-dock-right [data-rtab]').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      activeRightTab = tab.dataset.rtab;
+      document.querySelectorAll('.studio-dock-right [data-rtab]').forEach((t) => t.classList.toggle('active', t.dataset.rtab === activeRightTab));
+      document.querySelectorAll('.studio-dock-right .studio-rpane').forEach((p) => p.classList.toggle('hidden', p.dataset.rpane !== activeRightTab));
+    });
+  });
+
+  // Top Tool Ribbon
+  document.querySelectorAll('#studio-tool-ribbon [data-stool]').forEach((btn) => {
+    btn.addEventListener('click', () => setTool(btn.dataset.stool));
+  });
+
+  snapSelect?.addEventListener('change', () => {
+    gridSnap = Number(snapSelect.value) || 0;
+    applySnapSettings();
+  });
+
+  gridToggleBtn?.addEventListener('click', () => {
+    showGridOverlay = !showGridOverlay;
+    studioGrid.visible = studioOpen && showGridOverlay;
+    gridToggleBtn.classList.toggle('active', showGridOverlay);
+  });
+
+  document.getElementById('studio-undo-btn')?.addEventListener('click', undo);
+  document.getElementById('studio-redo-btn')?.addEventListener('click', redo);
+  document.getElementById('studio-cam-reset-btn')?.addEventListener('click', () => {
+    controls.target.set(0, 0, 0);
+    camera.position.set(0, 26, 36);
+  });
+
+  // Category & Search Filters
+  document.querySelectorAll('#studio-asset-cats [data-acat]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeAssetCat = btn.dataset.acat;
+      document.querySelectorAll('#studio-asset-cats [data-acat]').forEach((b) => b.classList.toggle('active', b.dataset.acat === activeAssetCat));
+      renderPropChips();
+    });
+  });
+  assetSearchInput?.addEventListener('input', () => {
+    assetSearchQuery = assetSearchInput.value;
+    renderPropChips();
+  });
+
+  // Quick Spawn at Camera Target (+ Spawn button)
+  document.getElementById('studio-drop-center-btn')?.addEventListener('click', () => {
+    const t = controls.target;
+    const jx = (Math.random() - 0.5) * 1.4;
+    const jz = (Math.random() - 0.5) * 1.4;
+    const gy = sampleTerrainHeight(draftSpec, t.x + jx, t.z + jz);
+    placeObjectAt(t.x + jx, gy, t.z + jz);
+    showToast('Spawned object at center! Use Move/Rotate gizmos or drag it.', 1800);
+  });
+
+  // Camera View Presets
+  document.querySelectorAll('#studio-cam-presets [data-scam]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const mode = btn.dataset.scam;
+      if (mode === 'top') {
+        controls.target.set(0, 0, 0);
+        camera.position.set(0, 62, 0.1);
+      } else if (mode === 'front') {
+        controls.target.set(0, 3, 0);
+        camera.position.set(0, 8, 44);
+      } else if (mode === 'focus') {
+        focusSelected();
+      } else {
+        controls.target.set(0, 0, 0);
+        camera.position.set(0, 26, 36);
+      }
+    });
+  });
+
+  // Terrain Brushes & Generators
+  document.querySelectorAll('#studio-brush-modes .chip-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      brushMode = btn.dataset.mode;
+      updateBrushModeUI();
+      setTool('sculpt');
+    });
+  });
+  brushSizeSlider.addEventListener('input', () => {
+    brushRadius = Number(brushSizeSlider.value);
+    brushCursor.scale.setScalar(brushRadius);
+  });
+  brushPowerSlider.addEventListener('input', () => {
+    brushPower = Number(brushPowerSlider.value);
+  });
+  brushColorInput.addEventListener('input', () => {
+    brushColor = brushColorInput.value;
+    brushMode = 'paint';
+    updateBrushModeUI();
+    renderPaintSwatches();
+    setTool('sculpt');
+  });
+
+  document.querySelectorAll('#studio-terrain-gens [data-tgen]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      pushUndo();
+      generateTerrainPreset(btn.dataset.tgen, draftSpec);
+      const rd = getRoomData();
+      rd?.syncTerrainGeometry?.();
+      rd?.rebuildObjects?.();
+      showToast(`Generated ${btn.textContent.trim()} terrain!`, 1800);
+    });
+  });
+
+  placeNameInput.addEventListener('input', () => {
+    draftSpec.name = placeNameInput.value;
+  });
+  skySelect.addEventListener('change', () => {
+    draftSpec.skyPreset = skySelect.value;
+    applySkyPreset(draftSpec.skyPreset);
+  });
+
+  waterToggleBtn.addEventListener('click', () => {
+    pushUndo();
+    draftSpec.waterEnabled = !draftSpec.waterEnabled;
+    getRoomData()?.syncWater?.();
+    syncToolbarFromDraft();
+  });
+  waterHeightSlider.addEventListener('input', () => {
+    draftSpec.waterHeight = Number(waterHeightSlider.value);
+    getRoomData()?.syncWater?.();
+  });
+  waterColorInput.addEventListener('input', () => {
+    draftSpec.waterColor = waterColorInput.value;
+    getRoomData()?.syncWater?.();
+  });
+
+  document.getElementById('studio-reset-terrain-btn')?.addEventListener('click', () => {
+    pushUndo();
+    const fresh = createDefaultPlaceSpec(draftSpec.name);
+    draftSpec.heights = fresh.heights;
+    draftSpec.colors = fresh.colors;
+    getRoomData()?.syncTerrainGeometry?.();
+    getRoomData()?.rebuildObjects?.();
+    showToast('Reset terrain!');
+  });
+
+  document.getElementById('studio-clear-objs-btn')?.addEventListener('click', () => {
+    if (draftSpec.objects.length === 0) return;
+    pushUndo();
+    draftSpec.objects = [];
+    getRoomData()?.rebuildObjects?.();
+    selectObject(null);
+    showToast('Cleared all objects!');
+  });
+
+  // Upload Custom .OBJ + Texture
+  const objInput = document.getElementById('studio-obj-file');
+  const texInput = document.getElementById('studio-tex-file');
+  document.getElementById('studio-upload-obj-btn')?.addEventListener('click', () => objInput?.click());
+  document.getElementById('studio-upload-tex-btn')?.addEventListener('click', () => {
+    if (!activeCustomModelId) {
+      showToast('Select or upload a custom .OBJ model first!');
       return;
     }
-    selObjPanel.classList.remove('hidden');
-    if (obj.color) selObjColorInput.value = obj.color;
-  }
+    texInput?.click();
+  });
 
+  objInput?.addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const txt = String(reader.result || '');
+      const mid = `m_${Date.now().toString(36)}`;
+      draftSpec.uploadedModels[mid] = {
+        name: file.name.replace(/\.obj$/i, '').slice(0, 18),
+        objText: txt,
+        texDataUrl: null,
+      };
+      activePropKind = 'custom_obj';
+      activeCustomModelId = mid;
+      setTool('place');
+      refreshGhostPreview();
+      renderUploadedModelsList();
+      renderPropChips();
+      showToast(`Uploaded ${file.name}! Click ground to place!`);
+    };
+    reader.readAsText(file);
+    objInput.value = '';
+  });
+
+  texInput?.addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file || !activeCustomModelId || !draftSpec.uploadedModels[activeCustomModelId]) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, 512 / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.width * scale));
+        c.height = Math.max(1, Math.round(img.height * scale));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        draftSpec.uploadedModels[activeCustomModelId].texDataUrl = c.toDataURL('image/png');
+        getRoomData()?.rebuildObjects?.();
+        showToast('Applied texture to custom 3D model!');
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+    texInput.value = '';
+  });
+
+  // Properties Inspector Mutations
+  const mutateSelected = (fn, recordUndo = true) => {
+    const obj = draftSpec.objects.find((o) => o.uid === selectedObjUid);
+    if (!obj) return;
+    if (recordUndo) pushUndo();
+    fn(obj);
+    const rd = getRoomData();
+    rd?.rebuildObjects?.();
+    attachGizmoToSelected();
+    renderExplorerList();
+  };
+
+  objNameInput?.addEventListener('change', () => mutateSelected((o) => { o.name = objNameInput.value.trim() || o.kind; }));
+  posXInput?.addEventListener('change', () => mutateSelected((o) => { o.x = Number(posXInput.value) || 0; }));
+  posYInput?.addEventListener('change', () => mutateSelected((o) => {
+    const gy = sampleTerrainHeight(draftSpec, o.x, o.z);
+    o.yOffset = Number(((Number(posYInput.value) || 0) - gy).toFixed(2));
+  }));
+  posZInput?.addEventListener('change', () => mutateSelected((o) => { o.z = Number(posZInput.value) || 0; }));
+
+  rotXInput?.addEventListener('change', () => mutateSelected((o) => { o.rotX = THREE.MathUtils.degToRad(Number(rotXInput.value) || 0); }));
+  rotYInput?.addEventListener('change', () => mutateSelected((o) => { o.rotY = THREE.MathUtils.degToRad(Number(rotYInput.value) || 0); }));
+  rotZInput?.addEventListener('change', () => mutateSelected((o) => { o.rotZ = THREE.MathUtils.degToRad(Number(rotZInput.value) || 0); }));
+
+  scaleXInput?.addEventListener('change', () => mutateSelected((o) => { o.scaleX = THREE.MathUtils.clamp(Number(scaleXInput.value) || 1, 0.1, 20); }));
+  scaleYInput?.addEventListener('change', () => mutateSelected((o) => { o.scaleY = THREE.MathUtils.clamp(Number(scaleYInput.value) || 1, 0.1, 20); }));
+  scaleZInput?.addEventListener('change', () => mutateSelected((o) => { o.scaleZ = THREE.MathUtils.clamp(Number(scaleZInput.value) || 1, 0.1, 20); }));
+
+  selObjColorInput?.addEventListener('input', () => mutateSelected((o) => { o.color = selObjColorInput.value; }, false));
+  selObjMatSelect?.addEventListener('change', () => mutateSelected((o) => { o.material = selObjMatSelect.value; }));
+  selObjOpacity?.addEventListener('input', () => mutateSelected((o) => { o.opacity = Number(selObjOpacity.value); }, false));
+  selObjRough?.addEventListener('input', () => mutateSelected((o) => { o.roughness = Number(selObjRough.value); }, false));
+  selObjMetal?.addEventListener('input', () => mutateSelected((o) => { o.metalness = Number(selObjMetal.value); }, false));
+  selObjBehavior?.addEventListener('change', () => mutateSelected((o) => { o.behavior = selObjBehavior.value; }));
+  selObjCollide?.addEventListener('change', () => mutateSelected((o) => { o.collidable = selObjCollide.checked; }));
+  selObjShadow?.addEventListener('change', () => mutateSelected((o) => { o.castShadow = selObjShadow.checked; }));
+
+  document.getElementById('studio-obj-dup-btn')?.addEventListener('click', duplicateSelected);
+  document.getElementById('studio-obj-ground-btn')?.addEventListener('click', () => {
+    mutateSelected((o) => { o.yOffset = 0; });
+    updateSelectedObjInspector();
+  });
+  document.getElementById('studio-obj-rot-btn')?.addEventListener('click', () => {
+    mutateSelected((o) => { o.rotY = (o.rotY || 0) + Math.PI / 4; });
+    updateSelectedObjInspector();
+  });
+  document.getElementById('studio-obj-bigger-btn')?.addEventListener('click', () => {
+    mutateSelected((o) => {
+      const s = Math.min(8.0, (o.scaleX || o.scale || 1) + 0.25);
+      o.scale = s; o.scaleX = s; o.scaleY = s; o.scaleZ = s;
+    });
+    updateSelectedObjInspector();
+  });
+  document.getElementById('studio-obj-smaller-btn')?.addEventListener('click', () => {
+    mutateSelected((o) => {
+      const s = Math.max(0.2, (o.scaleX || o.scale || 1) - 0.25);
+      o.scale = s; o.scaleX = s; o.scaleY = s; o.scaleZ = s;
+    });
+    updateSelectedObjInspector();
+  });
+  document.getElementById('studio-obj-up-btn')?.addEventListener('click', () => {
+    mutateSelected((o) => { o.yOffset = Number(((o.yOffset || 0) + 0.5).toFixed(2)); });
+    updateSelectedObjInspector();
+  });
+  document.getElementById('studio-obj-down-btn')?.addEventListener('click', () => {
+    mutateSelected((o) => { o.yOffset = Number(((o.yOffset || 0) - 0.5).toFixed(2)); });
+    updateSelectedObjInspector();
+  });
+  document.getElementById('studio-obj-del-btn')?.addEventListener('click', () => deleteObjectByUid(selectedObjUid));
+
+  // Saved Places List & File Export / Play / Exit
   async function refreshSavedPlacesList() {
     const listEl = document.getElementById('studio-saved-places-list');
     if (!listEl) return;
@@ -256,153 +976,6 @@ export function setupPlaceStudio({
     }
   }
 
-  // Dock Tabs
-  document.querySelectorAll('.studio-dock [data-dtab]').forEach((tab) => {
-    tab.addEventListener('click', () => {
-      activeTab = tab.dataset.dtab;
-      document.querySelectorAll('.studio-dock [data-dtab]').forEach((t) => t.classList.toggle('active', t.dataset.dtab === activeTab));
-      document.querySelectorAll('.studio-dock .studio-dpane').forEach((p) => p.classList.toggle('hidden', p.dataset.dpane !== activeTab));
-      brushCursor.visible = studioOpen && activeTab === 'terrain';
-      if (activeTab === 'saved') refreshSavedPlacesList();
-    });
-  });
-
-  // Brush UI bindings
-  document.querySelectorAll('#studio-brush-modes .chip-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      brushMode = btn.dataset.mode;
-      updateBrushModeUI();
-    });
-  });
-  brushSizeSlider.addEventListener('input', () => {
-    brushRadius = Number(brushSizeSlider.value);
-    brushCursor.scale.setScalar(brushRadius);
-  });
-  brushPowerSlider.addEventListener('input', () => {
-    brushPower = Number(brushPowerSlider.value);
-  });
-  brushColorInput.addEventListener('input', () => {
-    brushColor = brushColorInput.value;
-    brushMode = 'paint';
-    updateBrushModeUI();
-    renderPaintSwatches();
-  });
-
-  placeNameInput.addEventListener('input', () => {
-    draftSpec.name = placeNameInput.value;
-  });
-  skySelect.addEventListener('change', () => {
-    draftSpec.skyPreset = skySelect.value;
-    applySkyPreset(draftSpec.skyPreset);
-  });
-
-  waterToggleBtn.addEventListener('click', () => {
-    draftSpec.waterEnabled = !draftSpec.waterEnabled;
-    const rd = getRoomData();
-    if (rd && rd.syncWater) rd.syncWater();
-    syncToolbarFromDraft();
-  });
-  waterHeightSlider.addEventListener('input', () => {
-    draftSpec.waterHeight = Number(waterHeightSlider.value);
-    const rd = getRoomData();
-    if (rd && rd.syncWater) rd.syncWater();
-  });
-  waterColorInput.addEventListener('input', () => {
-    draftSpec.waterColor = waterColorInput.value;
-    const rd = getRoomData();
-    if (rd && rd.syncWater) rd.syncWater();
-  });
-
-  document.getElementById('studio-reset-terrain-btn')?.addEventListener('click', () => {
-    const fresh = createDefaultPlaceSpec(draftSpec.name);
-    draftSpec.heights = fresh.heights;
-    draftSpec.colors = fresh.colors;
-    const rd = getRoomData();
-    if (rd && rd.syncTerrainGeometry) rd.syncTerrainGeometry();
-    if (rd && rd.rebuildObjects) rd.rebuildObjects();
-    showToast('Reset terrain!');
-  });
-
-  // Upload custom 3D .OBJ prop + optional texture
-  const objInput = document.getElementById('studio-obj-file');
-  const texInput = document.getElementById('studio-tex-file');
-  document.getElementById('studio-upload-obj-btn')?.addEventListener('click', () => objInput?.click());
-  document.getElementById('studio-upload-tex-btn')?.addEventListener('click', () => {
-    if (!activeCustomModelId) {
-      showToast('Select or upload a custom .OBJ model first!');
-      return;
-    }
-    texInput?.click();
-  });
-
-  objInput?.addEventListener('change', (e) => {
-    const file = e.target.files && e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const txt = String(reader.result || '');
-      const mid = `m_${Date.now().toString(36)}`;
-      draftSpec.uploadedModels[mid] = {
-        name: file.name.replace(/\.obj$/i, '').slice(0, 18),
-        objText: txt,
-        texDataUrl: null,
-      };
-      activePropKind = 'custom_obj';
-      activeCustomModelId = mid;
-      renderUploadedModelsList();
-      renderPropChips();
-      showToast(`Uploaded ${file.name}! Click terrain to place it!`);
-    };
-    reader.readAsText(file);
-    objInput.value = '';
-  });
-
-  texInput?.addEventListener('change', (e) => {
-    const file = e.target.files && e.target.files[0];
-    if (!file || !activeCustomModelId || !draftSpec.uploadedModels[activeCustomModelId]) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const scale = Math.min(1, 512 / Math.max(img.width, img.height));
-        const c = document.createElement('canvas');
-        c.width = Math.max(1, Math.round(img.width * scale));
-        c.height = Math.max(1, Math.round(img.height * scale));
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        draftSpec.uploadedModels[activeCustomModelId].texDataUrl = c.toDataURL('image/png');
-        const rd = getRoomData();
-        if (rd && rd.rebuildObjects) rd.rebuildObjects();
-        showToast('Applied texture to custom 3D model!');
-      };
-      img.src = reader.result;
-    };
-    reader.readAsDataURL(file);
-    texInput.value = '';
-  });
-
-  // Selected Object Inspector Controls
-  const mutateSelected = (fn) => {
-    const obj = draftSpec.objects.find((o) => o.uid === selectedObjUid);
-    if (!obj) return;
-    fn(obj);
-    const rd = getRoomData();
-    if (rd && rd.rebuildObjects) rd.rebuildObjects();
-  };
-  selObjColorInput.addEventListener('input', () => mutateSelected((o) => { o.color = selObjColorInput.value; }));
-  document.getElementById('studio-obj-rot-btn')?.addEventListener('click', () => mutateSelected((o) => { o.rotY = (o.rotY || 0) + Math.PI / 4; }));
-  document.getElementById('studio-obj-bigger-btn')?.addEventListener('click', () => mutateSelected((o) => { o.scale = Math.min(4.0, (o.scale || 1.0) + 0.2); }));
-  document.getElementById('studio-obj-smaller-btn')?.addEventListener('click', () => mutateSelected((o) => { o.scale = Math.max(0.3, (o.scale || 1.0) - 0.2); }));
-  document.getElementById('studio-obj-up-btn')?.addEventListener('click', () => mutateSelected((o) => { o.yOffset = (o.yOffset || 0) + 0.35; }));
-  document.getElementById('studio-obj-down-btn')?.addEventListener('click', () => mutateSelected((o) => { o.yOffset = (o.yOffset || 0) - 0.35; }));
-  document.getElementById('studio-obj-del-btn')?.addEventListener('click', () => {
-    draftSpec.objects = draftSpec.objects.filter((o) => o.uid !== selectedObjUid);
-    selectedObjUid = null;
-    updateSelectedObjInspector();
-    const rd = getRoomData();
-    if (rd && rd.rebuildObjects) rd.rebuildObjects();
-  });
-
-  // Topbar Save / Publish / Download / Export / Load / Play / Exit
   async function saveDraftToAccount() {
     if (!accountClient.isSignedIn()) {
       showToast('Please sign in or create an account to save your place!');
@@ -427,12 +1000,10 @@ export function setupPlaceStudio({
     if (accountClient.isSignedIn()) await saveDraftToAccount();
     else showToast('Sign in & Save to publish to Public Places!');
   });
-
   document.getElementById('studio-dl-json-btn')?.addEventListener('click', () => {
     downloadPlaceJson(draftSpec);
     showToast('Downloaded .cozyplace.json!');
   });
-
   document.getElementById('studio-dl-obj-btn')?.addEventListener('click', () => {
     exportPlaceAsObj(draftSpec, getRoomData());
     showToast('Exported 3D Place as .OBJ!');
@@ -473,28 +1044,62 @@ export function setupPlaceStudio({
     onExitStudio();
   });
 
-  // Canvas Sculpting & Prop Placement Pointer Events
+  // Multi-Target Surface Raycast (Objects -> Terrain -> Water -> Fallback Plane)
+  const fallbackGroundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const _planeHitPt = new THREE.Vector3();
+
+  function raycastSurface(clientX, clientY, includeObjects = true) {
+    const rect = canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2(
+      ((clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1,
+      -((clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1
+    );
+    raycaster.setFromCamera(ndc, camera);
+
+    const rd = getRoomData();
+    if (!rd) return null;
+
+    if (includeObjects && rd.objectsGroup && rd.objectsGroup.children.length > 0) {
+      const objHits = raycaster.intersectObjects(rd.objectsGroup.children, true);
+      if (objHits.length > 0) {
+        let rootObj = objHits[0].object;
+        while (rootObj && !rootObj.userData.placeObjectUid) rootObj = rootObj.parent;
+        return {
+          point: objHits[0].point.clone(),
+          uid: rootObj?.userData?.placeObjectUid || null,
+          kind: 'object',
+        };
+      }
+    }
+
+    if (rd.terrainMesh) {
+      const tHits = raycaster.intersectObject(rd.terrainMesh, false);
+      if (tHits.length > 0) {
+        return { point: tHits[0].point.clone(), uid: null, kind: 'terrain' };
+      }
+    }
+
+    if (raycaster.ray.intersectPlane(fallbackGroundPlane, _planeHitPt)) {
+      return { point: _planeHitPt.clone(), uid: null, kind: 'plane' };
+    }
+    return null;
+  }
+
   let isSculpting = false;
   let lastBrushHit = null;
-  let downPos = new THREE.Vector2();
-
-  function getTerrainHit(clientX, clientY) {
-    const rd = getRoomData();
-    if (!rd || !rd.terrainMesh) return null;
-    const ndc = new THREE.Vector2((clientX / window.innerWidth) * 2 - 1, -(clientY / window.innerHeight) * 2 + 1);
-    raycaster.setFromCamera(ndc, camera);
-    const hits = raycaster.intersectObject(rd.terrainMesh, false);
-    return hits.length > 0 ? hits[0] : null;
-  }
+  const downPos = new THREE.Vector2();
 
   canvas.addEventListener('pointerdown', (e) => {
     if (!studioOpen) return;
     downPos.set(e.clientX, e.clientY);
-    if (e.button === 0 && activeTab === 'terrain') {
+    if (gizmoDragging || transformCtrl.axis) return;
+
+    if (e.button === 0 && activeTool === 'sculpt') {
+      pushUndo();
       isSculpting = true;
-      const hit = getTerrainHit(e.clientX, e.clientY);
+      const hit = raycastSurface(e.clientX, e.clientY, false);
       if (hit) {
-        lastBrushHit = hit.point;
+        lastBrushHit = hit.point.clone();
         getRoomData()?.applyBrushStroke?.(hit.point.x, hit.point.z, {
           mode: brushMode,
           radius: brushRadius,
@@ -507,14 +1112,16 @@ export function setupPlaceStudio({
 
   canvas.addEventListener('pointermove', (e) => {
     if (!studioOpen) return;
-    const hit = getTerrainHit(e.clientX, e.clientY);
-    if (hit && activeTab === 'terrain') {
-      brushCursor.visible = true;
-      brushCursor.scale.setScalar(brushRadius);
-      brushCursor.position.set(hit.point.x, hit.point.y + 0.1, hit.point.z);
-      cursorMat.color.set(brushMode === 'paint' ? brushColor : '#ff3e96');
-      if (isSculpting) {
-        if (!lastBrushHit || hit.point.distanceTo(lastBrushHit) > 0.35) {
+
+    if (activeTool === 'sculpt') {
+      ghostGroup.visible = false;
+      const hit = raycastSurface(e.clientX, e.clientY, false);
+      if (hit) {
+        brushCursor.visible = true;
+        brushCursor.scale.setScalar(brushRadius);
+        brushCursor.position.set(hit.point.x, hit.point.y + 0.12, hit.point.z);
+        cursorMat.color.set(brushMode === 'paint' ? brushColor : '#ff3e96');
+        if (isSculpting && (!lastBrushHit || hit.point.distanceTo(lastBrushHit) > 0.35)) {
           lastBrushHit = hit.point.clone();
           getRoomData()?.applyBrushStroke?.(hit.point.x, hit.point.z, {
             mode: brushMode,
@@ -523,9 +1130,27 @@ export function setupPlaceStudio({
             colorHex: brushColor,
           });
         }
+      } else {
+        brushCursor.visible = false;
+      }
+      return;
+    }
+
+    brushCursor.visible = false;
+    if (activeTool === 'place' && !gizmoDragging) {
+      const hit = raycastSurface(e.clientX, e.clientY, true);
+      if (hit) {
+        const sx = snapVal(THREE.MathUtils.clamp(hit.point.x, -TERRAIN_SIZE / 2 + 1, TERRAIN_SIZE / 2 - 1));
+        const sz = snapVal(THREE.MathUtils.clamp(hit.point.z, -TERRAIN_SIZE / 2 + 1, TERRAIN_SIZE / 2 - 1));
+        const gy = hit.kind === 'object' ? hit.point.y : sampleTerrainHeight(draftSpec, sx, sz);
+        ghostGroup.visible = true;
+        ghostGroup.position.set(sx, gy + 0.02, sz);
+        ghostGroup.rotation.y = ghostRotY;
+      } else {
+        ghostGroup.visible = false;
       }
     } else {
-      brushCursor.visible = false;
+      ghostGroup.visible = false;
     }
   });
 
@@ -536,74 +1161,175 @@ export function setupPlaceStudio({
       lastBrushHit = null;
       return;
     }
-    if (e.button === 0 && activeTab === 'models' && Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) < 6) {
-      const rd = getRoomData();
-      if (!rd) return;
-      const ndc = new THREE.Vector2((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
-      raycaster.setFromCamera(ndc, camera);
+    if (gizmoDragging || transformCtrl.axis) return;
+    if (e.target !== canvas) return;
+    if (e.button !== 0 || Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 8) return;
 
-      if (rd.objectsGroup) {
-        const objHits = raycaster.intersectObjects(rd.objectsGroup.children, true);
-        if (objHits.length > 0) {
-          let cur = objHits[0].object;
-          while (cur && !cur.userData.placeObjectUid) cur = cur.parent;
-          if (cur && cur.userData.placeObjectUid) {
-            selectedObjUid = cur.userData.placeObjectUid;
-            rd.setSelectedUid?.(selectedObjUid);
-            updateSelectedObjInspector();
-            return;
-          }
-        }
+    if (activeTool === 'place') {
+      const hit = raycastSurface(e.clientX, e.clientY, true);
+      if (hit) {
+        placeObjectAt(hit.point.x, hit.point.y, hit.point.z);
       }
+      return;
+    }
 
-      const thit = getTerrainHit(e.clientX, e.clientY);
-      if (thit) {
-        const uid = `obj_${Date.now().toString(36)}_${Math.floor(Math.random() * 99)}`;
-        const propMeta = DESIGNER_PROPS.find((p) => p.id === activePropKind);
-        draftSpec.objects.push({
-          uid,
-          kind: activePropKind,
-          modelId: activePropKind === 'custom_obj' ? activeCustomModelId : null,
-          x: Number(thit.point.x.toFixed(2)),
-          yOffset: 0,
-          z: Number(thit.point.z.toFixed(2)),
-          rotY: 0,
-          scale: 1.0,
-          color: propMeta ? propMeta.defaultColor : null,
-        });
-        selectedObjUid = uid;
-        rd.rebuildObjects?.();
-        rd.setSelectedUid?.(uid);
-        updateSelectedObjInspector();
-      }
+    // Select / Translate / Rotate / Scale mode -> pick object under cursor!
+    const hit = raycastSurface(e.clientX, e.clientY, true);
+    if (hit && hit.uid) {
+      selectObject(hit.uid);
+      if (activeTool === 'select') setTool('translate');
+    } else {
+      selectObject(null);
     }
   });
+
+  // Studio Keyboard Shortcuts & Free-Fly Camera State
+  const studioKeys = { w: false, a: false, s: false, d: false, up: false, down: false };
+  window.addEventListener('keydown', (e) => {
+    if (!studioOpen) return;
+    if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && e.code === 'KeyZ') {
+      e.preventDefault();
+      if (e.shiftKey) redo();
+      else undo();
+      return;
+    }
+    if (mod && e.code === 'KeyY') {
+      e.preventDefault();
+      redo();
+      return;
+    }
+    if (mod && e.code === 'KeyD') {
+      e.preventDefault();
+      duplicateSelected();
+      return;
+    }
+
+    switch (e.code) {
+      case 'Digit1': setTool('select'); break;
+      case 'Digit2': setTool('translate'); break;
+      case 'Digit3': setTool('rotate'); break;
+      case 'Digit4': setTool('scale'); break;
+      case 'Digit5': setTool('place'); refreshGhostPreview(); break;
+      case 'Digit6': setTool('sculpt'); break;
+      case 'KeyW': studioKeys.w = true; break;
+      case 'KeyS': studioKeys.s = true; break;
+      case 'KeyA': studioKeys.a = true; break;
+      case 'KeyD': studioKeys.d = true; break;
+      case 'Space': studioKeys.up = true; break;
+      case 'KeyC': studioKeys.down = true; break;
+      case 'KeyE':
+        if (activeTool === 'place') {
+          ghostRotY += Math.PI / 4;
+          ghostGroup.rotation.y = ghostRotY;
+        } else {
+          setTool('rotate');
+        }
+        break;
+      case 'KeyQ':
+        setTool('select');
+        break;
+      case 'KeyR':
+        if (activeTool === 'place') {
+          ghostRotY += Math.PI / 6;
+          ghostGroup.rotation.y = ghostRotY;
+        } else {
+          setTool('scale');
+        }
+        break;
+      case 'KeyT':
+        setTool('place');
+        refreshGhostPreview();
+        break;
+      case 'KeyG':
+        if (selectedObjUid) {
+          mutateSelected((o) => { o.yOffset = 0; });
+          updateSelectedObjInspector();
+          showToast('Snapped to terrain height!', 1000);
+        }
+        break;
+      case 'KeyF':
+        focusSelected();
+        break;
+      case 'Delete':
+      case 'Backspace':
+        if (selectedObjUid) {
+          e.preventDefault();
+          deleteObjectByUid(selectedObjUid);
+        }
+        break;
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'KeyW') studioKeys.w = false;
+    if (e.code === 'KeyS') studioKeys.s = false;
+    if (e.code === 'KeyA') studioKeys.a = false;
+    if (e.code === 'KeyD') studioKeys.d = false;
+    if (e.code === 'Space') studioKeys.up = false;
+    if (e.code === 'KeyC') studioKeys.down = false;
+  });
+
+  const _flyFwd = new THREE.Vector3();
+  const _flyRight = new THREE.Vector3();
+  function update(dt) {
+    if (!studioOpen) return;
+    if (!studioKeys.w && !studioKeys.s && !studioKeys.a && !studioKeys.d && !studioKeys.up && !studioKeys.down) return;
+    const speed = 22 * dt;
+    camera.getWorldDirection(_flyFwd);
+    _flyFwd.y = 0;
+    if (_flyFwd.lengthSq() > 0.001) _flyFwd.normalize();
+    _flyRight.crossVectors(_flyFwd, camera.up).normalize();
+
+    const move = new THREE.Vector3();
+    if (studioKeys.w) move.addScaledVector(_flyFwd, speed);
+    if (studioKeys.s) move.addScaledVector(_flyFwd, -speed);
+    if (studioKeys.d) move.addScaledVector(_flyRight, speed);
+    if (studioKeys.a) move.addScaledVector(_flyRight, -speed);
+    if (studioKeys.up) move.y += speed;
+    if (studioKeys.down) move.y -= speed;
+
+    camera.position.add(move);
+    controls.target.add(move);
+  }
 
   function open(specToEdit = null) {
     studioOpen = true;
     document.body.classList.add('in-studio');
     if (specToEdit) draftSpec = normalizePlaceSpec(specToEdit);
+    undoStack.length = 0;
+    redoStack.length = 0;
     studioPageEl.classList.remove('hidden');
     onEnterStudio();
     controls.mouseButtons = {
       LEFT: null,
-      MIDDLE: THREE.MOUSE.DOLLY,
+      MIDDLE: THREE.MOUSE.PAN,
       RIGHT: THREE.MOUSE.ROTATE,
     };
+    controls.maxDistance = 120;
     controls.target.set(0, 0, 0);
-    camera.position.set(0, 28, 36);
+    camera.position.set(0, 26, 36);
     renderPaintSwatches();
     renderPropChips();
     syncToolbarFromDraft();
     rebuildStudioWorld();
-    brushCursor.visible = activeTab === 'terrain';
+    refreshGhostPreview();
+    studioGrid.visible = showGridOverlay;
+    setTool('place');
     brushCursor.scale.setScalar(brushRadius);
+    renderExplorerList();
   }
 
   function closeVisualOnly() {
     studioOpen = false;
     isSculpting = false;
     brushCursor.visible = false;
+    ghostGroup.visible = false;
+    studioGrid.visible = false;
+    transformCtrl.detach();
+    tcHelper.visible = false;
     document.body.classList.remove('in-studio');
     studioPageEl.classList.add('hidden');
     controls.mouseButtons = {
@@ -615,6 +1341,7 @@ export function setupPlaceStudio({
 
   return {
     open,
+    update,
     isOpen: () => studioOpen,
     refreshSavedPlacesList,
   };

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { pbrMat } from './realisticMaterials.js';
+import { getBiomeTerrainHeight } from './terrainAndBackdrop.js';
 
 function gMat(color, intensity = 1.3) {
   return new THREE.MeshStandardMaterial({
@@ -290,7 +291,8 @@ export function addExtraWorldThings(parent, place, { seats, colliders, actionZon
     const lz = Math.sin(a) * rad;
     if (!isFree(lx, lz, 1.0)) continue;
     const urn = new THREE.Group();
-    urn.position.set(lx, 0, lz);
+    const gy = place.id === 'lobby' && Math.max(Math.abs(lx), Math.abs(lz)) <= 32 ? 0 : getBiomeTerrainHeight(place, lx, lz);
+    urn.position.set(lx, gy, lz);
     const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 0.56, 10), pbrMat('marble', '#ebe5df'));
     ped.position.y = 0.28;
     const shrub = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 8), pbrMat('foliage', '#4ca65a'));

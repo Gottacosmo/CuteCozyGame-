@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { loadObjAvatarRig, PREMADE_OBJ_AVATARS } from './objAvatar.js';
 import { ensureRoomSpatialGrids } from './spatialHash.js';
 
-export const MAX_AVATAR_OBJ_BYTES = 3 * 1024 * 1024;
+export const MAX_AVATAR_OBJ_BYTES = 10 * 1024 * 1024;
 export { PREMADE_OBJ_AVATARS };
 
 export const CUSTOMIZATION_OPTIONS = {
