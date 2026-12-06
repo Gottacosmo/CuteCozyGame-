@@ -105,8 +105,9 @@ db_lock = threading.Lock()
 
 def _get_db():
     os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
-    conn = sqlite3.connect(DB_PATH, check_same_thread=False)
+    conn = sqlite3.connect(DB_PATH, check_same_thread=False, timeout=15.0)
     conn.row_factory = sqlite3.Row
+    conn.execute('PRAGMA busy_timeout=5000;')
     return conn
 
 
@@ -114,7 +115,12 @@ def init_db():
     with db_lock:
         conn = _get_db()
         try:
-            conn.execute('PRAGMA journal_mode=WAL;')
+            try:
+                conn.execute('PRAGMA wal_checkpoint(TRUNCATE);')
+            except Exception:
+                pass
+            conn.execute('PRAGMA journal_mode=DELETE;')
+            conn.execute('PRAGMA synchronous=FULL;')
             conn.execute('''
                 CREATE TABLE IF NOT EXISTS accounts (
                     username TEXT PRIMARY KEY,
@@ -130,6 +136,13 @@ def init_db():
                 )
             ''')
             conn.execute('''
+                CREATE TABLE IF NOT EXISTS account_sessions (
+                    token TEXT PRIMARY KEY,
+                    username TEXT NOT NULL,
+                    created_at REAL NOT NULL
+                )
+            ''')
+            conn.execute('''
                 CREATE TABLE IF NOT EXISTS custom_places (
                     id TEXT PRIMARY KEY,
                     owner_username TEXT NOT NULL,
@@ -138,6 +151,11 @@ def init_db():
                     is_public INTEGER NOT NULL DEFAULT 0,
                     updated_at REAL NOT NULL
                 )
+            ''')
+            # Backfill legacy single-token sessions into account_sessions
+            conn.execute('''
+                INSERT OR IGNORE INTO account_sessions (token, username, created_at)
+                SELECT token, username, updated_at FROM accounts WHERE token IS NOT NULL AND token != ''
             ''')
             conn.commit()
             rows = conn.execute('SELECT id, owner_username, name, data_json FROM custom_places WHERE is_public = 1').fetchall()
@@ -176,6 +194,14 @@ def _get_account_by_token(token: str):
     with db_lock:
         conn = _get_db()
         try:
+            row = conn.execute(
+                '''SELECT a.* FROM account_sessions s
+                   JOIN accounts a ON a.username = s.username
+                   WHERE s.token = ?''',
+                (token,),
+            ).fetchone()
+            if row:
+                return row
             return conn.execute('SELECT * FROM accounts WHERE token = ?', (token,)).fetchone()
         finally:
             conn.close()
@@ -297,27 +323,51 @@ def recv_exact(conn: socket.socket, n: int) -> bytes:
     return bytes(buf)
 
 
-def ws_read_frame(conn: socket.socket):
-    b1, b2 = recv_exact(conn, 2)
-    opcode = b1 & 0x0F
-    masked = (b2 & 0x80) != 0
-    length = b2 & 0x7F
+def ws_read_message(conn: socket.socket):
+    fragments = []
+    msg_opcode = None
+    total_len = 0
 
-    if length == 126:
-        (length,) = struct.unpack('!H', recv_exact(conn, 2))
-    elif length == 127:
-        (length,) = struct.unpack('!Q', recv_exact(conn, 8))
+    while True:
+        b1, b2 = recv_exact(conn, 2)
+        fin = (b1 & 0x80) != 0
+        opcode = b1 & 0x0F
+        masked = (b2 & 0x80) != 0
+        length = b2 & 0x7F
 
-    if length > 8 * 1024 * 1024:
-        raise ValueError('Frame too large')
+        if length == 126:
+            (length,) = struct.unpack('!H', recv_exact(conn, 2))
+        elif length == 127:
+            (length,) = struct.unpack('!Q', recv_exact(conn, 8))
 
-    mask_key = recv_exact(conn, 4) if masked else None
-    payload = bytearray(recv_exact(conn, length))
-    if masked and mask_key:
-        for i in range(length):
-            payload[i] ^= mask_key[i % 4]
+        if length > 16 * 1024 * 1024:
+            raise ValueError('Frame too large')
 
-    return opcode, bytes(payload)
+        mask_key = recv_exact(conn, 4) if masked else None
+        payload = bytearray(recv_exact(conn, length))
+        if masked and mask_key:
+            for i in range(length):
+                payload[i] ^= mask_key[i % 4]
+
+        # Control frames (Close=0x8, Ping=0x9, Pong=0xA) can interleave any message
+        if opcode == 0x8:
+            return 0x8, bytes(payload)
+        if opcode == 0x9:
+            return 0x9, bytes(payload)
+        if opcode == 0xA:
+            if msg_opcode is None and fin:
+                return 0xA, bytes(payload)
+            continue
+
+        if opcode != 0x0:
+            msg_opcode = opcode
+        total_len += len(payload)
+        if total_len > 16 * 1024 * 1024:
+            raise ValueError('Message too large')
+        fragments.append(bytes(payload))
+
+        if fin:
+            return (msg_opcode or 0x1), b''.join(fragments)
 
 
 def send_to_client(client_entry: dict, message_dict: dict):
@@ -386,6 +436,7 @@ def remove_client(client_id: str):
 
 class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
+    rbufsize = 0
 
     def log_message(self, format, *args):
         pass
@@ -454,6 +505,10 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
                             time.time(),
                         ),
                     )
+                    conn.execute(
+                        'INSERT OR REPLACE INTO account_sessions (token, username, created_at) VALUES (?, ?, ?)',
+                        (token, uname_key, time.time()),
+                    )
                     conn.commit()
                     row = conn.execute('SELECT * FROM accounts WHERE username = ?', (uname_key,)).fetchone()
                 finally:
@@ -468,10 +523,17 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
                 conn = _get_db()
                 try:
                     row = conn.execute('SELECT * FROM accounts WHERE username = ?', (uname_key,)).fetchone()
-                    if not row or _hash_password(pw, row['pw_salt']) != row['pw_hash']:
-                        self._send_json(401, {'ok': False, 'error': 'Invalid username or password.'})
+                    if not row:
+                        self._send_json(404, {'ok': False, 'code': 'ACCOUNT_NOT_FOUND', 'error': 'Account not found on server.'})
+                        return
+                    if _hash_password(pw, row['pw_salt']) != row['pw_hash']:
+                        self._send_json(401, {'ok': False, 'code': 'INVALID_PASSWORD', 'error': 'Invalid username or password.'})
                         return
                     token = secrets.token_urlsafe(32)
+                    conn.execute(
+                        'INSERT OR REPLACE INTO account_sessions (token, username, created_at) VALUES (?, ?, ?)',
+                        (token, uname_key, time.time()),
+                    )
                     conn.execute('UPDATE accounts SET token = ?, updated_at = ? WHERE username = ?', (token, time.time(), uname_key))
                     conn.commit()
                     row = conn.execute('SELECT * FROM accounts WHERE username = ?', (uname_key,)).fetchone()
@@ -494,6 +556,7 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
             if not row:
                 self._send_json(401, {'ok': False, 'error': 'Please sign in first.'})
                 return
+            now_ts = time.time()
             with db_lock:
                 conn = _get_db()
                 try:
@@ -503,15 +566,27 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
                         conn.execute('UPDATE accounts SET avatar_json = ? WHERE username = ?', (json.dumps(data['avatar']), row['username']))
                     if 'pet' in data:
                         conn.execute('UPDATE accounts SET pet_json = ? WHERE username = ?', (json.dumps(data['pet']), row['username']))
-                    if 'house' in data and isinstance(data['house'], dict):
-                        conn.execute('UPDATE accounts SET house_json = ? WHERE username = ?', (json.dumps(data['house']), row['username']))
+                    if 'house' in data and isinstance(data['house'], dict) and data['house'].get('code'):
+                        existing_house = None
+                        try:
+                            existing_house = json.loads(row['house_json']) if row['house_json'] else None
+                        except Exception:
+                            existing_house = None
+                        incoming = data['house']
+                        # Guard against accidental overwrite by an un-synced guest starter house
+                        if (
+                            not existing_house
+                            or existing_house.get('code') == incoming.get('code')
+                            or len(incoming.get('furniture') or []) > 0
+                        ):
+                            conn.execute('UPDATE accounts SET house_json = ? WHERE username = ?', (json.dumps(incoming), row['username']))
                     if 'bag' in data and data['bag'] is not None:
                         conn.execute('UPDATE accounts SET bag_json = ? WHERE username = ?', (json.dumps(data['bag']), row['username']))
-                    conn.execute('UPDATE accounts SET updated_at = ? WHERE username = ?', (time.time(), row['username']))
+                    conn.execute('UPDATE accounts SET updated_at = ? WHERE username = ?', (now_ts, row['username']))
                     conn.commit()
                 finally:
                     conn.close()
-            self._send_json(200, {'ok': True})
+            self._send_json(200, {'ok': True, 'updatedAt': now_ts})
             return
 
         if clean_path == '/api/places/save':
@@ -712,16 +787,32 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
         conn = self.connection
         conn.settimeout(None)
 
-        default_name = f'Cutie_{client_id[:4].upper()}'
+        query = urllib.parse.parse_qs(self.path.split('?', 1)[1]) if '?' in self.path else {}
+        ws_token = (query.get('token') or [''])[0]
+        bound_acc = _get_account_by_token(ws_token) if ws_token else None
+
+        default_name = bound_acc['display_name'] if bound_acc else f'Cutie_{client_id[:4].upper()}'
+        bound_username = bound_acc['username'] if bound_acc else None
+        house = None
+        if bound_acc and bound_acc['house_json']:
+            try:
+                loaded_h = json.loads(bound_acc['house_json'])
+                if isinstance(loaded_h, dict) and loaded_h.get('code'):
+                    loaded_h['ownerId'] = client_id
+                    loaded_h['ownerName'] = default_name
+                    house = loaded_h
+            except Exception:
+                house = None
         with houses_lock:
-            house = create_default_house(client_id, default_name)
+            if not house:
+                house = create_default_house(client_id, default_name)
             houses[house['code']] = house
 
         entry = {
             'conn': conn,
             'send_lock': threading.Lock(),
             'house_code': house['code'],
-            'username': None,
+            'username': bound_username,
             'player': {
                 'id': client_id,
                 'name': default_name,
@@ -757,14 +848,17 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
             broadcast_all({'type': 'servers_list', 'servers': get_servers_snapshot()})
 
             while True:
-                opcode, payload = ws_read_frame(conn)
+                opcode, payload = ws_read_message(conn)
                 if opcode == 0x8:
                     break
                 elif opcode == 0x9:
                     with entry['send_lock']:
                         conn.sendall(ws_encode_pong(payload))
                 elif opcode == 0x1:
-                    msg = json.loads(payload.decode('utf-8'))
+                    try:
+                        msg = json.loads(payload.decode('utf-8'))
+                    except Exception:
+                        continue
                     self._process_ws_message(client_id, entry, msg)
         except Exception:
             pass
@@ -870,6 +964,7 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
                     'id': client_id,
                     'name': player['name'],
                     'text': text,
+                    'msgId': msg.get('msgId'),
                 })
 
         elif mtype == 'create_server':

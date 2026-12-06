@@ -1,8 +1,8 @@
+import { EXTRA_MINIGAMES_META, launchExtraMinigame } from './minigameExtras.js';
+
 /**
- * Fun Cutecore Minigames Hub:
- * 1. Strawberry Catch (30s arcade catcher)
- * 2. Cutecore Rhythm Tap (4-lane rhythm game: D / F / J / K or click)
- * 3. Pastel Memory Match (4x4 card flip game)
+ * Fun Cutecore Minigames Hub (23 Playable Minigames!):
+ * Original 3 + 20 interactive arcade, puzzle, reflex & strategy games.
  */
 
 const STARS_STORAGE_KEY = 'cutecore_stars_v1';
@@ -42,6 +42,10 @@ export class MinigamesManager {
     });
   }
 
+  setCleanup(fn) {
+    this.activeCleanup = fn || null;
+  }
+
   close() {
     if (this.activeCleanup) {
       this.activeCleanup();
@@ -55,31 +59,38 @@ export class MinigamesManager {
       this.activeCleanup();
       this.activeCleanup = null;
     }
+    const coreGames = [
+      { id: 'catch', emoji: '🍓', title: 'Strawberry Catch', desc: 'Catch falling berries & boba, dodge bombs!' },
+      { id: 'rhythm', emoji: '🎵', title: 'Cutecore Rhythm Tap', desc: 'Tap D / F / J / K to hit pastel notes!' },
+      { id: 'memory', emoji: '🎀', title: 'Pastel Memory Match', desc: 'Match all 8 cute pairs in fewest flips!' },
+    ];
+    const allGames = [...coreGames, ...EXTRA_MINIGAMES_META];
     this.stageEl.innerHTML = `
-      <div class="mg-menu-grid">
-        <button class="mg-card" data-game="catch" type="button">
-          <div class="mg-emoji">&#127827;</div>
-          <div class="mg-title">Strawberry Catch</div>
-          <div class="mg-desc">Catch falling berries &amp; boba, dodge bombs!</div>
-        </button>
-        <button class="mg-card" data-game="rhythm" type="button">
-          <div class="mg-emoji">&#127925;</div>
-          <div class="mg-title">Cutecore Rhythm Tap</div>
-          <div class="mg-desc">Tap D / F / J / K to hit pastel notes!</div>
-        </button>
-        <button class="mg-card" data-game="memory" type="button">
-          <div class="mg-emoji">&#127872;</div>
-          <div class="mg-title">Pastel Memory Match</div>
-          <div class="mg-desc">Match all 8 cute pairs in fewest flips!</div>
-        </button>
+      <input id="mg-search-input" class="name-input" type="text" placeholder="Search ${allGames.length} minigames..." autocomplete="off" style="margin-bottom:8px;" />
+      <div class="mg-menu-grid" id="mg-menu-grid">
+        ${allGames.map((g) => `
+          <button class="mg-card" data-game="${g.id}" data-title="${g.title.toLowerCase()}" type="button">
+            <div class="mg-emoji">${g.emoji}</div>
+            <div class="mg-title">${g.title}</div>
+            <div class="mg-desc">${g.desc}</div>
+          </button>
+        `).join('')}
       </div>
     `;
+    const searchInput = document.getElementById('mg-search-input');
+    searchInput?.addEventListener('input', () => {
+      const q = searchInput.value.trim().toLowerCase();
+      this.stageEl.querySelectorAll('.mg-card').forEach((card) => {
+        card.classList.toggle('hidden', q && !card.dataset.title.includes(q));
+      });
+    });
     this.stageEl.querySelectorAll('.mg-card').forEach((btn) => {
       btn.addEventListener('click', () => {
         const g = btn.dataset.game;
         if (g === 'catch') this.startStrawberryCatch();
         else if (g === 'rhythm') this.startRhythmTap();
         else if (g === 'memory') this.startMemoryMatch();
+        else launchExtraMinigame(this, g);
       });
     });
   }

@@ -43,6 +43,8 @@ export class MultiplayerClient {
     this.lastSentAt = 0;
     this.lastSentPayload = '';
     this.reconnectTimer = null;
+    this._recentChatIds = new Set();
+    this._chatSeq = 0;
 
     this.connect();
   }
@@ -54,7 +56,8 @@ export class MultiplayerClient {
     }
 
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const url = `${proto}//${window.location.host}/ws`;
+    const tok = this.getAuthToken ? this.getAuthToken() : null;
+    const url = tok ? `${proto}//${window.location.host}/ws?token=${encodeURIComponent(tok)}` : `${proto}//${window.location.host}/ws`;
 
     try {
       this.ws = new WebSocket(url);
@@ -322,6 +325,10 @@ export class MultiplayerClient {
 
       case 'player_chat': {
         if (msg.id === this.clientId) {
+          if (msg.msgId && this._recentChatIds.has(msg.msgId)) {
+            this._recentChatIds.delete(msg.msgId);
+            break;
+          }
           this.localAvatar.showChatBubble(msg.text);
         } else {
           const entry = this.remotePlayers.get(msg.id);
@@ -423,15 +430,22 @@ export class MultiplayerClient {
   }
 
   sendChat(text) {
-    const clean = (text || '').trim();
+    const clean = (text || '').trim().slice(0, 160);
     if (!clean) return;
+
+    this.localAvatar.showChatBubble(clean);
+    if (this.onChatMessage) {
+      this.onChatMessage(this.localAvatar.displayName || 'Player', clean, false);
+    }
+
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-      this._send({ type: 'chat', text: clean });
-    } else {
-      this.localAvatar.showChatBubble(clean);
-      if (this.onChatMessage) {
-        this.onChatMessage(this.localAvatar.displayName, clean, false);
+      const msgId = `c_${++this._chatSeq}`;
+      this._recentChatIds.add(msgId);
+      if (this._recentChatIds.size > 40) {
+        const first = this._recentChatIds.values().next().value;
+        this._recentChatIds.delete(first);
       }
+      this._send({ type: 'chat', text: clean, msgId });
     }
   }
 

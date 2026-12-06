@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { pbrMat } from './realisticMaterials.js';
 
 export const PET_OPTIONS = {
   species: [
@@ -63,14 +64,28 @@ export class CutePet {
     }
 
     this.time = Math.random() * 10;
+    this.trickName = null;
+    this.trickTimer = 0;
+    this.scaleMode = 1.0;
     this.bodyGroup = null;
     this.tailMesh = null;
     this.tagSprite = null;
     this._rebuild();
   }
 
-  _mat(color, roughness = 0.36) {
-    return new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.02 });
+  _mat(color, roughness = 0.56) {
+    return pbrMat('foliage', color, { roughness, bumpScale: 0.014, metalness: 0.03, repX: 2, repY: 2 });
+  }
+
+  triggerTrick(name) {
+    if (name === 'giant_pet') this.scaleMode = 1.65;
+    else if (name === 'tiny_pet') this.scaleMode = 0.62;
+    else if (name === 'normal_pet') this.scaleMode = 1.0;
+    else {
+      this.trickName = name;
+      this.trickTimer = 3.2;
+    }
+    this.root.scale.setScalar(this.scaleMode);
   }
 
   setState(partial) {
@@ -105,11 +120,11 @@ export class CutePet {
     }
     this.root.visible = true;
 
-    const mainMat = this._mat(this.state.color, 0.38);
-    const whiteMat = this._mat('#ffffff', 0.35);
-    const pinkAccent = this._mat('#ff77b7', 0.32);
-    const eyeMat = this._mat('#2c1524', 0.2);
-    const goldMat = this._mat('#ffd875', 0.25);
+    const mainMat = this._mat(this.state.color, 0.58);
+    const whiteMat = this._mat('#ffffff', 0.52);
+    const pinkAccent = this._mat('#ff77b7', 0.44);
+    const eyeMat = new THREE.MeshPhysicalMaterial({ color: '#1b1018', roughness: 0.04, clearcoat: 1.0, envMapIntensity: 1.5 });
+    const goldMat = pbrMat('metal', '#ffd875', { roughness: 0.2, metalness: 0.85, repX: 1, repY: 1 });
 
     const g = new THREE.Group();
     this.root.add(g);
@@ -295,6 +310,26 @@ export class CutePet {
 
     if (this.tailMesh) {
       this.tailMesh.rotation.z = Math.sin(this.time * 8) * 0.28;
+    }
+
+    if (this.trickTimer > 0 && this.bodyGroup) {
+      this.trickTimer -= dt;
+      if (this.trickName === 'spin' || this.trickName === 'orbit' || this.trickName === 'zoomies') {
+        this.bodyGroup.rotation.y += dt * 9.0;
+      } else if (this.trickName === 'rollover' || this.trickName === 'flip') {
+        this.bodyGroup.rotation.z += dt * 7.5;
+      } else if (this.trickName === 'hover') {
+        this.bodyGroup.position.y = 0.65 + Math.sin(this.time * 5) * 0.14;
+      } else if (this.trickName === 'nap') {
+        this.bodyGroup.rotation.x = 0.22;
+        this.bodyGroup.position.y = -0.05;
+      } else {
+        this.bodyGroup.position.y = Math.abs(Math.sin(this.time * 12)) * 0.35;
+      }
+      if (this.trickTimer <= 0) {
+        this.bodyGroup.rotation.set(0, 0, 0);
+        this.trickName = null;
+      }
     }
   }
 

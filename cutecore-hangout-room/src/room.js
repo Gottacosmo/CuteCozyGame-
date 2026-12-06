@@ -8,6 +8,7 @@ import {
   registerSeatsForItem,
 } from './furnitureCatalog.js';
 import { AESTHETICS, getAesthetic } from './aesthetics.js';
+import { getPbrTexturePair } from './realisticMaterials.js';
 
 export { FURNITURE_CATALOG, FURNITURE_CATEGORIES, getFurnitureMeta, AESTHETICS, getAesthetic };
 
@@ -43,11 +44,15 @@ export const HOUSE_THEMES = {
   lightingMoods: AESTHETICS.map((a) => ({ id: a.lighting, label: a.name })),
 };
 
-function plasticMat(color, roughness = 0.28, extra = {}) {
+function plasticMat(color, roughness = 0.34, extra = {}) {
+  const { bumpMap } = getPbrTexturePair('concrete', '#ffffff', 3, 3);
   return new THREE.MeshStandardMaterial({
     color,
+    bumpMap,
+    bumpScale: 0.012,
     roughness,
-    metalness: 0.03,
+    metalness: 0.05,
+    envMapIntensity: 0.95,
     ...extra,
   });
 }
@@ -263,10 +268,13 @@ function addWindowAssembly(parent, width, height, position, rotationY, trimMat) 
     depthWrite: false,
   });
   const glassMat = new THREE.MeshPhysicalMaterial({
-    color: 0xffeef6,
+    color: 0xf4fbff,
     transparent: true,
-    opacity: 0.22,
-    roughness: 0.06,
+    opacity: 0.28,
+    roughness: 0.04,
+    metalness: 0.1,
+    clearcoat: 1.0,
+    envMapIntensity: 1.5,
     depthWrite: false,
   });
 

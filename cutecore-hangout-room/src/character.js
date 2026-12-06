@@ -746,19 +746,35 @@ export class RobloxAvatar {
     this.chatText = '';
     this.chatExpiresAt = 0;
     this.isSpeaking = false;
+    this.titleBadge = '';
+    this.speedMult = 1.0;
+    this.jumpMult = 1.0;
+    this.extraGravityMult = 1.0;
+    this.autoSpin = false;
+    this.autoHop = false;
 
     this.rig = {};
     this.heldItemType = null;
     this._buildAvatar();
   }
 
-  _plastic(color, roughness = 0.3, extra = {}) {
+  _plastic(color, roughness = 0.34, extra = {}) {
     return new THREE.MeshStandardMaterial({
       color,
       roughness,
-      metalness: 0.02,
+      metalness: 0.04,
+      envMapIntensity: 0.92,
       ...extra,
     });
+  }
+
+  _plateLabel() {
+    return this.titleBadge ? `[${this.titleBadge}] ${this.displayName}` : this.displayName;
+  }
+
+  setTitleBadge(title) {
+    this.titleBadge = title || '';
+    this._refreshNameplate();
   }
 
   _attachNameSprite(heightY = 2.15) {
@@ -767,7 +783,7 @@ export class RobloxAvatar {
     }
     const displayBubble = this.chatFilterFn ? this.chatFilterFn(this.chatText) : this.chatText;
     const spriteMat = new THREE.SpriteMaterial({
-      map: createNameplateTexture(this.displayName, displayBubble, this.isSpeaking),
+      map: createNameplateTexture(this._plateLabel(), displayBubble, this.isSpeaking),
       transparent: true,
       depthTest: false,
       depthWrite: false,
@@ -1282,25 +1298,30 @@ export class RobloxAvatar {
     const mountZ = this.rig.isObjRig ? -0.18 : -0.22;
     wingsRoot.position.set(0, mountY, mountZ);
 
-    const outerMat = new THREE.MeshStandardMaterial({
+    const outerMat = new THREE.MeshPhysicalMaterial({
       color: '#fff6fb',
       emissive: '#ffb8df',
-      emissiveIntensity: 0.45,
-      roughness: 0.28,
-      metalness: 0.08,
+      emissiveIntensity: 0.42,
+      roughness: 0.22,
+      metalness: 0.1,
+      clearcoat: 0.85,
+      envMapIntensity: 1.3,
     });
-    const tipMat = new THREE.MeshStandardMaterial({
+    const tipMat = new THREE.MeshPhysicalMaterial({
       color: '#ff96ce',
       emissive: '#ff5eb8',
-      emissiveIntensity: 0.55,
-      roughness: 0.25,
+      emissiveIntensity: 0.52,
+      roughness: 0.2,
+      clearcoat: 0.85,
+      envMapIntensity: 1.3,
     });
-    const trimMat = new THREE.MeshStandardMaterial({
+    const trimMat = new THREE.MeshPhysicalMaterial({
       color: '#ffe29a',
       emissive: '#ffba42',
       emissiveIntensity: 0.4,
-      metalness: 0.45,
-      roughness: 0.25,
+      metalness: 0.68,
+      roughness: 0.2,
+      clearcoat: 0.7,
     });
 
     const buildWingSide = (sideSign) => {
@@ -1348,7 +1369,7 @@ export class RobloxAvatar {
     const mat = this.rig.nameSprite.material;
     if (mat.map) mat.map.dispose();
     const displayBubble = this.chatFilterFn ? this.chatFilterFn(this.chatText) : this.chatText;
-    mat.map = createNameplateTexture(this.displayName, displayBubble, this.isSpeaking);
+    mat.map = createNameplateTexture(this._plateLabel(), displayBubble, this.isSpeaking);
     mat.needsUpdate = true;
   }
 
@@ -1467,6 +1488,81 @@ export class RobloxAvatar {
       );
       crystal.position.set(0, 0.05, 0.12);
       this.rig.heldGroup.add(crystal);
+    } else if (this.heldItemType) {
+      // Extra 20+ Collectible Toys & Handheld Props
+      const t = this.heldItemType;
+      const toyGroup = new THREE.Group();
+      const stickMat = this._plastic('#e8d2b8', 0.45);
+      if (t === 'wand' || t === 'bubble_wand' || t === 'sparkler' || t === 'lollipop') {
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.018, 0.56, 8), stickMat);
+        stem.rotation.x = Math.PI / 3;
+        stem.position.set(0, 0.05, 0.22);
+        const headCol = t === 'sparkler' ? '#ffe066' : t === 'lollipop' ? '#ff4d9e' : '#a8e6ff';
+        const tip = new THREE.Mesh(
+          t === 'lollipop' ? new THREE.CylinderGeometry(0.12, 0.12, 0.04, 14) : new THREE.OctahedronGeometry(0.11, 0),
+          new THREE.MeshStandardMaterial({ color: headCol, emissive: headCol, emissiveIntensity: t === 'sparkler' ? 1.6 : 0.7, roughness: 0.2 })
+        );
+        tip.position.set(0, 0.18, 0.44);
+        toyGroup.add(stem, tip);
+      } else if (t === 'guitar') {
+        const body = new THREE.Mesh(new RoundedBoxGeometry(0.32, 0.42, 0.09, 2, 0.04), this._plastic('#d96b98', 0.28));
+        body.position.set(-0.08, 0.06, 0.2);
+        body.rotation.z = 0.45;
+        const neck = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.55, 0.05), this._plastic('#8c5838', 0.5));
+        neck.position.set(0.06, 0.34, 0.22);
+        neck.rotation.z = 0.45;
+        toyGroup.add(body, neck);
+      } else if (t === 'parasol' || t === 'umbrella') {
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.95, 8), this._plastic('#ffffff', 0.3));
+        shaft.position.set(0, 0.36, 0.1);
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(0.58, 0.24, 10), this._plastic(t === 'parasol' ? '#ff9ed2' : '#6ec4ff', 0.4));
+        cap.position.set(0, 0.82, 0.1);
+        toyGroup.add(shaft, cap);
+      } else if (t === 'camera' || t === 'book' || t === 'plushie') {
+        const box = new THREE.Mesh(
+          new RoundedBoxGeometry(0.24, 0.18, 0.12, 2, 0.03),
+          this._plastic(t === 'camera' ? '#2c303a' : t === 'book' ? '#ff70a6' : '#ffd2e6', 0.35)
+        );
+        box.position.set(0, 0.02, 0.14);
+        toyGroup.add(box);
+        if (t === 'camera') {
+          const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.08, 12), this._plastic('#99d6ff', 0.1, { metalness: 0.8 }));
+          lens.rotation.x = Math.PI / 2;
+          lens.position.set(0, 0.02, 0.21);
+          toyGroup.add(lens);
+        }
+      } else if (t === 'balloon') {
+        const str = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.85, 6), stickMat);
+        str.position.set(0, 0.4, 0.12);
+        const bal = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), this._plastic('#ff5eb8', 0.18));
+        bal.scale.set(0.95, 1.15, 0.95);
+        bal.position.set(0, 0.92, 0.12);
+        toyGroup.add(str, bal);
+      } else if (t === 'lantern' || t === 'flashlight') {
+        const glow = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.08, 0.09, 0.22, 10),
+          new THREE.MeshStandardMaterial({ color: '#ffe699', emissive: '#ffaa33', emissiveIntensity: 1.6 })
+        );
+        glow.position.set(0, -0.05, 0.22);
+        toyGroup.add(glow);
+      } else if (t === 'sword' || t === 'flag') {
+        const blade = new THREE.Mesh(
+          new THREE.BoxGeometry(0.05, 0.86, 0.02),
+          this._plastic(t === 'sword' ? '#dce8f5' : '#ff6eb4', 0.2, { metalness: t === 'sword' ? 0.8 : 0.1 })
+        );
+        blade.rotation.x = Math.PI / 3;
+        blade.position.set(0, 0.24, 0.34);
+        toyGroup.add(blade);
+      } else {
+        // microphone, skateboard, flower, donut, trophy, fan, coffee
+        const prop = new THREE.Mesh(
+          new THREE.TorusKnotGeometry(0.09, 0.03, 24, 6),
+          new THREE.MeshStandardMaterial({ color: '#ffd166', emissive: '#ff8ec7', emissiveIntensity: 0.45, roughness: 0.25, metalness: 0.35 })
+        );
+        prop.position.set(0, 0.06, 0.16);
+        toyGroup.add(prop);
+      }
+      this.rig.heldGroup.add(toyGroup);
     }
   }
 
@@ -1746,7 +1842,7 @@ export class RobloxAvatar {
       const worldX = moveVec.x * cos + moveVec.y * sin;
       const worldZ = -moveVec.x * sin + moveVec.y * cos;
 
-      const boostMult = this.boostTimer > 0 ? 1.75 : 1.0;
+      const boostMult = (this.boostTimer > 0 ? 1.75 : 1.0) * (this.speedMult || 1.0);
       const speed = (input.sprint ? 6.2 : 4.4) * mag * boostMult;
       if (onIce) {
         const targetVx = worldX * speed * 1.28;
@@ -1778,12 +1874,15 @@ export class RobloxAvatar {
     }
 
     if (!this.isFlying && input.jump && this.isGrounded) {
-      this.velocityY = roomData.isObby ? 7.2 : 5.9;
+      this.velocityY = (roomData.isObby ? 7.2 : 5.9) * (this.jumpMult || 1.0);
       this.isGrounded = false;
       if (obbyCallbacks && obbyCallbacks.onJump) obbyCallbacks.onJump();
+    } else if (!this.isFlying && this.autoHop && this.isGrounded) {
+      this.velocityY = 4.6 * (this.jumpMult || 1.0);
+      this.isGrounded = false;
     }
 
-    const gravScale = roomData.gravityScale || 1.0;
+    const gravScale = (roomData.gravityScale || 1.0) * (this.extraGravityMult || 1.0);
 
     if (this.isFlying) {
       // Gravity suspended in Flight Mode; check checkpoints/hazards if landing gently
@@ -1983,6 +2082,11 @@ export class RobloxAvatar {
       }
     }
 
+    if (this.autoSpin) {
+      this.facingAngle += dt * 4.2;
+      this.root.rotation.y = this.facingAngle;
+    }
+
     if (this.emoteTimer > 0 && this.activeEmote) this.currentAnim = this.activeEmote;
     else if (this.isFlying) this.currentAnim = 'fly';
     else if (this.poseTimer > 0) this.currentAnim = 'pose';
@@ -2107,6 +2211,48 @@ export class RobloxAvatar {
       this.rig.leftLeg.rotation.x = Math.sin(this.idleTime * 8) * 0.16;
       this.rig.rightLeg.rotation.x = -Math.sin(this.idleTime * 8) * 0.16;
       this.rig.head.rotation.z = Math.sin(this.idleTime * 5) * 0.07;
+      return;
+    }
+
+    if (['spin', 'backflip', 'bow', 'jumpjack', 'karate', 'ballet', 'moonwalk', 'dab', 'float', 'meditate', 'clap', 'salute', 'shy', 'sleepy', 'flex', 'disco', 'freeze', 'ninja', 'pirate', 'superhero', 'skate', 'hype'].includes(anim)) {
+      const t = this.idleTime;
+      this.rig.bodyRoot.rotation.x = 0;
+      if (anim === 'spin' || anim === 'ballet' || anim === 'disco') {
+        this.rig.bodyRoot.rotation.y = (t * (anim === 'disco' ? 6 : 8)) % (Math.PI * 2);
+        this.rig.leftArm.rotation.z = -1.1;
+        this.rig.rightArm.rotation.z = 1.1;
+        this.rig.bodyRoot.position.y = Math.abs(Math.sin(t * 6)) * 0.14;
+      } else if (anim === 'backflip') {
+        this.rig.bodyRoot.rotation.x = -(t * 7.5) % (Math.PI * 2);
+        this.rig.bodyRoot.position.y = Math.abs(Math.sin(t * 3.75)) * 0.85;
+      } else if (anim === 'bow' || anim === 'shy' || anim === 'sleepy') {
+        this.rig.bodyRoot.rotation.x = anim === 'bow' ? 0.65 : 0.15;
+        this.rig.head.rotation.z = Math.sin(t * 3) * 0.12;
+        this.rig.leftArm.rotation.x = -0.25;
+        this.rig.rightArm.rotation.x = -0.25;
+      } else if (anim === 'float' || anim === 'meditate') {
+        this.rig.bodyRoot.position.y = 0.45 + Math.sin(t * 2.4) * 0.16;
+        this.rig.leftLeg.rotation.x = -0.9;
+        this.rig.rightLeg.rotation.x = -0.9;
+        this.rig.leftArm.rotation.x = -0.7;
+        this.rig.rightArm.rotation.x = -0.7;
+      } else if (anim === 'dab' || anim === 'superhero' || anim === 'ninja') {
+        this.rig.bodyRoot.rotation.x = 0.25;
+        this.rig.leftArm.rotation.x = -2.2;
+        this.rig.rightArm.rotation.x = 0.5;
+        this.rig.leftArm.rotation.z = -0.9;
+      } else if (anim === 'clap') {
+        this.rig.leftArm.rotation.x = -1.2;
+        this.rig.rightArm.rotation.x = -1.2;
+        this.rig.leftArm.rotation.z = 0.22 + Math.sin(t * 14) * 0.18;
+        this.rig.rightArm.rotation.z = -0.22 - Math.sin(t * 14) * 0.18;
+      } else {
+        this.rig.leftArm.rotation.x = -1.6 + Math.sin(t * 10) * 0.8;
+        this.rig.rightArm.rotation.x = -1.6 - Math.sin(t * 10) * 0.8;
+        this.rig.leftLeg.rotation.x = Math.sin(t * 10) * 0.45;
+        this.rig.rightLeg.rotation.x = -Math.sin(t * 10) * 0.45;
+        this.rig.bodyRoot.position.y = Math.abs(Math.sin(t * 10)) * 0.18;
+      }
       return;
     }
 

@@ -20,6 +20,8 @@ import { AccountClient } from './accountClient.js';
 import { setupPlaceStudio } from './studioController.js';
 import { buildCustomPlace, STUDIO_SKY_PRESETS, sampleTerrainHeight } from './placeDesigner.js';
 import { parseRobloxUpload, buildRobloxPlace } from './robloxImporter.js';
+import { updateSceneEnvironment } from './realisticMaterials.js';
+import { ExtraFeaturesController } from './extraFeatures.js';
 
 const canvas = document.getElementById('scene-canvas');
 
@@ -39,7 +41,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xffc9df);
 scene.fog = new THREE.FogExp2(0xffd0e3, 0.0085);
 
-const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 240);
+const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 1100);
 camera.position.set(0, 4.2, 13.5);
 
 const controls = new OrbitControls(camera, canvas);
@@ -51,10 +53,11 @@ controls.maxPolarAngle = Math.PI * 0.485;
 controls.minPolarAngle = 0.18;
 controls.target.set(0, 1.3, 7.2);
 
-// Sky Dome
+// Sky Dome + Realistic Volumetric Clouds
 let skyUniforms = null;
+const skyClouds = [];
 function createSkyDome() {
-  const skyGeo = new THREE.SphereGeometry(140, 32, 24);
+  const skyGeo = new THREE.SphereGeometry(680, 32, 24);
   skyUniforms = {
     topColor: { value: new THREE.Color(0x7cb5ff) },
     midColor: { value: new THREE.Color(0xffb8db) },
@@ -91,48 +94,81 @@ function createSkyDome() {
   scene.add(new THREE.Mesh(skyGeo, skyMat));
 
   const sunDisc = new THREE.Mesh(
-    new THREE.SphereGeometry(5.5, 24, 24),
-    new THREE.MeshBasicMaterial({ color: 0xffe8d6, fog: false })
+    new THREE.SphereGeometry(22, 24, 24),
+    new THREE.MeshBasicMaterial({ color: 0xfff2de, fog: false })
   );
-  sunDisc.position.set(-64, 24, -60);
+  sunDisc.position.set(-280, 120, -260);
   scene.add(sunDisc);
+
+  const cloudMat = new THREE.MeshStandardMaterial({
+    color: '#ffffff',
+    emissive: '#fff6ee',
+    emissiveIntensity: 0.22,
+    roughness: 0.95,
+    metalness: 0.0,
+    transparent: true,
+    opacity: 0.84,
+    fog: false,
+  });
+  for (let i = 0; i < 16; i++) {
+    const cg = new THREE.Group();
+    const angle = (i / 16) * Math.PI * 2;
+    const dist = 75 + (i % 4) * 32;
+    cg.position.set(Math.cos(angle) * dist, 38 + (i % 3) * 9, Math.sin(angle) * dist);
+    for (let p = 0; p < 4; p++) {
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(4.5 + (p % 2) * 2.1, 10, 8), cloudMat);
+      puff.position.set((p - 1.5) * 4.4, (p % 2) * 1.2, ((p * 3) % 2 - 0.5) * 2.2);
+      puff.scale.set(1.5, 0.62, 1.15);
+      cg.add(puff);
+    }
+    scene.add(cg);
+    skyClouds.push({ group: cg, baseAngle: angle, dist, speed: 0.008 + (i % 3) * 0.004 });
+  }
 }
 createSkyDome();
 
-const ambientLight = new THREE.AmbientLight(0xffd8e8, 0.88);
+const ambientLight = new THREE.AmbientLight(0xffd8e8, 0.65);
 scene.add(ambientLight);
 
-const hemiLight = new THREE.HemisphereLight(0xffb8db, 0x98d99a, 1.0);
-hemiLight.position.set(0, 24, 0);
+const hemiLight = new THREE.HemisphereLight(0xffb8db, 0x98d99a, 0.92);
+hemiLight.position.set(0, 28, 0);
 scene.add(hemiLight);
 
-const sunLight = new THREE.DirectionalLight(0xffe3cf, 1.65);
-sunLight.position.set(-28, 22, -24);
+const sunLight = new THREE.DirectionalLight(0xffe3cf, 1.85);
+sunLight.position.set(-32, 28, -26);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(2048, 2048);
 sunLight.shadow.camera.near = 1;
-sunLight.shadow.camera.far = 95;
-sunLight.shadow.camera.left = -32;
-sunLight.shadow.camera.right = 32;
-sunLight.shadow.camera.top = 32;
-sunLight.shadow.camera.bottom = -32;
-sunLight.shadow.bias = -0.0005;
+sunLight.shadow.camera.far = 140;
+sunLight.shadow.camera.left = -42;
+sunLight.shadow.camera.right = 42;
+sunLight.shadow.camera.top = 42;
+sunLight.shadow.camera.bottom = -42;
+sunLight.shadow.bias = -0.0002;
+sunLight.shadow.normalBias = 0.024;
 scene.add(sunLight);
+scene.add(sunLight.target);
 
 function applyPlaceLighting(place) {
   scene.background.set(place.fogHex);
   scene.fog.color.set(place.fogHex);
-  scene.fog.density = 0.0075;
+  scene.fog.density = place.scenery === 'cyberpunk_city' ? 0.0065 : 0.0052;
   ambientLight.color.set(place.ambientHex);
-  ambientLight.intensity = 0.9;
+  ambientLight.intensity = 0.68;
   hemiLight.color.set(place.skyMid);
   hemiLight.groundColor.set(place.groundColor);
-  hemiLight.intensity = 1.0;
+  hemiLight.intensity = 0.95;
   sunLight.color.set(place.sunHex);
-  sunLight.intensity = 1.65;
+  sunLight.intensity = 1.85;
   skyUniforms.topColor.value.set(place.skyTop);
   skyUniforms.midColor.value.set(place.skyMid);
   skyUniforms.horizonColor.value.set(place.skyHorizon);
+  updateSceneEnvironment(renderer, scene, {
+    skyTop: place.skyTop,
+    skyMid: place.skyMid,
+    skyHorizon: place.skyHorizon,
+    groundColor: place.groundColor,
+  });
 }
 
 function applySkyPreset(skyId) {
@@ -155,15 +191,21 @@ function applyHouseLighting(mood) {
   skyUniforms.topColor.value.set(aes.skyTop);
   skyUniforms.midColor.value.set(aes.skyMid);
   skyUniforms.horizonColor.value.set(aes.skyHorizon);
+  updateSceneEnvironment(renderer, scene, {
+    skyTop: aes.skyTop,
+    skyMid: aes.skyMid,
+    skyHorizon: aes.skyHorizon,
+    groundColor: aes.hemiGround,
+  });
 }
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
 const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(window.innerWidth, window.innerHeight),
-  0.32,
-  0.5,
-  0.88
+  0.22,
+  0.45,
+  0.90
 );
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
@@ -300,11 +342,13 @@ function applyRestoredAccount(acc) {
   }
   if (ui) {
     ui.refreshAvatarUI();
-    ui.setAccountState(acc);
+    ui.setAccountState(acc._needsReauthSync ? null : acc);
   }
   syncFlyUI();
+  if (acc.house && ui) ui.setMyHouse(acc.house);
   if (multiplayer) {
-    multiplayer.sendAuthBind(accountClient.token);
+    if (acc.house) multiplayer.myHouse = acc.house;
+    if (!acc._needsReauthSync) multiplayer.sendAuthBind(accountClient.token);
     multiplayer.sendAvatarUpdate();
     multiplayer.sendPetUpdate();
   }
@@ -434,7 +478,11 @@ ui = setupUI({
   onAuthLogin: async (username, password) => {
     const acc = await accountClient.login({ username, password });
     applyRestoredAccount(acc);
-    ui.showToast(`Welcome back, ${acc.displayName}! Restored your saves.`);
+    ui.showToast(
+      acc._rehydratedFromBackup
+        ? `Welcome back, ${acc.displayName}! Re-synced your local backup after server restart.`
+        : `Welcome back, ${acc.displayName}! Restored your saves.`
+    );
     placeStudio?.refreshSavedPlacesList();
   },
   onAuthRegister: async (username, password) => {
@@ -536,6 +584,7 @@ function handleFishingAction() {
     musicPlayer.playSfx('win');
     ui.renderBag({ fishBag, groceryBag });
     ui.showToast(`Caught ${caught.emoji} ${caught.name}! (+${caught.stars} ★)`);
+    accountClient.queueSave({ bag: gatherAccountState().bag });
     stopFishing();
   }
 }
@@ -550,7 +599,12 @@ multiplayer = new MultiplayerClient({
   chatFilterFn: (t) => filterChatText(t, ui.isModerationEnabled()),
   onStatusChange: (status) => ui.setNetworkStatus(status),
   onChatMessage: (sender, text, isSystem) => ui.addChatMessage(sender, text, isSystem),
-  onMyHouseSync: (house) => ui.setMyHouse(house),
+  onMyHouseSync: (house) => {
+    ui.setMyHouse(house);
+    if (house && accountClient.isSignedIn()) {
+      accountClient.updateLocalBackup({ house });
+    }
+  },
   onServersUpdated: (servers, currentRoomId) => ui.setServersList(servers, currentRoomId),
   onJoinError: (msg) => ui.showToast(msg, 3800),
   onRoomChanged: ({ roomId, serverInfo, house, isOwner }) => {
@@ -1168,7 +1222,18 @@ function animate() {
   }
 
   controls.update();
+  const sunCx = Math.round(character.root.position.x);
+  const sunCz = Math.round(character.root.position.z);
+  sunLight.target.position.set(sunCx, 0, sunCz);
+  sunLight.position.set(sunCx - 32, 28, sunCz - 26);
+  for (let i = 0; i < skyClouds.length; i++) {
+    const c = skyClouds[i];
+    const a = c.baseAngle + elapsed * c.speed;
+    c.group.position.x = Math.cos(a) * c.dist;
+    c.group.position.z = Math.sin(a) * c.dist;
+  }
   roomData.update(elapsed, dt);
+  extraFeatures.update(dt, elapsed);
 
   if (inStudio) {
     ui.setInteractionPrompt(false);
@@ -1239,6 +1304,9 @@ function launchCustomOrRobloxPlace(spec, opts = {}) {
   }
   wireOutdoorCallbacks(roomData);
   applySkyPreset((spec && spec.skyPreset) || 'sakura');
+  if (spec && spec.format === 'roblox_v1') {
+    scene.fog.density = 0.0014;
+  }
   ui.setObbyHudVisible(false);
   ui.setRoomUI({
     roomId: opts.roomId || (spec && spec.id) || 'custom_draft',
@@ -1283,10 +1351,30 @@ placeStudio = setupPlaceStudio({
   openAccountModal: () => ui.openAccountModal(),
 });
 
+const extraFeatures = new ExtraFeaturesController({
+  scene,
+  camera,
+  renderer,
+  bloomPass,
+  canvas,
+  character,
+  pet: localPet,
+  musicPlayer,
+  skyUniforms,
+  applyCameraPreset,
+  showToast: (msg, ms) => ui?.showToast(msg, ms),
+  toggleFly,
+});
+
 accountClient.restoreSession().then((acc) => {
   if (acc) {
     applyRestoredAccount(acc);
-    ui.showToast(`Welcome back, ${acc.displayName}!`, 2600);
+    ui.showToast(
+      acc._needsReauthSync
+        ? `Restored ${acc.displayName} locally — sign in to re-sync after server restart!`
+        : `Welcome back, ${acc.displayName}!`,
+      3200
+    );
   }
 });
 

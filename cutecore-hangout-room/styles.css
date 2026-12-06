@@ -18,7 +18,15 @@
   box-sizing: border-box;
   margin: 0;
   padding: 0;
+  -webkit-user-select: none;
   user-select: none;
+}
+
+input,
+textarea,
+select {
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 html,
@@ -983,7 +991,9 @@ kbd {
 
 /* Minigames Modal */
 .minigames-frame {
-  width: min(500px, 94vw);
+  width: min(640px, 95vw);
+  max-height: 86vh;
+  overflow-y: auto;
   background: #ffffff;
   border-radius: 22px;
   padding: 16px;
@@ -1153,6 +1163,7 @@ kbd {
   font-size: 13px;
   font-weight: 700;
   outline: none;
+  -webkit-user-select: text;
   user-select: text;
 }
 

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { createFurnitureByType, getFurnitureMeta, registerSeatsForItem } from './furnitureCatalog.js';
+import { pbrMat, makeRealisticWaterMaterial } from './realisticMaterials.js';
 
 export const TERRAIN_GRID = 36;
 export const TERRAIN_SIZE = 76;
@@ -339,24 +340,21 @@ export function buildCustomPlace(scene, rawSpec) {
   }
   syncTerrainGeometry();
 
-  const terrainMat = new THREE.MeshStandardMaterial({
+  const terrainMat = pbrMat('grass', '#ffffff', {
     vertexColors: true,
-    roughness: 0.86,
+    roughness: 0.85,
     metalness: 0.03,
+    bumpScale: 0.032,
+    repX: 16,
+    repY: 16,
   });
   const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
   terrainMesh.receiveShadow = true;
   terrainMesh.castShadow = true;
   group.add(terrainMesh);
 
-  // Water plane
-  const waterMat = new THREE.MeshPhysicalMaterial({
-    color: placeSpec.waterColor || '#5ec8f2',
-    transparent: true,
-    opacity: 0.78,
-    roughness: 0.1,
-    metalness: 0.08,
-  });
+  // Realistic animated water plane
+  const { material: waterMat, bumpMap: waterBump } = makeRealisticWaterMaterial(placeSpec.waterColor || '#5ec8f2');
   const waterMesh = new THREE.Mesh(new THREE.PlaneGeometry(placeSpec.size * 1.4, placeSpec.size * 1.4), waterMat);
   waterMesh.rotation.x = -Math.PI / 2;
   waterMesh.visible = Boolean(placeSpec.waterEnabled);
@@ -526,6 +524,10 @@ export function buildCustomPlace(scene, rawSpec) {
     update(elapsed) {
       if (waterMesh.visible) {
         waterMesh.position.y = Number(placeSpec.waterHeight ?? -0.35) + Math.sin(elapsed * 1.6) * 0.025;
+        if (waterBump) {
+          waterBump.offset.x = elapsed * 0.035;
+          waterBump.offset.y = elapsed * 0.022;
+        }
       }
     },
     dispose() {

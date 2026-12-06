@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { getPlace } from './places.js';
 import { createFurnitureByType, getFurnitureMeta, registerSeatsForItem } from './furnitureCatalog.js';
+import { pbrMat, makeRealisticWaterMaterial } from './realisticMaterials.js';
+import { addRealisticObjectsSuite } from './placeProps.js';
+import { addExtraWorldThings } from './worldFeatures.js';
 
 function createLobbyTileTexture() {
   const c = document.createElement('canvas');
@@ -287,78 +290,111 @@ function addGrassAndFlowers(parent, count, radiusMin, radiusMax, grassColor = '#
 function addTree(parent, x, z, style = 'sakura', colliders = null) {
   const g = new THREE.Group();
   g.position.set(x, 0, z);
+  const barkMat = pbrMat('bark', style === 'palm' ? '#8c623d' : '#664636', { roughness: 0.88, repX: 1, repY: 3 });
 
   if (style === 'palm') {
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 4.6, 8), mat('#9c6b43', 0.8));
+    const rootFlare = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 0.45, 8), barkMat);
+    rootFlare.position.y = 0.22;
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 4.6, 10), barkMat);
     trunk.position.y = 2.3;
     trunk.rotation.z = 0.08;
     trunk.castShadow = true;
-    g.add(trunk);
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2;
-      const leaf = new THREE.Mesh(new RoundedBoxGeometry(2.0, 0.12, 0.58, 2, 0.04), mat('#4cb866', 0.62));
-      leaf.position.set(Math.cos(a) * 0.95 - 0.15, 4.55, Math.sin(a) * 0.95);
+    g.add(rootFlare, trunk);
+    const frondMat = pbrMat('foliage', '#46ab5e', { roughness: 0.58, repX: 2, repY: 1 });
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2;
+      const leaf = new THREE.Mesh(new RoundedBoxGeometry(2.2, 0.1, 0.55, 2, 0.04), frondMat);
+      leaf.position.set(Math.cos(a) * 1.0 - 0.15, 4.55, Math.sin(a) * 1.0);
       leaf.rotation.y = -a;
-      leaf.rotation.z = -0.25;
+      leaf.rotation.z = -0.28;
+      leaf.castShadow = true;
       g.add(leaf);
     }
   } else if (style === 'pine') {
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 1.8, 8), mat('#69452c', 0.85));
-    trunk.position.y = 0.9;
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, 1.9, 10), barkMat);
+    trunk.position.y = 0.95;
+    trunk.castShadow = true;
     g.add(trunk);
-    [2.3, 3.5, 4.5].forEach((cy, idx) => {
+    const pineNeedle = pbrMat('foliage', '#2f6142', { roughness: 0.78, repX: 2, repY: 2 });
+    const snowMat = pbrMat('stone', '#edf5fc', { roughness: 0.82, repX: 2, repY: 2 });
+    [2.3, 3.45, 4.5].forEach((cy, idx) => {
       const cone = new THREE.Mesh(
-        new THREE.ConeGeometry(1.8 - idx * 0.38, 2.0, 9),
-        mat(idx === 2 ? '#e8f2fa' : '#356947', 0.75)
+        new THREE.ConeGeometry(1.9 - idx * 0.4, 2.05, 11),
+        idx === 2 ? snowMat : pineNeedle
       );
       cone.position.y = cy;
       cone.castShadow = true;
+      cone.receiveShadow = true;
       g.add(cone);
     });
   } else if (style === 'bamboo') {
-    for (let i = 0; i < 3; i++) {
-      const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 5.2, 8), mat('#78bf6b', 0.55));
-      stalk.position.set((i - 1) * 0.35, 2.6, (i % 2) * 0.25);
+    const bamMat = pbrMat('wood', '#6eb863', { roughness: 0.42, repX: 1, repY: 3 });
+    const leafMat = pbrMat('foliage', '#569c4d', { roughness: 0.68, repX: 2, repY: 2 });
+    for (let i = 0; i < 4; i++) {
+      const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 5.2, 8), bamMat);
+      stalk.position.set(((i % 2) - 0.5) * 0.45, 2.6, (Math.floor(i / 2) - 0.5) * 0.45);
       stalk.castShadow = true;
       g.add(stalk);
     }
-    const crown = new THREE.Mesh(new THREE.SphereGeometry(1.2, 10, 8), mat('#62ab58', 0.7));
+    const crown = new THREE.Mesh(new THREE.SphereGeometry(1.3, 12, 10), leafMat);
     crown.scale.set(1.3, 0.65, 1.3);
     crown.position.y = 5.1;
+    crown.castShadow = true;
     g.add(crown);
   } else {
     const leafCol =
       style === 'sakura'
-        ? '#ffb3d8'
+        ? '#ffa8d2'
         : style === 'autumn'
         ? '#d9763d'
         : style === 'neon'
         ? '#ff4dc4'
-        : '#5cb868';
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 2.6, 8), mat('#785243', 0.8));
-    trunk.position.y = 1.3;
+        : '#4ea85a';
+    const leafMat = pbrMat('foliage', leafCol, { roughness: 0.72, repX: 2, repY: 2 });
+    const rootFlare = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.48, 0.45, 8), barkMat);
+    rootFlare.position.y = 0.22;
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.31, 2.7, 10), barkMat);
+    trunk.position.y = 1.35;
     trunk.castShadow = true;
-    const crown1 = new THREE.Mesh(new THREE.SphereGeometry(1.75, 12, 10), mat(leafCol, 0.68));
-    crown1.position.y = 3.4;
+    const b1 = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 1.4, 7), barkMat);
+    b1.position.set(0.45, 2.55, 0.15);
+    b1.rotation.z = -0.58;
+    const b2 = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 1.3, 7), barkMat);
+    b2.position.set(-0.4, 2.45, -0.2);
+    b2.rotation.z = 0.54;
+    const crown1 = new THREE.Mesh(new THREE.SphereGeometry(1.65, 12, 10), leafMat);
+    crown1.position.set(0, 3.55, 0);
     crown1.castShadow = true;
-    const crown2 = new THREE.Mesh(new THREE.SphereGeometry(1.25, 10, 8), mat(leafCol, 0.68));
-    crown2.position.set(0.8, 3.0, 0.4);
-    g.add(trunk, crown1, crown2);
+    const crown2 = new THREE.Mesh(new THREE.SphereGeometry(1.22, 10, 8), leafMat);
+    crown2.position.set(0.95, 3.1, 0.42);
+    crown2.castShadow = true;
+    const crown3 = new THREE.Mesh(new THREE.SphereGeometry(1.12, 10, 8), leafMat);
+    crown3.position.set(-0.88, 3.05, -0.35);
+    crown3.castShadow = true;
+    g.add(rootFlare, trunk, b1, b2, crown1, crown2, crown3);
   }
 
   parent.add(g);
-  if (colliders) colliders.push({ x, z, radius: 0.58 });
+  if (colliders) colliders.push({ x, z, radius: 0.6 });
   return g;
 }
 
 function addLampPost(parent, x, z, glowColor = '#ffe4a8') {
   const g = new THREE.Group();
   g.position.set(x, 0, z);
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 3.8, 8), mat('#363842', 0.4));
-  pole.position.y = 1.9;
-  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), glowMat(glowColor, 1.8));
-  bulb.position.y = 3.95;
-  g.add(pole, bulb);
+  const ironMat = pbrMat('metal', '#292d36', { roughness: 0.34, metalness: 0.78, repX: 1, repY: 1 });
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 0.5, 10), ironMat);
+  base.position.y = 0.25;
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.1, 3.6, 10), ironMat);
+  pole.position.y = 2.0;
+  pole.castShadow = true;
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.42, 8), ironMat);
+  arm.position.set(0, 3.75, 0);
+  const lanternCap = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.22, 8), ironMat);
+  lanternCap.position.y = 4.24;
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), glowMat(glowColor, 1.9));
+  bulb.position.y = 3.98;
+  g.add(base, pole, arm, lanternCap, bulb);
   parent.add(g);
 }
 
@@ -1015,39 +1051,72 @@ function addCityBuilding(parent, { x, z, w = 9, h = 16, d = 9, bodyColor = '#e6e
   const g = new THREE.Group();
   g.position.set(x, 0, z);
 
-  const body = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 2, 0.12), mat(bodyColor, 0.45));
+  const facadeMat = pbrMat(h > 17 ? 'concrete' : 'brick', bodyColor, {
+    roughness: h > 17 ? 0.55 : 0.68,
+    repX: 3,
+    repY: Math.max(2, Math.round(h / 4)),
+  });
+  const trimStone = pbrMat('stone', trimColor, { roughness: 0.42, repX: 2, repY: 1 });
+  const roofMetal = pbrMat('metal', '#545c6b', { roughness: 0.35, metalness: 0.65, repX: 1, repY: 1 });
+  const winGlassMat = new THREE.MeshPhysicalMaterial({
+    color: windowColor,
+    emissive: windowColor,
+    emissiveIntensity: 0.48,
+    roughness: 0.08,
+    metalness: 0.25,
+    clearcoat: 1.0,
+    envMapIntensity: 1.55,
+  });
+
+  // Ground-floor architectural granite plinth
+  const plinth = new THREE.Mesh(new RoundedBoxGeometry(w + 0.3, 0.7, d + 0.3, 2, 0.06), trimStone);
+  plinth.position.y = 0.35;
+  plinth.receiveShadow = true;
+  g.add(plinth);
+
+  const body = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 2, 0.1), facadeMat);
   body.position.set(0, h / 2, 0);
   body.castShadow = true;
   body.receiveShadow = true;
   g.add(body);
 
-  const roof = new THREE.Mesh(new RoundedBoxGeometry(w + 0.5, 0.5, d + 0.5, 2, 0.08), mat(accentColor, 0.35));
-  roof.position.set(0, h + 0.25, 0);
+  // Horizontal floor cornice ledges + rooftop parapet
+  const roof = new THREE.Mesh(new RoundedBoxGeometry(w + 0.55, 0.52, d + 0.55, 2, 0.08), mat(accentColor, 0.35));
+  roof.position.set(0, h + 0.26, 0);
   g.add(roof);
 
-  // Illuminated rooftop marquee & storefront entrance facing inward/road
-  const marquee = new THREE.Mesh(new RoundedBoxGeometry(w * 0.65, 0.65, 0.25, 2, 0.05), glowMat(accentColor, 1.3));
-  marquee.position.set(0, Math.min(h - 1.2, 4.6), d / 2 + 0.12);
+  // Rooftop HVAC unit & vent pipes
+  const hvac = new THREE.Mesh(new RoundedBoxGeometry(w * 0.26, 0.9, d * 0.24, 2, 0.04), roofMetal);
+  hvac.position.set(-w * 0.2, h + 0.95, -d * 0.18);
+  g.add(hvac);
+
+  // Illuminated storefront marquee & glass doors
+  const marquee = new THREE.Mesh(new RoundedBoxGeometry(w * 0.65, 0.65, 0.25, 2, 0.05), glowMat(accentColor, 1.35));
+  marquee.position.set(0, Math.min(h - 1.2, 4.6), d / 2 + 0.14);
   g.add(marquee);
 
-  const door = new THREE.Mesh(new RoundedBoxGeometry(2.6, 3.0, 0.22, 2, 0.05), glowMat(windowColor, 0.85));
-  door.position.set(0, 1.5, d / 2 + 0.06);
+  const door = new THREE.Mesh(new RoundedBoxGeometry(2.7, 3.1, 0.22, 2, 0.05), winGlassMat);
+  door.position.set(0, 1.55, d / 2 + 0.06);
   g.add(door);
 
   if (hasAwning) {
-    const awning = new THREE.Mesh(new RoundedBoxGeometry(w * 0.82, 0.28, 1.8, 2, 0.06), mat(accentColor, 0.4));
-    awning.position.set(0, 3.4, d / 2 + 0.85);
+    const awning = new THREE.Mesh(new RoundedBoxGeometry(w * 0.82, 0.26, 1.85, 2, 0.06), mat(accentColor, 0.45));
+    awning.position.set(0, 3.45, d / 2 + 0.88);
     awning.rotation.x = 0.22;
+    awning.castShadow = true;
     g.add(awning);
   }
 
-  // Front & Side Glowing Windows
+  // Front & Side Framed Windows + Stone Sills
   const floors = Math.max(1, Math.floor((h - 3.6) / 3.1));
   for (let fl = 0; fl < floors; fl++) {
     const wy = 4.5 + fl * 3.0;
+    const belt = new THREE.Mesh(new THREE.BoxGeometry(w + 0.14, 0.14, d + 0.14), trimStone);
+    belt.position.y = wy - 0.85;
+    g.add(belt);
     for (let cx = -1; cx <= 1; cx++) {
       if (Math.abs(cx * (w * 0.28)) > w * 0.38) continue;
-      const win = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.4, 0.12), glowMat(windowColor, 0.72));
+      const win = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.45, 0.12), winGlassMat);
       win.position.set(cx * (w * 0.28), wy, d / 2 + 0.05);
       g.add(win);
     }
@@ -1352,19 +1421,30 @@ export function buildOutdoorPlace(scene, placeId) {
   const SIZE = 84;
   const HALF = SIZE / 2;
 
-  // Vast Biome Ground
+  const groundKind =
+    ['cairo_oasis', 'tropical_beach'].includes(place.id) ? 'sand'
+    : ['city_market', 'cyberpunk_city', 'skate_park'].includes(place.id) ? 'asphalt'
+    : ['minimalist_plaza', 'paris_cafe', 'lobby'].includes(place.id) ? 'marble'
+    : ['gothic_manor', 'space_outpost', 'winter_rink', 'nordic_pine'].includes(place.id) ? 'stone'
+    : 'grass';
+
+  // Vast Photorealistic PBR Biome Ground
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(SIZE * 2.2, SIZE * 2.2),
-    mat(place.groundColor, 0.88)
+    pbrMat(groundKind, place.groundColor, { repX: 28, repY: 28 })
   );
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   group.add(ground);
 
-  // Subtle decorative path helper (only invoked explicitly by worlds that suit paths!)
+  // Tactile PBR Stone / Asphalt Path Builder
   const addPath = (x, z, w, d, col = place.pathColor) => {
-    const p = new THREE.Mesh(new THREE.BoxGeometry(w, 0.04, d), mat(col, 0.72));
-    p.position.set(x, 0.02, z);
+    const pKind = col === '#343844' || col === '#252b42' ? 'asphalt' : 'cobble';
+    const p = new THREE.Mesh(
+      new THREE.BoxGeometry(w, 0.05, d),
+      pbrMat(pKind, col, { repX: Math.max(2, Math.round(w / 2.5)), repY: Math.max(2, Math.round(d / 2.5)) })
+    );
+    p.position.set(x, 0.025, z);
     p.receiveShadow = true;
     group.add(p);
   };
@@ -2236,6 +2316,29 @@ export function buildOutdoorPlace(scene, placeId) {
     hasWater: Boolean(waterMesh) && place.id !== 'lobby',
   });
 
+  addRealisticObjectsSuite(group, place, {
+    seats,
+    colliders,
+    platforms,
+    actionZones,
+    animatedObjects,
+    hasWater: Boolean(waterMesh) && place.id !== 'lobby',
+  });
+
+  addExtraWorldThings(group, place, {
+    seats,
+    colliders,
+    actionZones,
+    animatedObjects,
+  });
+
+  let waterBumpMap = null;
+  if (waterMesh && place.id !== 'winter_rink' && place.waterColor) {
+    const rw = makeRealisticWaterMaterial(place.waterColor);
+    waterMesh.material = rw.material;
+    waterBumpMap = rw.bumpMap;
+  }
+
   const waterBaseY = waterMesh ? waterMesh.position.y : 0.06;
 
   return {
@@ -2261,6 +2364,10 @@ export function buildOutdoorPlace(scene, placeId) {
       for (const fn of animatedObjects) fn(elapsed);
       if (waterMesh && place.id !== 'winter_rink') {
         waterMesh.position.y = waterBaseY + Math.sin(elapsed * 1.6) * 0.022;
+        if (waterBumpMap) {
+          waterBumpMap.offset.x = elapsed * 0.035;
+          waterBumpMap.offset.y = elapsed * 0.022;
+        }
       }
     },
     dispose() {

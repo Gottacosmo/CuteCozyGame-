@@ -428,7 +428,8 @@
           <h3>Activities</h3>
           <div class="privacy-row">
             <button id="join-obby-btn" class="pastel-pill-btn" type="button">&#129495; Play Sky Obby</button>
-            <button id="toggle-minigames-btn" class="pastel-pill-btn secondary" type="button">&#127918; Open Minigames Hub</button>
+            <button id="toggle-minigames-btn" class="pastel-pill-btn secondary" type="button">&#127918; Minigames (23)</button>
+            <button id="open-features-hub-btn" class="pastel-pill-btn secondary" type="button">&#10024; 200+ Features</button>
           </div>
         </section>
         <section class="custom-section">
@@ -491,10 +492,23 @@
     <div id="minigames-modal" class="polaroid-modal hidden">
       <div class="minigames-frame">
         <div class="polaroid-header">
-          <span>&#127918; Minigames</span>
+          <span>&#127918; Minigames Hub (23 Games)</span>
           <button id="close-minigames-btn" class="icon-close-btn" type="button">&times;</button>
         </div>
         <div id="minigame-stage"></div>
+      </div>
+    </div>
+
+    <!-- 200+ FEATURES HUB MODAL -->
+    <div id="features-modal" class="polaroid-modal hidden">
+      <div class="minigames-frame">
+        <div class="polaroid-header">
+          <span>&#10024; Features &amp; Powers Hub (200 Features)</span>
+          <button id="close-features-btn" class="icon-close-btn" type="button">&times;</button>
+        </div>
+        <input id="features-search-input" class="name-input" type="text" placeholder="Search 200 emotes, toys, weather, pets, titles, powers..." autocomplete="off" />
+        <div id="features-cat-chips" class="chip-row"></div>
+        <div id="features-hub-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:6px;max-height:46vh;overflow-y:auto;"></div>
       </div>
     </div>
 

@@ -953,6 +953,9 @@ export function setupUI({
   const chatInput = document.getElementById('chat-input');
   const chatModBtn = document.getElementById('chat-mod-toggle-btn');
 
+  chatWidget.addEventListener('pointerdown', (e) => e.stopPropagation());
+  chatWidget.addEventListener('mousedown', (e) => e.stopPropagation());
+
   chatCollapseBtn.addEventListener('click', () => {
     chatWidget.classList.toggle('collapsed');
   });
@@ -1007,20 +1010,33 @@ export function setupUI({
 
   chatForm.addEventListener('submit', (e) => {
     e.preventDefault();
+    e.stopPropagation();
     const text = chatInput.value.trim();
-    if (text && onSendChat) onSendChat(text);
     chatInput.value = '';
+    if (text && onSendChat) onSendChat(text);
     chatInput.blur();
   });
 
+  chatInput.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Escape') {
+      chatInput.blur();
+    }
+  });
+
   window.addEventListener('keydown', (e) => {
+    if (document.body.classList.contains('in-studio')) return;
     const active = document.activeElement;
-    if (e.key === '/' && (!active || !['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName))) {
+    const isTyping = active && ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName);
+    if (isTyping) return;
+    if (e.key === '/' || (e.key === 'Enter' && (!active || active === document.body || active.tagName === 'CANVAS'))) {
       e.preventDefault();
       chatWidget.classList.remove('collapsed');
       chatInput.focus();
     }
   });
+
+  addChatMessage('Chat', 'Press / or tap here to chat with everyone!', true);
 
   // POLAROID MODAL
   const polaroidModal = document.getElementById('polaroid-modal');
