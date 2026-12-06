@@ -30,7 +30,7 @@ const renderer = new THREE.WebGLRenderer({
   antialias: true,
   preserveDrawingBuffer: true,
 });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -309,6 +309,7 @@ let ui = null;
 let minigames = null;
 let placeStudio = null;
 const accountClient = new AccountClient();
+const hostedPlaceSpecCache = new Map();
 
 function gatherAccountState() {
   return {
@@ -456,20 +457,21 @@ ui = setupUI({
     try {
       ui.showToast(`Loading Roblox place "${file.name}"...`, 2200);
       const spec = await parseRobloxUpload(file);
-      launchCustomOrRobloxPlace(spec);
       const info = `${spec.parts.length} parts${spec.prompts.length ? `, ${spec.prompts.length} prompts` : ''}`;
-      if (accountClient.isSignedIn()) {
-        try {
-          spec.isPublic = true;
-          const saved = await accountClient.savePlace(spec);
-          spec.id = saved.placeId;
-          placeStudio?.refreshSavedPlacesList();
-          ui.showToast(`🎮 Loaded & published "${spec.name}" (${info})!`, 3800);
-        } catch {
-          ui.showToast(`🎮 Loaded "${spec.name}" (${info}) locally!`, 3400);
+      try {
+        const hosted = await accountClient.hostLivePlace(spec, character.displayName);
+        spec.id = hosted.placeId;
+        hostedPlaceSpecCache.set(hosted.serverId, spec);
+        if (multiplayer && multiplayer.ws && multiplayer.ws.readyState === WebSocket.OPEN) {
+          multiplayer.joinServer(hosted.serverId);
+        } else {
+          launchCustomOrRobloxPlace(spec, { roomId: hosted.serverId, serverName: `🎮 ${spec.name}`, isOwner: true });
         }
-      } else {
-        ui.showToast(`🎮 Loaded "${spec.name}" (${info})! Sign in to save & publish.`, 3800);
+        placeStudio?.refreshSavedPlacesList();
+        ui.showToast(`🎮 Live with friends! "${spec.name}" (${info}) — friends can join under Places!`, 4600);
+      } catch {
+        launchCustomOrRobloxPlace(spec);
+        ui.showToast(`🎮 Loaded "${spec.name}" (${info}) locally!`, 3400);
       }
     } catch (err) {
       ui.showToast(err.message || 'Could not parse Roblox file.', 4600);
@@ -628,15 +630,25 @@ multiplayer = new MultiplayerClient({
         ui.setObbyHudVisible(true);
         applyPlaceLighting(getPlace('obby_sky'));
       } else if (serverInfo && serverInfo.isCustomPlace && serverInfo.customPlaceId) {
-        roomData = buildCustomPlace(scene, null);
-        ui.setObbyHudVisible(false);
-        accountClient.getPlace(serverInfo.customPlaceId).then((customSpec) => {
-          launchCustomOrRobloxPlace(customSpec, {
+        const cached = hostedPlaceSpecCache.get(roomId);
+        if (cached) {
+          launchCustomOrRobloxPlace(cached, {
             roomId,
             serverName: serverInfo.name,
-            isOwner: false,
+            isOwner: true,
           });
-        }).catch(() => {});
+        } else {
+          roomData = buildCustomPlace(scene, null);
+          ui.setObbyHudVisible(false);
+          accountClient.getPlace(serverInfo.customPlaceId).then((customSpec) => {
+            hostedPlaceSpecCache.set(roomId, customSpec);
+            launchCustomOrRobloxPlace(customSpec, {
+              roomId,
+              serverName: serverInfo.name,
+              isOwner: false,
+            });
+          }).catch(() => {});
+        }
       } else {
         const placeObj = getPlace(roomId);
         roomData = buildOutdoorPlace(scene, roomId);
@@ -1281,7 +1293,9 @@ function animate() {
     }
   }
 
-  composer.render();
+  const fastRender = Boolean(window.__COZY_FAST_PERF || (roomData.isRobloxPlace && (roomData.placeSpec?.parts?.length || 0) > 2500));
+  if (fastRender) renderer.render(scene, camera);
+  else composer.render();
 }
 
 function launchCustomOrRobloxPlace(spec, opts = {}) {

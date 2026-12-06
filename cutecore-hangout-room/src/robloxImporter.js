@@ -1024,22 +1024,36 @@ export function buildRobloxPlace(scene, spec) {
 
   const emitInstanced = (items, unitGeo, scaleFn) => {
     if (!items.length) return;
-    const im = new THREE.InstancedMesh(unitGeo, sharedOpaqueMat, items.length);
-    im.castShadow = items.length <= 15000;
-    im.receiveShadow = true;
-    for (let i = 0; i < items.length; i++) {
-      const it = items[i];
-      dummy.position.set(it.x, it.y, it.z);
-      dummy.rotation.set(it.rx, it.ry, it.rz);
-      scaleFn(dummy.scale, it);
-      dummy.updateMatrix();
-      im.setMatrixAt(i, dummy.matrix);
-      tmpCol.set(it.color || '#a3a2a5');
-      im.setColorAt(i, tmpCol);
+    // Chunk large part counts into 4 spatial quadrants so GPU frustum culling skips off-camera geometry
+    const groups = items.length > 3000
+      ? [
+          items.filter((it) => it.x < 0 && it.z < 0),
+          items.filter((it) => it.x >= 0 && it.z < 0),
+          items.filter((it) => it.x < 0 && it.z >= 0),
+          items.filter((it) => it.x >= 0 && it.z >= 0),
+        ]
+      : [items];
+
+    for (const chunk of groups) {
+      if (!chunk.length) continue;
+      const im = new THREE.InstancedMesh(unitGeo, sharedOpaqueMat, chunk.length);
+      im.castShadow = parts.length <= 2500;
+      im.receiveShadow = parts.length <= 12000;
+      for (let i = 0; i < chunk.length; i++) {
+        const it = chunk[i];
+        dummy.position.set(it.x, it.y, it.z);
+        dummy.rotation.set(it.rx, it.ry, it.rz);
+        scaleFn(dummy.scale, it);
+        dummy.updateMatrix();
+        im.setMatrixAt(i, dummy.matrix);
+        tmpCol.set(it.color || '#a3a2a5');
+        im.setColorAt(i, tmpCol);
+      }
+      im.instanceMatrix.needsUpdate = true;
+      if (im.instanceColor) im.instanceColor.needsUpdate = true;
+      im.computeBoundingSphere();
+      group.add(im);
     }
-    im.instanceMatrix.needsUpdate = true;
-    if (im.instanceColor) im.instanceColor.needsUpdate = true;
-    group.add(im);
   };
 
   emitInstanced(instancedBuckets.box, new THREE.BoxGeometry(1, 1, 1), (s, it) => s.set(it.w, it.h, it.d));
@@ -1080,10 +1094,15 @@ export function buildRobloxPlace(scene, spec) {
     lowestPartY = Math.min(lowestPartY, groundY - 0.4);
   }
 
-  for (const l of spec.lights || []) {
-    const pl = new THREE.PointLight(l.color || '#ffe8c2', l.intensity || 1.5, l.range || 16, 1.4);
-    pl.position.set(l.pos[0], l.pos[1], l.pos[2]);
-    group.add(pl);
+  const maxDynamicLights = 6;
+  const rblxLights = spec.lights || [];
+  for (let i = 0; i < rblxLights.length; i++) {
+    const l = rblxLights[i];
+    if (i < maxDynamicLights) {
+      const pl = new THREE.PointLight(l.color || '#ffe8c2', l.intensity || 1.5, l.range || 16, 1.4);
+      pl.position.set(l.pos[0], l.pos[1], l.pos[2]);
+      group.add(pl);
+    }
   }
 
   for (let i = 0; i < (spec.prompts || []).length; i++) {

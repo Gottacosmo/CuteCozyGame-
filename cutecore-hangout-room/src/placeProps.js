@@ -844,4 +844,194 @@ export function addRealisticObjectsSuite(
     hasWater,
     maxR: boundLimit,
   });
+
+  // 9. 1,000 Batched Instanced Realistic Environmental Objects per Place (in <= 8 GPU draw calls!)
+  add1000InstancedBiomeObjects(parent, place, { colliders });
+}
+
+export const PLACE_INSTANCED_OBJECT_COUNT = 1000;
+
+export function add1000InstancedBiomeObjects(parent, place, { colliders = [] } = {}) {
+  const isSciFi = ['cyberpunk_city', 'space_outpost', 'vaporwave_pier'].includes(place.id);
+  const isDesert = ['cairo_oasis', 'tropical_beach'].includes(place.id);
+  const isWinter = ['nordic_pine', 'winter_rink'].includes(place.id);
+  const isUrban = ['city_market', 'apartments', 'neighborhood', 'lobby', 'minimalist_plaza', 'paris_cafe'].includes(place.id);
+
+  let s = 1337;
+  for (let i = 0; i < place.id.length; i++) s = (s * 33 + place.id.charCodeAt(i)) >>> 0;
+  const rand = () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+
+  const minR = place.id === 'lobby' ? 33.5 : 8.5;
+  const maxR = place.id === 'neighborhood' ? 68 : 48;
+  const pickSpot = (padR = 0.8) => {
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const a = rand() * Math.PI * 2;
+      const r = minR + Math.sqrt(rand()) * (maxR - minR);
+      const x = Math.cos(a) * r;
+      const z = Math.sin(a) * r;
+      if (Math.hypot(x, z - 7.2) < 4.5) continue;
+      let ok = true;
+      for (let i = 0; i < Math.min(colliders.length, 48); i++) {
+        const c = colliders[i];
+        if (Math.hypot(x - c.x, z - c.z) < (c.radius || 1) + padR) { ok = false; break; }
+      }
+      if (ok) return [x, z];
+    }
+    const a = rand() * Math.PI * 2;
+    const r = minR + rand() * (maxR - minR);
+    return [Math.cos(a) * r, Math.sin(a) * r];
+  };
+
+  const dummy = new THREE.Object3D();
+  const tmpCol = new THREE.Color();
+
+  const buildBatch = (count, geo, material, placeFn) => {
+    if (!count) return;
+    const im = new THREE.InstancedMesh(geo, material, count);
+    im.receiveShadow = true;
+    for (let i = 0; i < count; i++) {
+      placeFn(dummy, tmpCol, i);
+      dummy.updateMatrix();
+      im.setMatrixAt(i, dummy.matrix);
+      im.setColorAt(i, tmpCol);
+    }
+    im.instanceMatrix.needsUpdate = true;
+    if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    im.computeBoundingSphere();
+    parent.add(im);
+  };
+
+  // 1) 260 Wind-Swept Grass / Dune Reeds / Urban Edge Tufts
+  const grassPal = isSciFi ? ['#00e5ff', '#b898ff'] : isDesert ? ['#b8a062', '#8db872'] : isWinter ? ['#cce6f5', '#7ea38e'] : ['#52b35e', '#72cc72', '#469e52'];
+  buildBatch(
+    260,
+    new THREE.ConeGeometry(0.11, 0.5, 4),
+    pbrMat('foliage', '#ffffff', { roughness: 0.85, repX: 1, repY: 1 }),
+    (d, c, i) => {
+      const [x, z] = pickSpot(0.2);
+      const sc = 0.7 + rand() * 0.9;
+      d.position.set(x, 0.24 * sc, z);
+      d.rotation.set((rand() - 0.5) * 0.22, rand() * Math.PI, (rand() - 0.5) * 0.22);
+      d.scale.set(sc, sc, sc);
+      c.set(grassPal[i % grassPal.length]);
+    }
+  );
+
+  // 2) 180 Wildflowers / Glow Caps / Blossom Clusters
+  const flPal = isSciFi ? ['#00e5ff', '#ff4dc4', '#a855f7'] : ['#ff8ec7', '#ffe066', '#ffffff', '#cba8ff'];
+  buildBatch(
+    180,
+    new THREE.SphereGeometry(0.14, 7, 6),
+    new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.45, emissive: isSciFi ? '#442255' : '#000000' }),
+    (d, c, i) => {
+      const [x, z] = pickSpot(0.2);
+      const sc = 0.65 + rand() * 0.85;
+      d.position.set(x, 0.28 * sc, z);
+      d.rotation.set(0, rand() * Math.PI, 0);
+      d.scale.set(sc * 1.25, sc * 0.7, sc * 1.25);
+      c.set(flPal[i % flPal.length]);
+    }
+  );
+
+  // 3) 180 Shrubs & Boxwoods
+  const shrubCol = isSciFi ? '#2b3659' : isDesert ? '#6a9e68' : isWinter ? '#dfeefa' : '#4a9e56';
+  buildBatch(
+    180,
+    new THREE.DodecahedronGeometry(0.48, 1),
+    pbrMat('foliage', '#ffffff', { roughness: 0.78, repX: 1, repY: 1 }),
+    (d, c) => {
+      const [x, z] = pickSpot(0.5);
+      const sc = 0.65 + rand() * 0.8;
+      d.position.set(x, 0.34 * sc, z);
+      d.rotation.set(0, rand() * Math.PI, 0);
+      d.scale.set(sc * 1.25, sc * 0.8, sc * 1.15);
+      c.set(shrubCol);
+    }
+  );
+
+  // 4) 140 Stratified Granite Rocks & Boulders
+  const rockCol = isDesert ? '#c9a475' : isSciFi ? '#343c59' : '#7f848e';
+  buildBatch(
+    140,
+    new THREE.DodecahedronGeometry(0.42, 0),
+    pbrMat('stone', '#ffffff', { roughness: 0.86, repX: 1, repY: 1 }),
+    (d, c) => {
+      const [x, z] = pickSpot(0.45);
+      const sc = 0.55 + rand() * 1.15;
+      d.position.set(x, 0.22 * sc, z);
+      d.rotation.set(rand(), rand(), rand());
+      d.scale.set(sc * 1.3, sc * 0.72, sc * 1.1);
+      c.set(rockCol);
+    }
+  );
+
+  // 5) 120 Stepping Stones & Cobble Pavers
+  buildBatch(
+    120,
+    new THREE.CylinderGeometry(0.42, 0.46, 0.08, 8),
+    pbrMat('cobble', '#ffffff', { roughness: 0.7, repX: 1, repY: 1 }),
+    (d, c) => {
+      const [x, z] = pickSpot(0.15);
+      const sc = 0.7 + rand() * 0.7;
+      d.position.set(x, 0.035, z);
+      d.rotation.set(0, rand() * Math.PI, 0);
+      d.scale.set(sc, 1, sc * 0.85);
+      c.set(place.pathColor || '#d8d2cb');
+    }
+  );
+
+  // 6) 70 Architectural Timber Stakes / Garden Bollards
+  buildBatch(
+    70,
+    new THREE.CylinderGeometry(0.08, 0.1, 0.85, 8),
+    pbrMat(isUrban ? 'metal' : 'wood', '#ffffff', { roughness: 0.48, repX: 1, repY: 1 }),
+    (d, c) => {
+      const [x, z] = pickSpot(0.35);
+      d.position.set(x, 0.42, z);
+      d.rotation.set(0, rand() * Math.PI, 0);
+      d.scale.set(1, 0.85 + rand() * 0.4, 1);
+      c.set(isUrban ? '#444b57' : '#8c5e3c');
+    }
+  );
+
+  // 7) 50 Perimeter Canopy Trees (50 trunks + 50 lush foliage crowns)
+  const trunkMat = pbrMat('bark', '#6b4938', { roughness: 0.88, repX: 1, repY: 2 });
+  const leafMat = pbrMat('foliage', '#ffffff', { roughness: 0.72, repX: 2, repY: 2 });
+  const treeCoords = [];
+  for (let i = 0; i < 50; i++) {
+    const a = (i / 50) * Math.PI * 2 + (rand() - 0.5) * 0.08;
+    const r = (place.id === 'neighborhood' ? 56 : 39) + rand() * 11;
+    const tx = Math.cos(a) * r;
+    const tz = Math.sin(a) * r;
+    const sc = 0.85 + rand() * 0.55;
+    treeCoords.push({ x: tx, z: tz, sc });
+    if (r < 42) colliders.push({ x: tx, z: tz, radius: 0.65 * sc });
+  }
+  buildBatch(50, new THREE.CylinderGeometry(0.2, 0.34, 2.8, 8), trunkMat, (d, c, i) => {
+    const t = treeCoords[i];
+    d.position.set(t.x, 1.4 * t.sc, t.z);
+    d.rotation.set(0, rand() * Math.PI, 0);
+    d.scale.set(t.sc, t.sc, t.sc);
+    c.set('#ffffff');
+  });
+  buildBatch(50, new THREE.DodecahedronGeometry(1.75, 1), leafMat, (d, c, i) => {
+    const t = treeCoords[i];
+    d.position.set(t.x, 3.55 * t.sc, t.z);
+    d.rotation.set(rand() * 0.4, rand() * Math.PI, rand() * 0.4);
+    d.scale.set(t.sc * 1.12, t.sc * 0.9, t.sc * 1.12);
+    c.set(
+      place.id === 'sakura_pond' || place.id === 'cherry_park'
+        ? '#ffa8d2'
+        : isWinter
+        ? '#dbeeff'
+        : isDesert
+        ? '#58aa62'
+        : isSciFi
+        ? '#ff5eb8'
+        : '#4ea85a'
+    );
+  });
 }

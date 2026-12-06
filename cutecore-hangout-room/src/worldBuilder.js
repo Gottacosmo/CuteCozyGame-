@@ -5,6 +5,7 @@ import { createFurnitureByType, getFurnitureMeta, registerSeatsForItem } from '.
 import { pbrMat, makeRealisticWaterMaterial } from './realisticMaterials.js';
 import { addRealisticObjectsSuite } from './placeProps.js';
 import { addExtraWorldThings } from './worldFeatures.js';
+import { buildNeighborhoodWorld } from './neighborhoodBuilder.js';
 
 function createLobbyTileTexture() {
   const c = document.createElement('canvas');
@@ -1657,6 +1658,20 @@ export function buildOutdoorPlace(scene, placeId) {
         { label: 'Arcade', color: '#d6f5ff', tipColor: '#00bcd4', dir: -1 },
       ], colliders);
       [[-4.5, 16], [4.5, 16], [-18, -2], [18, -2]].forEach(([lx, lz]) => addLampPost(group, lx, lz, '#ffe4b8'));
+      break;
+    }
+
+    case 'neighborhood': {
+      customBounds = { minX: -62, maxX: 62, minZ: -62, maxZ: 62 };
+      buildNeighborhoodWorld(group, {
+        seats,
+        colliders,
+        platforms,
+        groceryZones,
+        apartmentZones,
+        actionZones,
+        animatedObjects,
+      });
       break;
     }
 

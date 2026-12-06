@@ -48,9 +48,13 @@ clients = {}  # client_id -> { 'conn', 'send_lock', 'house_code', 'player' }
 houses_lock = threading.Lock()
 houses = {}  # code -> house_dict
 
+hosted_places_lock = threading.Lock()
+live_hosted_places = {}  # pid -> place_dict (supports both guests and accounts for instant multiplayer!)
+
 servers_lock = threading.Lock()
 public_servers = {
     'lobby': {'id': 'lobby', 'name': 'CozyVerse Grand Lobby', 'aesthetic': 'cutecore', 'mood': 'sunset', 'maxPlayers': 40, 'isOfficial': True},
+    'neighborhood': {'id': 'neighborhood', 'name': 'Maplecrest Neighborhood (30 Houses & Jobs)', 'aesthetic': 'cutecore', 'mood': 'sunset', 'maxPlayers': 36, 'isOfficial': True},
     'sakura_pond': {'id': 'sakura_pond', 'name': 'Sakura River & Pond', 'aesthetic': 'cutecore', 'mood': 'sunset', 'maxPlayers': 30, 'isOfficial': True},
     'city_market': {'id': 'city_market', 'name': 'Sunset City (10 Buildings)', 'aesthetic': 'minimalist', 'mood': 'minimalist', 'maxPlayers': 30, 'isOfficial': True},
     'apartments': {'id': 'apartments', 'name': 'Skyline Apartments', 'aesthetic': 'cutecore', 'mood': 'sunset', 'maxPlayers': 30, 'isOfficial': True},
@@ -664,6 +668,54 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
             self._send_json(200, {'ok': True})
             return
 
+        if clean_path == '/api/places/host':
+            place = data.get('place')
+            if not isinstance(place, dict):
+                self._send_json(400, {'ok': False, 'error': 'Missing place data.'})
+                return
+            row = _get_account_by_token(str(data.get('token') or ''))
+            host_label = (row['display_name'] if row else str(data.get('hostName') or 'Player').strip()[:20]) or 'Player'
+            pid = _normalize_username(place.get('id') or '') or f"rblx_{uuid.uuid4().hex[:8]}"
+            pname = str(place.get('name') or 'Roblox World').strip()[:40] or 'Roblox World'
+            place['id'] = pid
+            place['name'] = pname
+            place['owner'] = host_label
+            place['isPublic'] = True
+            with hosted_places_lock:
+                live_hosted_places[pid] = place
+            if row:
+                try:
+                    pjson = json.dumps(place)
+                    with db_lock:
+                        conn = _get_db()
+                        try:
+                            conn.execute(
+                                '''INSERT INTO custom_places (id, owner_username, name, data_json, is_public, updated_at)
+                                   VALUES (?, ?, ?, ?, 1, ?)
+                                   ON CONFLICT(id) DO UPDATE SET name = excluded.name, data_json = excluded.data_json, is_public = 1, updated_at = excluded.updated_at''',
+                                (pid, row['username'], pname, pjson, time.time()),
+                            )
+                            conn.commit()
+                        finally:
+                            conn.close()
+                except Exception:
+                    pass
+            sid = f"custom:{pid}"
+            with servers_lock:
+                public_servers[sid] = {
+                    'id': sid,
+                    'name': f"🎮 {pname} (by {host_label})",
+                    'aesthetic': 'cutecore',
+                    'mood': place.get('skyPreset', 'sakura'),
+                    'maxPlayers': 24,
+                    'isOfficial': False,
+                    'isCustomPlace': True,
+                    'customPlaceId': pid,
+                }
+            broadcast_all({'type': 'servers_list', 'servers': get_servers_snapshot()})
+            self._send_json(200, {'ok': True, 'placeId': pid, 'serverId': sid, 'name': pname})
+            return
+
         self.send_error(404, 'Not Found')
 
     def do_GET(self):
@@ -713,6 +765,11 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
 
         if clean_path == '/api/places/get':
             pid = _normalize_username((query.get('id') or [''])[0])
+            with hosted_places_lock:
+                live = live_hosted_places.get(pid)
+            if live is not None:
+                self._send_json(200, {'ok': True, 'place': live})
+                return
             token = (query.get('token') or [''])[0]
             acc = _get_account_by_token(token)
             uname = acc['username'] if acc else None

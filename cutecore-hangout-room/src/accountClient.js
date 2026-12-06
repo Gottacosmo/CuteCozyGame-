@@ -347,6 +347,14 @@ export class AccountClient {
     }
   }
 
+  async hostLivePlace(place, hostName = 'Player') {
+    return this._post('/api/places/host', {
+      token: this.token || '',
+      hostName,
+      place,
+    });
+  }
+
   async deletePlace(placeId) {
     if (!this.token) throw new Error('Sign in first');
     const vault = this._readVault();

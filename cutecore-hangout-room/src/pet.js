@@ -80,8 +80,14 @@ export class CutePet {
   triggerTrick(name) {
     if (name === 'giant_pet') this.scaleMode = 1.65;
     else if (name === 'tiny_pet') this.scaleMode = 0.62;
-    else if (name === 'normal_pet') this.scaleMode = 1.0;
-    else {
+    else if (name === 'normal_pet') {
+      this.scaleMode = 1.0;
+      this._rainbowActive = false;
+    } else if (name === 'rainbow_pet') {
+      this._rainbowActive = !this._rainbowActive;
+      this.trickName = 'dance';
+      this.trickTimer = 3.2;
+    } else {
       this.trickName = name;
       this.trickTimer = 3.2;
     }
@@ -312,22 +318,37 @@ export class CutePet {
       this.tailMesh.rotation.z = Math.sin(this.time * 8) * 0.28;
     }
 
+    if (this._rainbowActive && this.bodyGroup) {
+      const hue = (this.time * 0.25) % 1;
+      const bodyMesh = this.bodyGroup.children[0];
+      if (bodyMesh && bodyMesh.material && bodyMesh.material.color) {
+        bodyMesh.material.color.setHSL(hue, 0.72, 0.72);
+      }
+    }
+
     if (this.trickTimer > 0 && this.bodyGroup) {
       this.trickTimer -= dt;
       if (this.trickName === 'spin' || this.trickName === 'orbit' || this.trickName === 'zoomies') {
         this.bodyGroup.rotation.y += dt * 9.0;
+        if (this.trickName === 'zoomies') this.bodyGroup.position.x = Math.sin(this.time * 12) * 0.32;
       } else if (this.trickName === 'rollover' || this.trickName === 'flip') {
         this.bodyGroup.rotation.z += dt * 7.5;
-      } else if (this.trickName === 'hover') {
-        this.bodyGroup.position.y = 0.65 + Math.sin(this.time * 5) * 0.14;
-      } else if (this.trickName === 'nap') {
-        this.bodyGroup.rotation.x = 0.22;
-        this.bodyGroup.position.y = -0.05;
+      } else if (this.trickName === 'hover' || this.trickName === 'glow') {
+        this.bodyGroup.position.y = 0.55 + Math.sin(this.time * 5) * 0.14;
+      } else if (this.trickName === 'nap' || this.trickName === 'sit') {
+        this.bodyGroup.rotation.x = this.trickName === 'nap' ? 0.26 : -0.15;
+        this.bodyGroup.position.y = -0.04;
+      } else if (this.trickName === 'boop' || this.trickName === 'sniff') {
+        this.bodyGroup.rotation.x = Math.sin(this.time * 16) * 0.24;
+      } else if (this.trickName === 'dance' || this.trickName === 'crown_pet') {
+        this.bodyGroup.rotation.z = Math.sin(this.time * 10) * 0.22;
+        this.bodyGroup.position.y = Math.abs(Math.sin(this.time * 10)) * 0.26;
       } else {
         this.bodyGroup.position.y = Math.abs(Math.sin(this.time * 12)) * 0.35;
       }
       if (this.trickTimer <= 0) {
         this.bodyGroup.rotation.set(0, 0, 0);
+        this.bodyGroup.position.x = 0;
         this.trickName = null;
       }
     }

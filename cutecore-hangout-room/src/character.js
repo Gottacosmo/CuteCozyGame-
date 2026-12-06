@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { loadObjAvatarRig, PREMADE_OBJ_AVATARS } from './objAvatar.js';
+import { ensureRoomSpatialGrids } from './spatialHash.js';
 
 export const MAX_AVATAR_OBJ_BYTES = 3 * 1024 * 1024;
 export { PREMADE_OBJ_AVATARS };
@@ -1956,6 +1957,7 @@ export class RobloxAvatar {
         obbyCallbacks.onFall();
       }
     } else if ((Array.isArray(roomData.platforms) && roomData.platforms.length > 0) || roomData.groundHeightAt) {
+      ensureRoomSpatialGrids(roomData);
       const prevY = this.root.position.y;
       this.velocityY -= 16.8 * gravScale * dt;
       const nextY = prevY + this.velocityY * dt;
@@ -1966,7 +1968,10 @@ export class RobloxAvatar {
       let landedPlat = null;
       let highestY = baseFloor;
 
-      for (const p of (roomData.platforms || [])) {
+      const platList = roomData._platGrid
+        ? roomData._platGrid.query(this.root.position.x, this.root.position.z, 2.0)
+        : (roomData.platforms || []);
+      for (const p of platList) {
         if (p.active === false) continue;
         const margin = 0.24;
         let lx = this.root.position.x - p.x;
@@ -2037,13 +2042,17 @@ export class RobloxAvatar {
       }
     }
 
-    // Room & furniture collisions
+    // Room & furniture collisions (accelerated via O(1) spatial hash grid)
+    ensureRoomSpatialGrids(roomData);
     const charRadius = 0.42;
     const { bounds, colliders } = roomData;
     this.root.position.x = THREE.MathUtils.clamp(this.root.position.x, bounds.minX, bounds.maxX);
     this.root.position.z = THREE.MathUtils.clamp(this.root.position.z, bounds.minZ, bounds.maxZ);
 
-    for (const col of colliders) {
+    const nearbyCols = roomData._colGrid
+      ? roomData._colGrid.query(this.root.position.x, this.root.position.z, 3.5)
+      : colliders;
+    for (const col of nearbyCols) {
       const dx = this.root.position.x - col.x;
       const dz = this.root.position.z - col.z;
       const dist = Math.hypot(dx, dz);
@@ -2057,7 +2066,10 @@ export class RobloxAvatar {
 
     if (Array.isArray(roomData.boxColliders)) {
       const py = this.root.position.y;
-      for (const bc of roomData.boxColliders) {
+      const nearbyBoxes = roomData._boxGrid
+        ? roomData._boxGrid.query(this.root.position.x, this.root.position.z, 3.0)
+        : roomData.boxColliders;
+      for (const bc of nearbyBoxes) {
         if (py + 0.15 >= bc.topY - 0.35 || py + 1.55 <= bc.bottomY) continue;
         const dx = this.root.position.x - bc.x;
         const dz = this.root.position.z - bc.z;

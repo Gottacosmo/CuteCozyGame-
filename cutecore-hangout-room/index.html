@@ -429,7 +429,7 @@
           <div class="privacy-row">
             <button id="join-obby-btn" class="pastel-pill-btn" type="button">&#129495; Play Sky Obby</button>
             <button id="toggle-minigames-btn" class="pastel-pill-btn secondary" type="button">&#127918; Minigames (23)</button>
-            <button id="open-features-hub-btn" class="pastel-pill-btn secondary" type="button">&#10024; 200+ Features</button>
+            <button id="open-features-hub-btn" class="pastel-pill-btn secondary" type="button">&#10024; 1,000 Features</button>
           </div>
         </section>
         <section class="custom-section">
@@ -499,16 +499,26 @@
       </div>
     </div>
 
-    <!-- 200+ FEATURES HUB MODAL -->
+    <!-- 1,000 FEATURES HUB MODAL -->
     <div id="features-modal" class="polaroid-modal hidden">
       <div class="minigames-frame">
         <div class="polaroid-header">
-          <span>&#10024; Features &amp; Powers Hub (200 Features)</span>
-          <button id="close-features-btn" class="icon-close-btn" type="button">&times;</button>
+          <span>&#10024; Features &amp; Powers Hub (1,000 Features)</span>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <button id="features-dock-btn" class="chip-btn" type="button" title="Dock beside character">Dock Side</button>
+            <button id="close-features-btn" class="icon-close-btn" type="button">&times;</button>
+          </div>
         </div>
-        <input id="features-search-input" class="name-input" type="text" placeholder="Search 200 emotes, toys, weather, pets, titles, powers..." autocomplete="off" />
-        <div id="features-cat-chips" class="chip-row"></div>
-        <div id="features-hub-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:6px;max-height:46vh;overflow-y:auto;"></div>
+        <input id="features-search-input" class="name-input" type="text" placeholder="Search 1,000 emotes, toys, weather, pets, titles, outfits..." autocomplete="off" />
+        <div id="features-cat-chips" class="chip-row" style="max-height:76px;overflow-y:auto;"></div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;font-weight:700;color:var(--ink-soft);">
+          <span id="features-count-label">1,000 Features</span>
+          <div style="display:flex;gap:6px;">
+            <button id="features-prev-btn" class="chip-btn" type="button">&larr; Prev</button>
+            <button id="features-next-btn" class="chip-btn" type="button">Next &rarr;</button>
+          </div>
+        </div>
+        <div id="features-hub-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:6px;max-height:42vh;overflow-y:auto;"></div>
       </div>
     </div>
 
