@@ -600,7 +600,7 @@ export function setupUI({
   let activeRoomId = 'lobby';
   let activePlaceCategory = 'All';
   let placeSearchQuery = '';
-  const PLACE_CATS = ['All', 'Nature & Fishing', 'City & Shopping', 'World Travel', 'Sci-Fi & Retro', 'Modern & Chill', 'Games & Fun'];
+  const PLACE_CATS = ['All', 'Obbies', 'Games & Fun', 'Nature & Fishing', 'City & Shopping', 'World Travel', 'Sci-Fi & Retro', 'Modern & Chill'];
 
   function renderServersList() {
     renderChips(
@@ -1059,7 +1059,11 @@ export function setupUI({
   const promptEl = document.getElementById('interaction-prompt');
   const promptKeyEl = document.getElementById('interaction-key');
   const promptTextEl = document.getElementById('interaction-text');
+  let _lastPromptSig = '';
   function setInteractionPrompt(visible, key = 'E', text = '') {
+    const sig = visible ? `1|${key}|${text}` : '0';
+    if (sig === _lastPromptSig) return;
+    _lastPromptSig = sig;
     if (!visible) { promptEl.classList.add('hidden'); return; }
     promptKeyEl.textContent = key;
     promptTextEl.textContent = text;

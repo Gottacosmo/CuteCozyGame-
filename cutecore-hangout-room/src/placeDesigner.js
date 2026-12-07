@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { createFurnitureByType, getFurnitureMeta, registerSeatsForItem } from './furnitureCatalog.js';
-import { pbrMat, makeRealisticWaterMaterial } from './realisticMaterials.js';
+import { pbrMat, makeRealisticWaterMaterial, disposeObjectHierarchy } from './realisticMaterials.js';
 import { buildDrivableCarRig, registerDrivableVehicle } from './vehicles.js';
 import { buildPlaceBackdrop } from './terrainAndBackdrop.js';
 
@@ -1068,6 +1068,7 @@ export function buildCustomPlace(scene, rawSpec) {
       }
     },
     dispose() {
+      disposeObjectHierarchy(group);
       scene.remove(group);
     },
   };

@@ -55,6 +55,11 @@ export class MultiplayerClient {
       this.reconnectTimer = null;
     }
 
+    if (window.location.protocol !== 'http:' && window.location.protocol !== 'https:') {
+      this._notifyStatus(false);
+      return;
+    }
+
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const tok = this.getAuthToken ? this.getAuthToken() : null;
     const url = tok ? `${proto}//${window.location.host}/ws?token=${encodeURIComponent(tok)}` : `${proto}//${window.location.host}/ws`;
@@ -359,6 +364,21 @@ export class MultiplayerClient {
         }
         break;
       }
+
+      case 'friend_event': {
+        if (this.onFriendEvent) this.onFriendEvent(msg);
+        break;
+      }
+
+      case 'dm_message': {
+        if (this.onDirectMessage) this.onDirectMessage(msg);
+        break;
+      }
+
+      case 'friend_call_signal': {
+        if (this.onFriendCallSignal) this.onFriendCallSignal(msg);
+        break;
+      }
     }
   }
 
@@ -368,6 +388,10 @@ export class MultiplayerClient {
     for (const entry of this.remotePlayers.values()) {
       entry.avatar.setChatFilterFn(fn);
     }
+  }
+
+  sendFriendCallSignal(targetUsername, signal) {
+    this._send({ type: 'friend_call_signal', targetUsername, signal });
   }
 
   joinServer(serverId) {

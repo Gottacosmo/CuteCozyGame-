@@ -8,7 +8,7 @@ import {
   registerSeatsForItem,
 } from './furnitureCatalog.js';
 import { AESTHETICS, getAesthetic } from './aesthetics.js';
-import { getPbrTexturePair } from './realisticMaterials.js';
+import { getPbrTexturePair, disposeObjectHierarchy } from './realisticMaterials.js';
 
 export { FURNITURE_CATALOG, FURNITURE_CATEGORIES, getFurnitureMeta, AESTHETICS, getAesthetic };
 
@@ -725,6 +725,7 @@ export function buildMainLobby(scene, aestheticId = 'cutecore') {
       sparkles.update(elapsed);
     },
     dispose() {
+      disposeObjectHierarchy(roomGroup);
       scene.remove(roomGroup);
     },
   };
@@ -890,6 +891,7 @@ export function buildPlayerHouse(scene, houseData) {
     },
     update() {},
     dispose() {
+      disposeObjectHierarchy(roomGroup);
       scene.remove(roomGroup);
     },
   };
@@ -900,16 +902,31 @@ export function buildPlayerHouse(scene, houseData) {
  * Includes static macaron platforms, moving platforms, spinning neon sweepers,
  * bouncy jelly pads, disappearing sugar tiles, and a Finish Trophy Podium.
  */
-export function buildObbyCourse(scene) {
+export function buildObbyCourse(scene, placeObj = null) {
   const obbyGroup = new THREE.Group();
-  obbyGroup.name = 'SkyObbyCourse';
+  obbyGroup.name = placeObj ? `Obby_${placeObj.id}` : 'SkyObbyCourse';
   scene.add(obbyGroup);
 
   const platforms = []; // { x, y, z, hw, hh, hd, mesh, active, moving, bounce, checkpointIndex, isFinish, deltaX, deltaZ }
   const hazards = [];   // spinning neon bars
   const checkpoints = [];
 
-  const pinkColors = [0xff8ec7, 0xffb8da, 0xd8c2ff, 0xffffff, 0xff6eb4, 0xa8f0d8];
+  const accentCol = new THREE.Color(placeObj?.wallAccent || '#ff3e96');
+  const midCol = new THREE.Color(placeObj?.skyMid || '#ffb8dd');
+  const topCol = new THREE.Color(placeObj?.skyTop || '#8ec5ff');
+  const obbyIdx = Number(placeObj?.obbyIndex || 0);
+  const signDir = obbyIdx % 2 === 0 ? 1 : -1;
+  const xSpread = 1.0 + (obbyIdx % 4) * 0.28;
+  const spdMult = 1.0 + (obbyIdx % 5) * 0.14;
+
+  const pinkColors = [
+    accentCol.getHex(),
+    midCol.getHex(),
+    topCol.getHex(),
+    0xffffff,
+    accentCol.clone().lerp(new THREE.Color('#ffffff'), 0.4).getHex(),
+    midCol.clone().lerp(accentCol, 0.5).getHex(),
+  ];
 
   function addPlatform({
     x, y, z, w = 3.2, h = 0.5, d = 3.2,
@@ -977,41 +994,45 @@ export function buildObbyCourse(scene) {
     hazards.push({ x, y: y + 0.55, z, halfLen: length / 2, speed, mesh: bar, angle: 0 });
   }
 
-  // Stage 0: Starting Cloud Plaza (Checkpoint 0)
-  addPlatform({ x: 0, y: 0, z: 0, w: 7, h: 0.7, d: 7, color: 0xffe0ef, checkpointIndex: 0 });
+  // Stage 0: Starting Plaza (Checkpoint 0)
+  addPlatform({ x: 0, y: 0, z: 0, w: 7, h: 0.7, d: 7, color: pinkColors[4], checkpointIndex: 0 });
 
-  // Stage 1: Pastel Macaron Stepping Stones
+  // Stage 1: Themed Zigzag Stepping Stones
   addPlatform({ x: 0, y: 0.4, z: -5.4, w: 2.8, d: 2.8, color: pinkColors[0] });
-  addPlatform({ x: -2.2, y: 0.9, z: -9.2, w: 2.6, d: 2.6, color: pinkColors[2] });
-  addPlatform({ x: 1.8, y: 1.4, z: -12.8, w: 2.6, d: 2.6, color: pinkColors[1] });
-  addPlatform({ x: 0, y: 1.8, z: -17.0, w: 4.5, d: 4.5, color: 0xffeaf4, checkpointIndex: 1 });
+  addPlatform({ x: -2.2 * signDir * xSpread, y: 0.9, z: -9.2, w: 2.6, d: 2.6, color: pinkColors[2] });
+  addPlatform({ x: 1.9 * signDir * xSpread, y: 1.4, z: -12.8, w: 2.6, d: 2.6, color: pinkColors[1] });
+  if (obbyIdx > 0 && obbyIdx % 2 === 1) {
+    addPlatform({ x: -1.6 * signDir, y: 1.7, z: -15.2, w: 2.4, d: 2.4, color: pinkColors[5] });
+  }
+  addPlatform({ x: 0, y: 1.8, z: -17.8, w: 4.5, d: 4.5, color: pinkColors[3], checkpointIndex: 1 });
 
-  // Stage 2: Moving Cloud Platforms
+  // Stage 2: Moving Bridges
   addPlatform({
-    x: 0, y: 2.0, z: -22.5, w: 3.0, d: 3.0, color: pinkColors[2],
-    moving: { axis: 'x', range: 3.2, speed: 1.35, phase: 0 },
+    x: 0, y: 2.0, z: -23.0, w: 3.0, d: 3.0, color: pinkColors[2],
+    moving: { axis: 'x', range: 3.2 * xSpread, speed: 1.35 * spdMult, phase: 0 },
   });
   addPlatform({
-    x: 0, y: 2.4, z: -27.5, w: 3.0, d: 3.0, color: pinkColors[0],
-    moving: { axis: 'x', range: 3.2, speed: 1.55, phase: Math.PI },
+    x: 0, y: 2.4, z: -28.0, w: 3.0, d: 3.0, color: pinkColors[0],
+    moving: { axis: 'x', range: 3.2 * xSpread, speed: 1.55 * spdMult, phase: Math.PI },
   });
-  addPlatform({ x: 0, y: 2.7, z: -33.0, w: 4.6, d: 4.6, color: 0xffeaf4, checkpointIndex: 2 });
+  addPlatform({ x: 0, y: 2.7, z: -33.2, w: 4.6, d: 4.6, color: pinkColors[3], checkpointIndex: 2 });
 
-  // Stage 3: Bouncy Jelly Pad Ascent!
-  addPlatform({ x: 0, y: 2.8, z: -38.0, w: 2.6, d: 2.6, color: 0xff3e96, bounce: true });
+  // Stage 3: Bouncy Launch Ascent
+  addPlatform({ x: 0, y: 2.8, z: -38.0, w: 2.6, d: 2.6, color: accentCol.getHex(), bounce: true });
   addPlatform({ x: 0, y: 6.2, z: -43.5, w: 4.2, d: 4.2, color: pinkColors[5], checkpointIndex: 3 });
 
-  // Stage 4: Spinning Neon Sweeper Bridge
-  addPlatform({ x: 0, y: 6.2, z: -50.5, w: 3.6, d: 9.0, color: pinkColors[3] });
-  addSweeper(0, 6.2, -48.5, 3.8, 2.0);
-  addSweeper(0, 6.2, -52.5, 3.8, -2.3);
-  addPlatform({ x: 0, y: 6.2, z: -57.5, w: 4.6, d: 4.6, color: 0xffeaf4, checkpointIndex: 4 });
+  // Stage 4: Spinning Sweeper Bridge (Extra laser bar on advanced stages!)
+  addPlatform({ x: 0, y: 6.2, z: -50.5, w: 3.6, d: 9.2, color: pinkColors[3] });
+  addSweeper(0, 6.2, -48.2, 3.8, 2.0 * spdMult);
+  if (obbyIdx % 3 === 1) addSweeper(0, 6.2, -50.5, 3.9, -2.6 * spdMult);
+  addSweeper(0, 6.2, -52.8, 3.8, -2.3 * spdMult);
+  addPlatform({ x: 0, y: 6.2, z: -57.5, w: 4.6, d: 4.6, color: pinkColors[4], checkpointIndex: 4 });
 
-  // Stage 5: Blinking Sugar Tiles
-  addPlatform({ x: -1.8, y: 6.4, z: -62.5, w: 2.4, d: 2.4, color: pinkColors[0], blinking: true, blinkPhase: 0 });
-  addPlatform({ x: 1.8, y: 6.6, z: -66.0, w: 2.4, d: 2.4, color: pinkColors[2], blinking: true, blinkPhase: 1.6 });
-  addPlatform({ x: -1.5, y: 6.9, z: -69.5, w: 2.4, d: 2.4, color: pinkColors[1], blinking: true, blinkPhase: 0.8 });
-  addPlatform({ x: 0, y: 7.2, z: -74.5, w: 4.8, d: 4.8, color: 0xffeaf4, checkpointIndex: 5 });
+  // Stage 5: Blinking Rhythm Tiles
+  addPlatform({ x: -1.8 * signDir, y: 6.4, z: -62.5, w: 2.4, d: 2.4, color: pinkColors[0], blinking: true, blinkPhase: 0 });
+  addPlatform({ x: 1.8 * signDir, y: 6.6, z: -66.0, w: 2.4, d: 2.4, color: pinkColors[2], blinking: true, blinkPhase: 1.6 });
+  addPlatform({ x: -1.5 * signDir, y: 6.9, z: -69.5, w: 2.4, d: 2.4, color: pinkColors[1], blinking: true, blinkPhase: 0.8 });
+  addPlatform({ x: 0, y: 7.2, z: -74.5, w: 4.8, d: 4.8, color: pinkColors[3], checkpointIndex: 5 });
 
   // Stage 6: Final Bounce + Moving Bridge to Trophy Podium!
   addPlatform({ x: 0, y: 7.3, z: -79.5, w: 2.6, d: 2.6, color: 0xff3e96, bounce: true });
@@ -1120,6 +1141,7 @@ export function buildObbyCourse(scene) {
     group: obbyGroup,
     isHouse: false,
     isObby: true,
+    gravityScale: placeObj?.id === 'obby_space' ? 0.55 : 1.0,
     seats: obbySeats,
     colliders: obbyColliders,
     platforms,
@@ -1160,6 +1182,7 @@ export function buildObbyCourse(scene) {
       }
     },
     dispose() {
+      disposeObjectHierarchy(obbyGroup);
       scene.remove(obbyGroup);
     },
   };

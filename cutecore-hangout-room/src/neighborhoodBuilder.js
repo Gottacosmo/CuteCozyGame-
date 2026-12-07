@@ -118,8 +118,8 @@ function buildPrebuiltHouse(
   g.position.set(x, 0, z);
   g.rotation.y = rotY;
 
-  const wallMat = pbrMat(st.gable ? 'brick' : 'concrete', st.wall, { roughness: 0.68, repX: 2, repY: 2 });
-  const roofMat = pbrMat(st.gable ? 'wood' : 'metal', st.roof, { roughness: 0.58, repX: 2, repY: 2 });
+  const wallMat = pbrMat(st.gable ? 'brick' : 'concrete', st.wall, { roughness: 0.68, repX: 2, repY: 2, clone: true });
+  const roofMat = pbrMat(st.gable ? 'wood' : 'metal', st.roof, { roughness: 0.58, repX: 2, repY: 2, clone: true });
   const trimMat = pbrMat('concrete', st.trim, { roughness: 0.42, repX: 1, repY: 1 });
   const doorMat = pbrMat('wood', st.door, { roughness: 0.42, repX: 1, repY: 1 });
   const floorMat = pbrMat('wood', '#d9b589', { roughness: 0.48, repX: 2, repY: 2 });

@@ -23,15 +23,17 @@ import { parseRobloxUpload, buildRobloxPlace } from './robloxImporter.js';
 import { updateSceneEnvironment } from './realisticMaterials.js';
 import { ExtraFeaturesController } from './extraFeatures.js';
 import { VehicleController, buildDrivableCarRig, registerDrivableVehicle } from './vehicles.js';
+import { setupRobloxHub } from './robloxHub.js';
 
 const canvas = document.getElementById('scene-canvas');
 
 const renderer = new THREE.WebGLRenderer({
   canvas,
   antialias: true,
-  preserveDrawingBuffer: true,
+  powerPreference: 'high-performance',
+  preserveDrawingBuffer: false,
 });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -138,7 +140,7 @@ scene.add(hemiLight);
 const sunLight = new THREE.DirectionalLight(0xffe3cf, 1.85);
 sunLight.position.set(-32, 28, -26);
 sunLight.castShadow = true;
-sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.mapSize.set(1024, 1024);
 sunLight.shadow.camera.near = 1;
 sunLight.shadow.camera.far = 140;
 sunLight.shadow.camera.left = -42;
@@ -310,6 +312,7 @@ let multiplayer = null;
 let ui = null;
 let minigames = null;
 let placeStudio = null;
+let robloxHub = null;
 const accountClient = new AccountClient();
 const hostedPlaceSpecCache = new Map();
 
@@ -349,6 +352,7 @@ function applyRestoredAccount(acc) {
   }
   syncFlyUI();
   if (acc.house && ui) ui.setMyHouse(acc.house);
+  if (robloxHub) robloxHub.syncAccountHeader();
   if (multiplayer) {
     if (acc.house) multiplayer.myHouse = acc.house;
     if (!acc._needsReauthSync) multiplayer.sendAuthBind(accountClient.token);
@@ -469,9 +473,11 @@ ui = setupUI({
         } else {
           launchCustomOrRobloxPlace(spec, { roomId: hosted.serverId, serverName: `🎮 ${spec.name}`, isOwner: true });
         }
+        robloxHub?.close();
         placeStudio?.refreshSavedPlacesList();
         ui.showToast(`🎮 Live with friends! "${spec.name}" (${info}) — friends can join under Places!`, 4600);
       } catch {
+        robloxHub?.close();
         launchCustomOrRobloxPlace(spec);
         ui.showToast(`🎮 Loaded "${spec.name}" (${info}) locally!`, 3400);
       }
@@ -488,6 +494,8 @@ ui = setupUI({
         : `Welcome back, ${acc.displayName}! Restored your saves.`
     );
     placeStudio?.refreshSavedPlacesList();
+    robloxHub?.syncAccountHeader();
+    robloxHub?.refreshFriends();
   },
   onAuthRegister: async (username, password) => {
     const acc = await accountClient.register({
@@ -498,11 +506,15 @@ ui = setupUI({
     applyRestoredAccount(acc);
     ui.showToast(`Account created for ${acc.displayName}! All progress auto-saves.`);
     placeStudio?.refreshSavedPlacesList();
+    robloxHub?.syncAccountHeader();
+    robloxHub?.refreshFriends();
   },
   onAuthLogout: () => {
     accountClient.logout();
     ui.setAccountState(null);
     if (multiplayer) multiplayer.sendAuthBind(null);
+    robloxHub?.syncAccountHeader();
+    robloxHub?.refreshFriends();
     ui.showToast('Signed out.');
   },
   onAccountSaveNow: async () => {
@@ -516,6 +528,7 @@ minigames = new MinigamesManager({
   musicPlayer,
   onStarsChange: (n) => {
     ui.setStarsCount(n);
+    robloxHub?.syncAccountHeader();
     accountClient.queueSave({ bag: gatherAccountState().bag });
   },
 });
@@ -646,7 +659,13 @@ multiplayer = new MultiplayerClient({
       accountClient.updateLocalBackup({ house });
     }
   },
-  onServersUpdated: (servers, currentRoomId) => ui.setServersList(servers, currentRoomId),
+  onServersUpdated: (servers, currentRoomId) => {
+    ui.setServersList(servers, currentRoomId);
+    robloxHub?.handleServersUpdate(servers);
+  },
+  onFriendEvent: (msg) => robloxHub?.handleFriendEvent(msg),
+  onDirectMessage: (msg) => robloxHub?.handleDirectMessage(msg),
+  onFriendCallSignal: (msg) => robloxHub?.handleFriendCallSignal(msg),
   onJoinError: (msg) => ui.showToast(msg, 3800),
   onRoomChanged: ({ roomId, serverInfo, house, isOwner }) => {
     vehicleCtrl?.exitVehicle();
@@ -659,16 +678,17 @@ multiplayer = new MultiplayerClient({
 
     if (!house) {
       isHouseOwner = false;
-      const isObby = roomId === 'obby_sky' || Boolean(serverInfo && serverInfo.isObby);
+      const placeObj = getPlace(roomId);
+      const isObby = Boolean(placeObj && placeObj.isObby) || roomId.startsWith('obby_') || Boolean(serverInfo && serverInfo.isObby);
       if (isObby) {
-        roomData = buildObbyCourse(scene);
+        roomData = buildObbyCourse(scene, placeObj);
         obbyCheckpoint = 0;
         obbyStartTime = performance.now();
         obbyFinishSec = null;
         character.root.position.set(0, 0.2, 0);
         localPet.root.position.set(-0.8, 0.2, -0.4);
         ui.setObbyHudVisible(true);
-        applyPlaceLighting(getPlace('obby_sky'));
+        applyPlaceLighting(placeObj || getPlace('obby_sky'));
       } else if (serverInfo && serverInfo.isCustomPlace && serverInfo.customPlaceId) {
         const cached = hostedPlaceSpecCache.get(roomId);
         if (cached) {
@@ -1074,6 +1094,7 @@ character.setChatFilterFn((t) => filterChatText(t, ui.isModerationEnabled()));
 window.addEventListener('keydown', (e) => {
   if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
   if (placeStudio && placeStudio.isOpen()) return;
+  if (robloxHub && robloxHub.isOpen()) return;
 
   switch (e.code) {
     case 'KeyW':
@@ -1178,6 +1199,7 @@ const pointerDownPos = new THREE.Vector2();
 canvas.addEventListener('pointerdown', (e) => pointerDownPos.set(e.clientX, e.clientY));
 canvas.addEventListener('pointerup', (e) => {
   if (placeStudio && placeStudio.isOpen()) return;
+  if (robloxHub && robloxHub.isOpen()) return;
   if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 6) return;
   const ndc = new THREE.Vector2((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
   raycaster.setFromCamera(ndc, camera);
@@ -1236,11 +1258,27 @@ window.addEventListener('resize', () => {
 // Main Animation Loop
 const clock = new THREE.Clock();
 const camForward = new THREE.Vector3();
+const _camTargetVec = new THREE.Vector3();
+let _slowFrames = 0;
 
 function animate() {
   requestAnimationFrame(animate);
 
   const dt = Math.min(clock.getDelta(), 0.05);
+  if (dt > 0.036) {
+    _slowFrames++;
+    if (_slowFrames > 45 && !window.__COZY_FAST_PERF) {
+      window.__COZY_FAST_PERF = true;
+    }
+  } else if (_slowFrames > 0) {
+    _slowFrames = Math.max(0, _slowFrames - 1);
+  }
+
+  // Skip heavy 3D scene rendering when the fullscreen Hub menu covers the viewport
+  if (robloxHub && robloxHub.isOpen()) {
+    return;
+  }
+
   const elapsed = clock.elapsedTime;
 
   camera.getWorldDirection(camForward);
@@ -1283,8 +1321,8 @@ function animate() {
       camera.position.y += dy;
       camera.position.z += dz;
 
-      const targetPos = new THREE.Vector3(character.root.position.x, character.root.position.y + 1.15, character.root.position.z);
-      controls.target.lerp(targetPos, Math.min(1, dt * 10));
+      _camTargetVec.set(character.root.position.x, character.root.position.y + 1.15, character.root.position.z);
+      controls.target.lerp(_camTargetVec, Math.min(1, dt * 10));
     }
 
     camera.position.x = THREE.MathUtils.clamp(camera.position.x, roomData.bounds.minX, roomData.bounds.maxX);
@@ -1298,8 +1336,8 @@ function animate() {
   }
 
   controls.update();
-  const sunCx = Math.round(character.root.position.x);
-  const sunCz = Math.round(character.root.position.z);
+  const sunCx = Math.round(character.root.position.x / 4) * 4;
+  const sunCz = Math.round(character.root.position.z / 4) * 4;
   sunLight.target.position.set(sunCx, 0, sunCz);
   sunLight.position.set(sunCx - 32, 28, sunCz - 26);
   for (let i = 0; i < skyClouds.length; i++) {
@@ -1455,9 +1493,63 @@ const extraFeatures = new ExtraFeaturesController({
   toggleFly,
 });
 
+function switchLocalOrNetworkPlace(id) {
+  if (multiplayer && multiplayer.ws && multiplayer.ws.readyState === WebSocket.OPEN) {
+    multiplayer.joinServer(id);
+    return;
+  }
+  // Offline fallback (works inside standalone iOS/Android bundles without Python server!)
+  vehicleCtrl?.exitVehicle();
+  stopFishing();
+  character.standUp();
+  roomData?.dispose?.();
+  const placeObj = getPlace(id);
+  const isObby = Boolean(placeObj && placeObj.isObby) || String(id).startsWith('obby_');
+  if (isObby) {
+    roomData = buildObbyCourse(scene, placeObj);
+    obbyCheckpoint = 0;
+    obbyStartTime = performance.now();
+    obbyFinishSec = null;
+    character.root.position.set(0, 0.2, 0);
+    localPet.root.position.set(-0.8, 0.2, -0.4);
+    ui.setObbyHudVisible(true);
+    applyPlaceLighting(placeObj);
+  } else {
+    roomData = buildOutdoorPlace(scene, id);
+    wireOutdoorCallbacks(roomData);
+    character.root.position.set(0, 0, 7.2);
+    localPet.root.position.set(-0.8, 0, 6.8);
+    ui.setObbyHudVisible(false);
+    applyPlaceLighting(placeObj);
+  }
+  ui.setRoomUI({ roomId: id, serverInfo: { name: placeObj.name }, house: null, isOwner: false });
+  applyCameraPreset('follow');
+  ui.setActiveCamPreset('follow');
+  ui.showToast(`Entered ${placeObj.name}!`);
+}
+
+robloxHub = setupRobloxHub({
+  accountClient,
+  character,
+  multiplayer,
+  onJoinPlace: (id) => switchLocalOrNetworkPlace(id),
+  onOpenStudio: () => placeStudio && placeStudio.open(),
+  onOpenAvatarSidebar: () => {
+    document.getElementById('customizer-panel')?.classList.remove('collapsed');
+    applyCameraPreset('photobooth');
+    ui.setActiveCamPreset('photobooth');
+  },
+  onUploadRblxClick: () => document.getElementById('upload-rblx-place-file')?.click(),
+  onUploadObjClick: () => document.getElementById('custom-obj-file')?.click(),
+  onOpenAccountModal: () => ui.openAccountModal(),
+  showToast: (msg, ms) => ui.showToast(msg, ms),
+});
+
 accountClient.restoreSession().then((acc) => {
   if (acc) {
     applyRestoredAccount(acc);
+    robloxHub?.syncAccountHeader();
+    robloxHub?.refreshFriends();
     ui.showToast(
       acc._needsReauthSync
         ? `Restored ${acc.displayName} locally — sign in to re-sync after server restart!`
@@ -1466,5 +1558,8 @@ accountClient.restoreSession().then((acc) => {
     );
   }
 });
+
+// Start directly at the Roblox-style CozyVerse Hub when first loading into the game!
+robloxHub?.open('discover');
 
 animate();

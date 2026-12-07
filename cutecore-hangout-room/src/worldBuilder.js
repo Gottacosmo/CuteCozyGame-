@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { getPlace } from './places.js';
 import { createFurnitureByType, getFurnitureMeta, registerSeatsForItem } from './furnitureCatalog.js';
-import { pbrMat, makeRealisticWaterMaterial } from './realisticMaterials.js';
-import { addRealisticObjectsSuite } from './placeProps.js';
+import { pbrMat, makeRealisticWaterMaterial, disposeObjectHierarchy } from './realisticMaterials.js';
+import { addRealisticObjectsSuite, addRealisticSedanCar } from './placeProps.js';
 import { addExtraWorldThings } from './worldFeatures.js';
 import { buildNeighborhoodWorld } from './neighborhoodBuilder.js';
 import { buildPlaceTerrain, buildPlaceBackdrop, getBiomeTerrainHeight } from './terrainAndBackdrop.js';
@@ -2320,6 +2320,150 @@ export function buildOutdoorPlace(scene, placeId) {
       break;
     }
 
+    case 'sunset_speedway': {
+      customBounds = { minX: -54, maxX: 54, minZ: -54, maxZ: 54 };
+      const trackMat = pbrMat('asphalt', '#292d38', { roughness: 0.78, repX: 16, repY: 16 });
+      const curbRed = pbrMat('concrete', '#ff3b5c', { roughness: 0.65 });
+      const curbWhite = pbrMat('concrete', '#f7f8fc', { roughness: 0.65 });
+      const stripeYel = new THREE.MeshStandardMaterial({ color: '#ffd447', roughness: 0.45 });
+
+      // Wide 12m Asphalt Grand Prix Circuit Loop (+/-36m x +/-32m) + Diagonal Chicane Connector
+      const trackRects = [
+        [0, 32, 84, 12],
+        [0, -32, 84, 12],
+        [-36, 0, 12, 76],
+        [36, 0, 12, 76],
+        [-14, 0, 8, 54], // Pit Lane & Drift Straight!
+      ];
+      trackRects.forEach(([tx, tz, tw, td]) => {
+        const road = new THREE.Mesh(new THREE.BoxGeometry(tw, 0.1, td), trackMat);
+        road.position.set(tx, 0.05, tz);
+        road.receiveShadow = true;
+        group.add(road);
+      });
+
+      // Red & White Rumble Curbs around inner & outer corners + Lane Striping
+      for (let i = -38; i <= 38; i += 4) {
+        const cMat = Math.abs(Math.floor(i / 4)) % 2 === 0 ? curbRed : curbWhite;
+        const cTop = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.14, 0.75), cMat);
+        cTop.position.set(i, 0.07, -38.2);
+        const cBot = cTop.clone(); cBot.position.z = 38.2;
+        const dash1 = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.02, 0.2), stripeYel);
+        dash1.position.set(i, 0.11, -32);
+        const dash2 = dash1.clone(); dash2.position.z = 32;
+        group.add(cTop, cBot, dash1, dash2);
+      }
+      for (let j = -32; j <= 32; j += 4) {
+        const cMat = Math.abs(Math.floor(j / 4)) % 2 === 0 ? curbRed : curbWhite;
+        const cL = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.14, 3.8), cMat);
+        cL.position.set(-42.2, 0.07, j);
+        const cR = cL.clone(); cR.position.x = 42.2;
+        const dashL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.02, 2.0), stripeYel);
+        dashL.position.set(-36, 0.11, j);
+        const dashR = dashL.clone(); dashR.position.x = 36;
+        group.add(cL, cR, dashL, dashR);
+      }
+
+      // Checkered Start/Finish Gantry Arch over Main Straight (z = +32, x = +6)
+      const gantry = new THREE.Group();
+      gantry.position.set(6, 0, 32);
+      const steelM = pbrMat('metal', '#dce2ec', { roughness: 0.25, metalness: 0.85 });
+      [-6.5, 6.5].forEach((gz) => {
+        const tower = new THREE.Mesh(new THREE.BoxGeometry(0.65, 6.2, 0.65), steelM);
+        tower.position.set(0, 3.1, gz);
+        tower.castShadow = true;
+        gantry.add(tower);
+      });
+      const beam = new THREE.Mesh(new RoundedBoxGeometry(1.1, 1.15, 13.8, 2, 0.06), mat('#1f2433', 0.4));
+      beam.position.set(0, 5.8, 0);
+      const greenLight = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.35, 9.5), glowMat('#48e585', 1.9));
+      greenLight.position.set(0, 5.8, 0);
+      gantry.add(beam, greenLight);
+      for (let k = -5; k <= 5; k++) {
+        const ch = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.03, 1.0), k % 2 === 0 ? curbWhite : mat('#141720', 0.6));
+        ch.position.set(0, 0.11, k * 1.05);
+        gantry.add(ch);
+      }
+      group.add(gantry);
+      colliders.push({ x: 6, z: 25.5, radius: 0.6 }, { x: 6, z: 38.5, radius: 0.6 });
+
+      // 4 Nitro Boost Pads placed along straights & backstretch!
+      addBoostStrip(group, platforms, animatedObjects, { x: -12, z: -32, w: 4.5, d: 3.5, color: '#00e5ff' });
+      addBoostStrip(group, platforms, animatedObjects, { x: 16, z: -32, w: 4.5, d: 3.5, color: '#ff427b' });
+      addBoostStrip(group, platforms, animatedObjects, { x: 36, z: 0, w: 3.5, d: 6.5, color: '#00e5ff' });
+      addBoostStrip(group, platforms, animatedObjects, { x: -36, z: 0, w: 3.5, d: 6.5, color: '#ffd447' });
+
+      // Infield Grandstand Bleachers + Pit Garages + Victory Podium
+      const standBase = new THREE.Group();
+      standBase.position.set(6, 0, 21);
+      for (let tier = 0; tier < 3; tier++) {
+        const rowMesh = new THREE.Mesh(new RoundedBoxGeometry(16, 0.65, 1.4, 2, 0.04), pbrMat('metal', tier % 2 === 0 ? '#ff5eb8' : '#ffffff'));
+        rowMesh.position.set(0, 0.35 + tier * 0.65, -tier * 1.4);
+        standBase.add(rowMesh);
+        [-5, 0, 5].forEach((sx, si) => {
+          seats.push({
+            id: `track-seat-${tier}-${si}`,
+            label: `Speedway Grandstand Row ${tier + 1}`,
+            seatPos: new THREE.Vector3(6 + sx, 0.72 + tier * 0.65, 21 - tier * 1.4),
+            facingAngle: 0,
+            mesh: rowMesh,
+            baseScale: new THREE.Vector3(1, 1, 1),
+          });
+        });
+      }
+      group.add(standBase);
+      colliders.push({ x: 6, z: 19.6, radius: 2.2 });
+
+      // Pit Crew Lounge Deck + Trophy Podium in Center Infield
+      addBouncePad(group, platforms, animatedObjects, { x: 0, z: 0, radius: 2.2, color: '#ff427b', bounceVel: 13.0 });
+      addHangoutDeck(group, platforms, seats, colliders, {
+        x: 12, z: -6, w: 8.6, d: 6.6, deckColor: '#2d3240', trimColor: '#ff427b',
+        items: [
+          { type: 'rug_slate_min', dx: 0, dz: 0, rotY: 0 },
+          { type: 'sofa_cyber_cyan', dx: -1.1, dz: -1.3, rotY: 0.1 },
+          { type: 'bobacounter_blush', dx: 2.1, dz: 1.4, rotY: Math.PI },
+        ],
+      });
+
+      // 6 Staggered F1/GT Starting Grid Drivable Race Cars at the Start Line!
+      const gridCars = [
+        [2, 34, -Math.PI / 2, '#ff427b', 'Turbo GT #01', true],
+        [-2, 30, -Math.PI / 2, '#00e5ff', 'Apex Aero #07', true],
+        [-7, 34, -Math.PI / 2, '#ffd447', 'Sunburst V8 #22', false],
+        [-11, 30, -Math.PI / 2, '#48e585', 'Emerald RS #88', true],
+        [-16, 34, -Math.PI / 2, '#b882ff', 'Nebula Coupe #14', false],
+        [-20, 30, -Math.PI / 2, '#ff6e40', 'Blaze GT #99', true],
+      ];
+      gridCars.forEach(([cx, cz, ry, col, label, isSport]) => {
+        addRealisticSedanCar(group, colliders, actionZones, {
+          x: cx,
+          z: cz,
+          rotY: ry,
+          color: col,
+          label,
+          vehicles,
+          isSport,
+        });
+      });
+
+      actionZones.push({
+        id: 'speedway-lap-finish',
+        x: 6,
+        z: 32,
+        radius: 5.5,
+        kind: 'stargaze',
+        label: '🏁 Checkered Flag — Complete Speedway Lap! (+5 ★)',
+        cooldownSec: 18,
+        lastUsedAt: -999999,
+        onTrigger: () => ({
+          toast: '🏆 Crossed the Sunset Speedway Finish Line! Fast lap bonus (+5 ★)',
+          rewardStars: 5,
+          sfx: 'win',
+        }),
+      });
+      break;
+    }
+
     default: {
       // Safety fallback if any new place ID appears
       addPath(0, 0, 5.5, 48, place.pathColor);
@@ -2399,6 +2543,7 @@ export function buildOutdoorPlace(scene, placeId) {
       }
     },
     dispose() {
+      disposeObjectHierarchy(group);
       scene.remove(group);
     },
   };

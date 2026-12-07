@@ -10,7 +10,7 @@ export class SpatialHashGrid {
   }
 
   _key(cx, cz) {
-    return `${cx},${cz}`;
+    return (cx + 4096) * 8192 + (cz + 4096);
   }
 
   insertRect(obj, cx, cz, hw, hd) {

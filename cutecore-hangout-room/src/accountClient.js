@@ -364,4 +364,45 @@ export class AccountClient {
     }
     return this._post('/api/places/delete', { token: this.token, placeId });
   }
+
+  async listFriends() {
+    const q = new URLSearchParams();
+    if (this.token) q.set('token', this.token);
+    const res = await fetch(`/api/friends/list?${q.toString()}`);
+    return res.json();
+  }
+
+  async searchAccounts(queryText = '') {
+    const q = new URLSearchParams({ q: queryText });
+    if (this.token) q.set('token', this.token);
+    const res = await fetch(`/api/accounts/search?${q.toString()}`);
+    return res.json();
+  }
+
+  async requestFriend(targetUsername) {
+    if (!this.token) throw new Error('Sign in first to add friends!');
+    return this._post('/api/friends/request', { token: this.token, targetUsername });
+  }
+
+  async respondFriendRequest(requesterUsername, accept) {
+    if (!this.token) throw new Error('Sign in first');
+    return this._post('/api/friends/respond', { token: this.token, requesterUsername, accept });
+  }
+
+  async removeFriend(targetUsername) {
+    if (!this.token) throw new Error('Sign in first');
+    return this._post('/api/friends/remove', { token: this.token, targetUsername });
+  }
+
+  async getDmHistory(withUser) {
+    const q = new URLSearchParams({ withUser });
+    if (this.token) q.set('token', this.token);
+    const res = await fetch(`/api/dms/history?${q.toString()}`);
+    return res.json();
+  }
+
+  async sendDm(targetUsername, text) {
+    if (!this.token) throw new Error('Sign in first to message friends!');
+    return this._post('/api/dms/send', { token: this.token, targetUsername, text });
+  }
 }

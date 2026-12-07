@@ -237,7 +237,7 @@ kbd {
   top: 18px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 60;
+  z-index: 75;
   padding: 10px 20px;
   border-radius: 999px;
   background: rgba(92, 40, 68, 0.88);
@@ -568,7 +568,7 @@ kbd {
   backdrop-filter: blur(6px);
   display: grid;
   place-items: center;
-  z-index: 40;
+  z-index: 65;
 }
 
 .polaroid-frame {
@@ -1505,6 +1505,335 @@ body.in-studio .toast-banner {
   }
   .studio-viewport-hint {
     display: none;
+  }
+}
+
+/* ROBLOX-STYLE LAUNCH HUB OVERLAY */
+.roblox-hub-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  padding: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at top left, rgba(255, 224, 240, 0.94), rgba(232, 226, 255, 0.94));
+  backdrop-filter: blur(14px);
+}
+
+.hub-shell {
+  width: min(1240px, 100%);
+  height: min(860px, 94vh);
+  display: flex;
+  flex-direction: column;
+  border-radius: 24px;
+  background: rgba(255, 252, 254, 0.96);
+  border: 2px solid #ffffff;
+  box-shadow: 0 24px 60px rgba(130, 56, 98, 0.22);
+  overflow: hidden;
+}
+
+.hub-header {
+  flex-shrink: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 18px;
+  border-bottom: 1.5px solid #f7dce8;
+  background: linear-gradient(90deg, #fff5fa, #f6f2ff);
+}
+
+.hub-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hub-logo-badge {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  background: linear-gradient(135deg, #ff6eb4, #b882ff);
+  color: #ffffff;
+}
+
+.hub-brand-title {
+  font-family: Fredoka, sans-serif;
+  font-weight: 700;
+  font-size: 18px;
+  color: #4b2339;
+}
+
+.hub-brand-sub {
+  font-size: 11px;
+  color: #8c5a74;
+  font-weight: 700;
+}
+
+.hub-search {
+  flex: 1;
+  min-width: 190px;
+  max-width: 340px;
+}
+
+.hub-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.hub-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.hub-sidebar {
+  width: 215px;
+  flex-shrink: 0;
+  padding: 14px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-right: 1.5px solid #f7dce8;
+  background: #fff9fc;
+}
+
+.hub-nav-btn {
+  text-align: left;
+  padding: 11px 12px;
+  border-radius: 14px;
+  border: 1.5px solid transparent;
+  background: transparent;
+  color: #522a3e;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+  transition: 0.15s ease;
+}
+
+.hub-nav-btn:hover {
+  background: #ffebf4;
+}
+
+.hub-nav-btn.active {
+  background: linear-gradient(135deg, #ff70b3, #b882ff);
+  color: #ffffff;
+  box-shadow: 0 6px 14px rgba(255, 112, 179, 0.25);
+}
+
+.hub-main {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 18px;
+}
+
+.hub-section-title {
+  font-family: Fredoka, sans-serif;
+  font-size: 20px;
+  color: #4b2339;
+  margin: 0 0 8px 0;
+}
+
+.hub-hero-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.hub-hero-card {
+  border-radius: 18px;
+  padding: 16px;
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  box-shadow: 0 10px 24px rgba(100, 42, 78, 0.18);
+}
+
+.hub-hero-card h3 {
+  margin: 0;
+  font-family: Fredoka, sans-serif;
+  font-size: 19px;
+}
+
+.hub-hero-card p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  opacity: 0.94;
+}
+
+.hub-hero-tag {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.hub-games-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 12px;
+}
+
+.hub-game-card {
+  border-radius: 16px;
+  background: #ffffff;
+  border: 1.5px solid #f7dce8;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.hub-game-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 22px rgba(210, 96, 152, 0.2);
+}
+
+.hub-card-thumb {
+  height: 108px;
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.hub-card-emoji {
+  font-size: 40px;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.22));
+}
+
+.hub-card-cat {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.88);
+  color: #4b2339;
+}
+
+.hub-card-players {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  background: rgba(24, 18, 30, 0.72);
+  color: #ffffff;
+}
+
+.hub-card-body {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+}
+
+.hub-card-title {
+  font-weight: 800;
+  font-size: 14px;
+  color: #4b2339;
+}
+
+.hub-card-desc {
+  font-size: 11.5px;
+  color: #7d566d;
+  flex: 1;
+  line-height: 1.35;
+}
+
+.hub-play-btn {
+  width: 100%;
+  padding: 6px 10px;
+  font-size: 12px;
+}
+
+.hub-friends-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(280px, 1.15fr);
+  gap: 14px;
+  height: 100%;
+}
+
+.hub-friends-col,
+.hub-dm-col {
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  padding: 12px;
+  background: #fff9fc;
+  border: 1.5px solid #f7dce8;
+  min-height: 360px;
+}
+
+.hub-dm-messages {
+  flex: 1;
+  min-height: 240px;
+  max-height: 46vh;
+  overflow-y: auto;
+  padding: 8px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid #f7dce8;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hub-dm-line {
+  padding: 6px 10px;
+  border-radius: 12px;
+  font-size: 12.5px;
+  max-width: 85%;
+  word-break: break-word;
+}
+
+.hub-dm-line.me {
+  align-self: flex-end;
+  background: #ffe3f1;
+  color: #4b2339;
+}
+
+.hub-dm-line.them {
+  align-self: flex-start;
+  background: #f0edff;
+  color: #2f264f;
+}
+
+@media (max-width: 780px) {
+  .hub-body {
+    flex-direction: column;
+  }
+  .hub-sidebar {
+    width: 100%;
+    flex-direction: row;
+    overflow-x: auto;
+    border-right: none;
+    border-bottom: 1.5px solid #f7dce8;
+  }
+  .hub-nav-btn {
+    white-space: nowrap;
+  }
+  .hub-friends-layout {
+    grid-template-columns: 1fr;
   }
 }
 

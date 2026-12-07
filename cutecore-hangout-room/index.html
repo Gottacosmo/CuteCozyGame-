@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CozyVerse — 22 Open Worlds, Roblox Avatar, Fishing &amp; Grocery</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="assets/icons/icon-192.png" />
+  <meta name="theme-color" content="#ff8ec7" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -46,6 +49,7 @@
     <!-- Top-right: Decluttered Bar -->
     <div class="hud-top-right">
       <div class="compact-nav-bar">
+        <button id="open-hub-btn" class="nav-pill-btn accent" type="button">&#127968; Hub</button>
         <button id="toggle-houses-btn" class="nav-pill-btn" type="button">&#127757; Places</button>
         <button id="toggle-customizer-btn" class="nav-pill-btn" type="button">&#129489; Avatar</button>
         <button id="toggle-bag-btn" class="nav-pill-btn" type="button">&#127890; Bag</button>
@@ -104,6 +108,149 @@
       <button id="vehicle-exit-btn" class="chip-btn danger" type="button">Exit (E)</button>
     </div>
 
+    <!-- Global Incoming / Active Friend Voice Call Bar -->
+    <div id="friend-call-banner" class="obby-hud hidden" style="top:72px;z-index:55;gap:10px;padding:8px 14px;">
+      <span id="friend-call-status" style="font-weight:700;">&#128222; Call</span>
+      <button id="friend-call-answer-btn" class="chip-btn active hidden" type="button">&#128222; Answer</button>
+      <button id="friend-call-mute-btn" class="chip-btn hidden" type="button">&#127908; Mute</button>
+      <button id="friend-call-hangup-btn" class="chip-btn danger" type="button">&#128245; End</button>
+    </div>
+    <audio id="friend-call-audio" autoplay playsinline></audio>
+
+    <!-- ROBLOX-STYLE LAUNCH HUB OVERLAY -->
+    <div id="roblox-hub-overlay" class="roblox-hub-overlay hidden">
+      <div class="hub-shell">
+        <header class="hub-header">
+          <div class="hub-brand">
+            <span class="hub-logo-badge">&#127757;</span>
+            <div>
+              <div class="hub-brand-title">CozyVerse Hub</div>
+              <div class="hub-brand-sub">44+ Worlds &bull; Racetrack &bull; 21 Obbies &bull; Friends &amp; Voice Calls</div>
+            </div>
+          </div>
+          <input id="hub-search-input" class="name-input hub-search" type="search" placeholder="Search places, speedway, obbies, friends..." autocomplete="off" />
+          <div class="hub-header-actions">
+            <span id="hub-stars-badge" class="chip-btn">&#11088; 0</span>
+            <button id="hub-account-btn" class="chip-btn active" type="button"><span id="hub-player-badge">&#128100; Player</span></button>
+            <button id="hub-resume-btn" class="pastel-pill-btn" type="button">Enter World &rarr;</button>
+          </div>
+        </header>
+
+        <div class="hub-body">
+          <aside class="hub-sidebar">
+            <button class="hub-nav-btn active" data-htab="discover" type="button">&#127968; Home &amp; Places</button>
+            <button class="hub-nav-btn" data-htab="obbies" type="button">&#127939; Obbies (21)</button>
+            <button class="hub-nav-btn" data-htab="avatar" type="button">&#129489; Avatar Shop</button>
+            <button class="hub-nav-btn" data-htab="create" type="button">&#127959; Create &amp; Upload</button>
+            <button class="hub-nav-btn" data-htab="friends" type="button">&#128101; Friends, Chats &amp; Calls</button>
+          </aside>
+
+          <main class="hub-main">
+            <!-- HOME / DISCOVER -->
+            <div class="hub-pane" data-hpane="discover">
+              <div class="hub-hero-row">
+                <div class="hub-hero-card" style="background:linear-gradient(135deg,#5690e3,#ff427b);">
+                  <div class="hub-hero-tag">&#127937; NEW MAP</div>
+                  <h3>Sunset Grand Speedway</h3>
+                  <p>Full asphalt racing circuit with grandstands, boost strips &amp; 6 drivable GT race cars!</p>
+                  <button class="pastel-pill-btn" data-quick-play="sunset_speedway" type="button">&#9654;&#65039; Race Now</button>
+                </div>
+                <div class="hub-hero-card" style="background:linear-gradient(135deg,#6aa8ee,#ff70b3);">
+                  <div class="hub-hero-tag">&#127969; RP &amp; HOUSES</div>
+                  <h3>Maplecrest Neighborhood</h3>
+                  <p>30 walk-in houses, drivable street cars, pet shop, grocery store &amp; town jobs!</p>
+                  <button class="pastel-pill-btn" data-quick-play="neighborhood" type="button">&#9654;&#65039; Play Suburb</button>
+                </div>
+                <div class="hub-hero-card" style="background:linear-gradient(135deg,#7cb5ff,#b86bff);">
+                  <div class="hub-hero-tag">&#127939; 21 COURSES</div>
+                  <h3>Obby Obstacle Park</h3>
+                  <p>Play Sky Obby + 20 new themed obbies from Candy Cloud Escape to Zero-G Asteroid Jump!</p>
+                  <button class="pastel-pill-btn" data-quick-play="obby_candy" type="button">&#9654;&#65039; Jump In</button>
+                </div>
+              </div>
+              <div id="hub-category-chips" class="chip-row" style="margin:12px 0;"></div>
+              <div id="hub-games-grid" class="hub-games-grid"></div>
+            </div>
+
+            <!-- 21 OBBIES -->
+            <div class="hub-pane hidden" data-hpane="obbies">
+              <h2 class="hub-section-title">&#127939; All 21 Obstacle Courses (Obbies)</h2>
+              <p class="tiny-note" style="margin-bottom:12px;">Reach all 6 checkpoints &amp; finish crown in each obby to earn +10 &#11088;!</p>
+              <div id="hub-obbies-grid" class="hub-games-grid"></div>
+            </div>
+
+            <!-- AVATAR WORKSHOP -->
+            <div class="hub-pane hidden" data-hpane="avatar">
+              <div class="hub-avatar-card">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+                  <div>
+                    <h2 class="hub-section-title" style="margin:0;">&#129489; Hub Avatar Customizer</h2>
+                    <div id="hub-avatar-summary" class="tiny-note">Customize skin, hair, accessories or upload a 10 MB 3D .OBJ!</div>
+                  </div>
+                  <div class="chip-row">
+                    <button id="hub-upload-obj-btn" class="chip-btn" type="button">&#128193; Upload .OBJ (10MB)</button>
+                    <button id="hub-open-full-avatar-btn" class="pastel-pill-btn" type="button">Open Full 3D Avatar Sidebar &rarr;</button>
+                  </div>
+                </div>
+                <div style="display:flex;gap:8px;margin-bottom:12px;">
+                  <input id="hub-avatar-name" class="name-input" type="text" maxlength="16" placeholder="Display Name..." style="max-width:240px;" />
+                  <button id="hub-avatar-name-btn" class="chip-btn active" type="button">Save Name</button>
+                </div>
+                <div class="custom-section"><h3>Skin Tone</h3><div id="hub-skin-swatches" class="swatch-row"></div></div>
+                <div class="custom-section"><h3>Hair Style</h3><div id="hub-hair-chips" class="chip-row"></div></div>
+                <div class="custom-section"><h3>Accessories &amp; Wings</h3><div id="hub-acc-chips" class="chip-row"></div></div>
+              </div>
+            </div>
+
+            <!-- CREATE / UPLOAD PLACE -->
+            <div class="hub-pane hidden" data-hpane="create">
+              <h2 class="hub-section-title">&#127959; Build or Upload Your Own Place</h2>
+              <div class="hub-hero-row">
+                <div class="hub-hero-card" style="background:linear-gradient(135deg,#ff70b3,#9b72cf);">
+                  <h3>Upload Roblox Place (.rblx / .rbx)</h3>
+                  <p>Upload any `.rblx`, `.rbx`, `.rbxl`, or `.rbxlx` file (up to 1,000 MB) and play live with friends!</p>
+                  <button id="hub-upload-rblx-btn" class="pastel-pill-btn" type="button">&#127918; Choose .rblx File</button>
+                </div>
+                <div class="hub-hero-card" style="background:linear-gradient(135deg,#48b89f,#5690e3);">
+                  <h3>CozyVerse Studio Pro</h3>
+                  <p>Sculpt 3D terrain, spawn 41+ buildings/cars/pads, use Move/Rotate/Scale gizmos, and publish!</p>
+                  <button id="hub-open-studio-btn" class="pastel-pill-btn" type="button">&#128736;&#65039; Launch Studio Pro</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- FRIENDS, CHATS & VOICE CALLS -->
+            <div class="hub-pane hidden" data-hpane="friends">
+              <div class="hub-friends-layout">
+                <div class="hub-friends-col">
+                  <h2 class="hub-section-title">&#128101; Friends &amp; Add Accounts</h2>
+                  <div style="display:flex;gap:6px;margin-bottom:8px;">
+                    <input id="hub-friend-add-input" class="name-input" type="text" placeholder="Exact @username to add..." style="flex:1;" />
+                    <button id="hub-friend-add-btn" class="chip-btn active" type="button">+ Add</button>
+                  </div>
+                  <input id="hub-friend-search-input" class="name-input" type="search" placeholder="Search registered accounts..." style="margin-bottom:8px;" />
+                  <div id="hub-account-search-results" class="chip-row" style="margin-bottom:8px;"></div>
+                  <div id="hub-friend-requests-list" class="servers-list" style="margin-bottom:10px;"></div>
+                  <div id="hub-friends-list" class="servers-list"></div>
+                </div>
+                <div class="hub-dm-col">
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                    <strong id="hub-dm-header">&#128172; Select a friend to Chat or Call</strong>
+                    <button id="hub-dm-call-btn" class="chip-btn active hidden" type="button">&#128222; Voice Call</button>
+                  </div>
+                  <div id="hub-dm-messages" class="hub-dm-messages"></div>
+                  <form id="hub-dm-form" class="chat-form" style="margin-top:8px;">
+                    <input id="hub-dm-input" type="text" maxlength="280" placeholder="Send direct message to friend..." autocomplete="off" />
+                    <button class="chat-send-btn" type="submit">Send</button>
+                  </form>
+                </div>
+              </div>
+            </div>
+          </main>
+        </div>
+      </div>
+    </div>
+
     <!-- PLACES & APARTMENTS DRAWER -->
     <aside id="houses-panel" class="customizer-panel wide collapsed">
       <div class="panel-header">
@@ -111,7 +258,7 @@
         <button class="icon-close-btn panel-close" data-panel="houses-panel" type="button">&times;</button>
       </div>
       <div class="studio-tabs">
-        <button class="studio-tab active" data-ptab="places" type="button">All Places (23)</button>
+        <button class="studio-tab active" data-ptab="places" type="button">All Places (44+)</button>
         <button class="studio-tab" data-ptab="apartments" type="button">&#127970; Apartments</button>
         <button class="studio-tab" data-ptab="create" type="button">+ Host / Share</button>
       </div>
@@ -874,5 +1021,10 @@
   </div>
 
   <script type="module" src="src/main.js"></script>
+  <script>
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    }
+  </script>
 </body>
 </html>

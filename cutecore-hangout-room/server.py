@@ -40,6 +40,7 @@ MIME_TYPES = {
     '.jpg': 'image/jpeg',
     '.svg': 'image/svg+xml',
     '.ico': 'image/x-icon',
+    '.webmanifest': 'application/manifest+json; charset=utf-8',
 }
 
 clients_lock = threading.Lock()
@@ -76,7 +77,28 @@ public_servers = {
     'skate_park': {'id': 'skate_park', 'name': 'Sunset Skatepark', 'aesthetic': 'minimalist', 'mood': 'sunset', 'maxPlayers': 30, 'isOfficial': True},
     'sunflower_farm': {'id': 'sunflower_farm', 'name': 'Sunflower Meadow Farm', 'aesthetic': 'tropical', 'mood': 'minimalist', 'maxPlayers': 30, 'isOfficial': True},
     'winter_rink': {'id': 'winter_rink', 'name': 'Winter Ice Rink Plaza', 'aesthetic': 'cabin', 'mood': 'cabin', 'maxPlayers': 30, 'isOfficial': True},
+    'sunset_speedway': {'id': 'sunset_speedway', 'name': 'Sunset Grand Speedway', 'aesthetic': 'minimalist', 'mood': 'sunset', 'maxPlayers': 30, 'isOfficial': True},
     'obby_sky': {'id': 'obby_sky', 'name': 'Sky Obby Clouds', 'aesthetic': 'cutecore', 'mood': 'cotton_candy', 'maxPlayers': 30, 'isOfficial': True, 'isObby': True},
+    'obby_candy': {'id': 'obby_candy', 'name': 'Candy Cloud Escape', 'aesthetic': 'cutecore', 'mood': 'sunset', 'maxPlayers': 30, 'isOfficial': True, 'isObby': True},
+    'obby_lava': {'id': 'obby_lava', 'name': 'Volcano Floor Is Lava', 'aesthetic': 'cyberpunk', 'mood': 'sunset', 'maxPlayers': 30, 'isOfficial': True, 'isObby': True},
+    'obby_neon': {'id': 'obby_neon', 'name': 'Cyber Neon Grid Obby', 'aesthetic': 'cyberpunk', 'mood': 'cyberpunk', 'maxPlayers': 30, 'isOfficial': True, 'isObby': True},
+    'obby_rainbow': {'id': 'obby_rainbow', 'name': 'Rainbow Sky Bridge', 'aesthetic': 'cutecore', 'mood': 'sunset', 'maxPlayers': 30, 'isOfficial': True, 'isObby': True},
+    'obby_ice': {'id': 'obby_ice', 'name': 'Glacier Crystal Obby', 'aesthetic': 'cabin', 'mood': 'cabin', 'maxPlayers': 30, 'isOfficial': True, 'isObby': True},
+    'obby_space': {'id': 'obby_space', 'name': 'Asteroid Zero-G Jump', 'aesthetic': 'space', 'mood': 'space', 'maxPlayers': 30, 'isOfficial': True, 'isObby': True},
+    'obby_sakura': {'id': 'obby_sakura', 'name': 'Floating Sakura Pagoda', 'aesthetic': 'cutecore', 'mood': 'sunset', 'maxPlayers': 30, 'isOfficial': True, 'isObby': True},
+    'obby_sunset': {'id': 'obby_sunset', 'name': 'Golden Canyon Rush', 'aesthetic': 'cairo', 'mood': 'sunset', 'maxPlayers': 30, 'isOfficial': True, 'isObby': True},
+    'obby_emerald': {'id': 'obby_emerald', 'name': 'Emerald Temple Trials', 'aesthetic': 'kyoto', 'mood': 'kyoto', 'maxPlayers': 30, 'isOfficial': True, 'isObby': True},
+    'obby_synthwave': {'id': 'obby_synthwave', 'name': '80s Synthwave Run', 'aesthetic': 'vaporwave', 'mood': 'vaporwave', 'maxPlayers': 30, 'isOfficial': True, 'isObby': True},
+    'obby_gothic': {'id': 'obby_gothic', 'name': 'Phantom Manor Tower', 'aesthetic': 'gothic', 'mood': 'gothic', 'maxPlayers': 30, 'isOfficial': True, 'isObby': True},
+    'obby_pirate': {'id': 'obby_pirate', 'name': 'Sky Pirate Planks', 'aesthetic': 'tropical', 'mood': 'tropical', 'maxPlayers': 30, 'isOfficial': True, 'isObby': True},
+    'obby_boba': {'id': 'obby_boba', 'name': 'Bubble Tea Tower Climb', 'aesthetic': 'cutecore', 'mood': 'sunset', 'maxPlayers': 30, 'isOfficial': True, 'isObby': True},
+    'obby_strawberry': {'id': 'obby_strawberry', 'name': 'Strawberry Shortcake Run', 'aesthetic': 'cutecore', 'mood': 'sunset', 'maxPlayers': 30, 'isOfficial': True, 'isObby': True},
+    'obby_laser': {'id': 'obby_laser', 'name': 'Laser Vault Heist', 'aesthetic': 'cyberpunk', 'mood': 'cyberpunk', 'maxPlayers': 30, 'isOfficial': True, 'isObby': True},
+    'obby_cloud9': {'id': 'obby_cloud9', 'name': 'Cloud Nine Trampolines', 'aesthetic': 'cutecore', 'mood': 'cotton_candy', 'maxPlayers': 30, 'isOfficial': True, 'isObby': True},
+    'obby_aquatic': {'id': 'obby_aquatic', 'name': 'Deep Reef Bubble Climb', 'aesthetic': 'tropical', 'mood': 'tropical', 'maxPlayers': 30, 'isOfficial': True, 'isObby': True},
+    'obby_autumn': {'id': 'obby_autumn', 'name': 'Maple Canopy Sprint', 'aesthetic': 'academia', 'mood': 'academia', 'maxPlayers': 30, 'isOfficial': True, 'isObby': True},
+    'obby_cottoncandy': {'id': 'obby_cottoncandy', 'name': 'Fairground Coaster Obby', 'aesthetic': 'cutecore', 'mood': 'sunset', 'maxPlayers': 30, 'isOfficial': True, 'isObby': True},
+    'obby_starlight': {'id': 'obby_starlight', 'name': 'Starlight Observatory', 'aesthetic': 'space', 'mood': 'night', 'maxPlayers': 30, 'isOfficial': True, 'isObby': True},
 }
 
 
@@ -154,6 +176,27 @@ def init_db():
                     data_json TEXT NOT NULL,
                     is_public INTEGER NOT NULL DEFAULT 0,
                     updated_at REAL NOT NULL
+                )
+            ''')
+            conn.execute('''
+                CREATE TABLE IF NOT EXISTS friendships (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_a TEXT NOT NULL,
+                    user_b TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    requester TEXT NOT NULL,
+                    created_at REAL NOT NULL,
+                    UNIQUE(user_a, user_b)
+                )
+            ''')
+            conn.execute('''
+                CREATE TABLE IF NOT EXISTS direct_messages (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    sender_username TEXT NOT NULL,
+                    recipient_username TEXT NOT NULL,
+                    sender_display TEXT NOT NULL,
+                    text TEXT NOT NULL,
+                    created_at REAL NOT NULL
                 )
             ''')
             # Backfill legacy single-token sessions into account_sessions
@@ -388,6 +431,33 @@ def send_to_id(target_id: str, message_dict: dict):
             send_to_client(entry, message_dict)
         except Exception:
             remove_client(target_id)
+
+
+def send_to_username(username_lower: str, message_dict: dict):
+    if not username_lower:
+        return
+    uname_key = username_lower.lower()
+    with clients_lock:
+        targets = [(cid, e) for cid, e in clients.items() if (e.get('username') or '').lower() == uname_key]
+    for cid, entry in targets:
+        try:
+            send_to_client(entry, message_dict)
+        except Exception:
+            remove_client(cid)
+
+
+def get_online_user_map():
+    out = {}
+    with clients_lock:
+        for cid, entry in clients.items():
+            uname = (entry.get('username') or '').lower()
+            if uname:
+                rid = entry['player'].get('roomId', 'lobby')
+                with servers_lock:
+                    srv = public_servers.get(rid)
+                    rname = srv['name'] if srv else rid
+                out[uname] = {'clientId': cid, 'roomId': rid, 'roomName': rname}
+    return out
 
 
 def broadcast_all(message_dict: dict):
@@ -716,6 +786,130 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
             self._send_json(200, {'ok': True, 'placeId': pid, 'serverId': sid, 'name': pname})
             return
 
+        if clean_path == '/api/friends/request':
+            row = _get_account_by_token(str(data.get('token') or ''))
+            if not row:
+                self._send_json(401, {'ok': False, 'error': 'Please sign in first!'})
+                return
+            target_key = _normalize_username(data.get('targetUsername') or '').lower()
+            me_key = row['username'].lower()
+            if not target_key or target_key == me_key:
+                self._send_json(400, {'ok': False, 'error': 'Enter another player username!'})
+                return
+            ua, ub = (me_key, target_key) if me_key < target_key else (target_key, me_key)
+            now_ts = time.time()
+            with db_lock:
+                conn = _get_db()
+                try:
+                    target_row = conn.execute('SELECT username, display_name FROM accounts WHERE username = ?', (target_key,)).fetchone()
+                    if not target_row:
+                        self._send_json(404, {'ok': False, 'error': f'Account "{target_key}" not found!'})
+                        return
+                    existing = conn.execute('SELECT * FROM friendships WHERE user_a = ? AND user_b = ?', (ua, ub)).fetchone()
+                    if existing:
+                        if existing['status'] == 'accepted':
+                            self._send_json(200, {'ok': True, 'status': 'accepted', 'message': 'Already friends!'})
+                            return
+                        if existing['requester'] != me_key:
+                            conn.execute('UPDATE friendships SET status = ? WHERE id = ?', ('accepted', existing['id']))
+                            conn.commit()
+                            send_to_username(target_key, {'type': 'friend_event', 'kind': 'accepted', 'fromUsername': me_key, 'fromDisplay': row['display_name']})
+                            self._send_json(200, {'ok': True, 'status': 'accepted', 'message': f'Accepted {target_row["display_name"]} as a friend!'})
+                            return
+                        self._send_json(200, {'ok': True, 'status': 'pending', 'message': 'Friend request already sent!'})
+                        return
+                    conn.execute(
+                        'INSERT INTO friendships (user_a, user_b, status, requester, created_at) VALUES (?, ?, ?, ?, ?)',
+                        (ua, ub, 'pending', me_key, now_ts),
+                    )
+                    conn.commit()
+                finally:
+                    conn.close()
+            send_to_username(target_key, {'type': 'friend_event', 'kind': 'request', 'fromUsername': me_key, 'fromDisplay': row['display_name']})
+            self._send_json(200, {'ok': True, 'status': 'pending', 'message': f'Sent friend request to {target_key}!'})
+            return
+
+        if clean_path == '/api/friends/respond':
+            row = _get_account_by_token(str(data.get('token') or ''))
+            if not row:
+                self._send_json(401, {'ok': False, 'error': 'Please sign in first!'})
+                return
+            req_key = _normalize_username(data.get('requesterUsername') or '').lower()
+            me_key = row['username'].lower()
+            accept = bool(data.get('accept'))
+            ua, ub = (me_key, req_key) if me_key < req_key else (req_key, me_key)
+            with db_lock:
+                conn = _get_db()
+                try:
+                    if accept:
+                        conn.execute('UPDATE friendships SET status = ? WHERE user_a = ? AND user_b = ?', ('accepted', ua, ub))
+                    else:
+                        conn.execute('DELETE FROM friendships WHERE user_a = ? AND user_b = ?', (ua, ub))
+                    conn.commit()
+                finally:
+                    conn.close()
+            if accept:
+                send_to_username(req_key, {'type': 'friend_event', 'kind': 'accepted', 'fromUsername': me_key, 'fromDisplay': row['display_name']})
+            self._send_json(200, {'ok': True, 'accepted': accept})
+            return
+
+        if clean_path == '/api/friends/remove':
+            row = _get_account_by_token(str(data.get('token') or ''))
+            if not row:
+                self._send_json(401, {'ok': False, 'error': 'Please sign in first!'})
+                return
+            target_key = _normalize_username(data.get('targetUsername') or '').lower()
+            me_key = row['username'].lower()
+            ua, ub = (me_key, target_key) if me_key < target_key else (target_key, me_key)
+            with db_lock:
+                conn = _get_db()
+                try:
+                    conn.execute('DELETE FROM friendships WHERE user_a = ? AND user_b = ?', (ua, ub))
+                    conn.commit()
+                finally:
+                    conn.close()
+            self._send_json(200, {'ok': True})
+            return
+
+        if clean_path == '/api/dms/send':
+            row = _get_account_by_token(str(data.get('token') or ''))
+            if not row:
+                self._send_json(401, {'ok': False, 'error': 'Please sign in first!'})
+                return
+            target_key = _normalize_username(data.get('targetUsername') or '').lower()
+            text = str(data.get('text') or '').strip()[:300]
+            if not target_key or not text:
+                self._send_json(400, {'ok': False, 'error': 'Missing recipient or message text.'})
+                return
+            me_key = row['username'].lower()
+            now_ts = time.time()
+            with db_lock:
+                conn = _get_db()
+                try:
+                    trow = conn.execute('SELECT username FROM accounts WHERE username = ?', (target_key,)).fetchone()
+                    if not trow:
+                        self._send_json(404, {'ok': False, 'error': 'Recipient not found.'})
+                        return
+                    conn.execute(
+                        'INSERT INTO direct_messages (sender_username, recipient_username, sender_display, text, created_at) VALUES (?, ?, ?, ?, ?)',
+                        (me_key, target_key, row['display_name'], text, now_ts),
+                    )
+                    conn.commit()
+                finally:
+                    conn.close()
+            pkt = {
+                'type': 'dm_message',
+                'fromUsername': me_key,
+                'fromDisplay': row['display_name'],
+                'toUsername': target_key,
+                'text': text,
+                'createdAt': now_ts,
+            }
+            send_to_username(target_key, pkt)
+            send_to_username(me_key, pkt)
+            self._send_json(200, {'ok': True, 'message': pkt})
+            return
+
         self.send_error(404, 'Not Found')
 
     def do_GET(self):
@@ -785,6 +979,102 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
             self._send_json(200, {'ok': True, 'place': json.loads(r['data_json'])})
             return
 
+        if clean_path == '/api/friends/list':
+            token = (query.get('token') or [''])[0]
+            acc = _get_account_by_token(token)
+            if not acc:
+                self._send_json(200, {'ok': True, 'friends': [], 'incomingRequests': [], 'outgoingRequests': []})
+                return
+            me_key = acc['username'].lower()
+            online_map = get_online_user_map()
+            friends = []
+            incoming = []
+            outgoing = []
+            with db_lock:
+                conn = _get_db()
+                try:
+                    rows = conn.execute(
+                        'SELECT * FROM friendships WHERE user_a = ? OR user_b = ? ORDER BY created_at DESC',
+                        (me_key, me_key),
+                    ).fetchall()
+                    for r in rows:
+                        other = r['user_b'] if r['user_a'] == me_key else r['user_a']
+                        orow = conn.execute('SELECT username, display_name FROM accounts WHERE username = ?', (other,)).fetchone()
+                        disp = orow['display_name'] if orow else other
+                        onl = online_map.get(other)
+                        item = {
+                            'username': other,
+                            'displayName': disp,
+                            'online': bool(onl),
+                            'roomId': onl['roomId'] if onl else None,
+                            'roomName': onl['roomName'] if onl else None,
+                        }
+                        if r['status'] == 'accepted':
+                            friends.append(item)
+                        elif r['requester'] == me_key:
+                            outgoing.append(item)
+                        else:
+                            incoming.append(item)
+                finally:
+                    conn.close()
+            self._send_json(200, {'ok': True, 'friends': friends, 'incomingRequests': incoming, 'outgoingRequests': outgoing})
+            return
+
+        if clean_path == '/api/accounts/search':
+            token = (query.get('token') or [''])[0]
+            acc = _get_account_by_token(token)
+            me_key = acc['username'].lower() if acc else ''
+            q = (query.get('q') or [''])[0].strip().lower()
+            like_q = f'%{q}%'
+            results = []
+            with db_lock:
+                conn = _get_db()
+                try:
+                    rows = conn.execute(
+                        'SELECT username, display_name FROM accounts WHERE (username LIKE ? OR LOWER(display_name) LIKE ?) ORDER BY updated_at DESC LIMIT 20',
+                        (like_q, like_q),
+                    ).fetchall()
+                    for r in rows:
+                        if r['username'].lower() != me_key:
+                            results.append({'username': r['username'], 'displayName': r['display_name']})
+                finally:
+                    conn.close()
+            self._send_json(200, {'ok': True, 'accounts': results})
+            return
+
+        if clean_path == '/api/dms/history':
+            token = (query.get('token') or [''])[0]
+            with_user = _normalize_username((query.get('withUser') or [''])[0]).lower()
+            acc = _get_account_by_token(token)
+            if not acc or not with_user:
+                self._send_json(200, {'ok': True, 'messages': []})
+                return
+            me_key = acc['username'].lower()
+            msgs = []
+            with db_lock:
+                conn = _get_db()
+                try:
+                    rows = conn.execute(
+                        '''SELECT sender_username, recipient_username, sender_display, text, created_at
+                           FROM direct_messages
+                           WHERE (sender_username = ? AND recipient_username = ?)
+                              OR (sender_username = ? AND recipient_username = ?)
+                           ORDER BY id DESC LIMIT 80''',
+                        (me_key, with_user, with_user, me_key),
+                    ).fetchall()
+                    for r in reversed(rows):
+                        msgs.append({
+                            'fromUsername': r['sender_username'],
+                            'toUsername': r['recipient_username'],
+                            'fromDisplay': r['sender_display'],
+                            'text': r['text'],
+                            'createdAt': r['created_at'],
+                        })
+                finally:
+                    conn.close()
+            self._send_json(200, {'ok': True, 'messages': msgs})
+            return
+
         if clean_path == '/health':
             body = b'OK'
             self.send_response(200)
@@ -819,9 +1109,12 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header('Content-Type', content_type)
         self.send_header('Content-Length', str(len(data)))
-        self.send_header('Cache-Control', 'no-cache')
+        self.send_header('Cache-Control', 'public, max-age=120' if safe_rel.startswith('assets') else 'no-cache')
         self.end_headers()
-        self.wfile.write(data)
+        try:
+            self.wfile.write(data)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
 
     def _handle_websocket(self):
         ws_key = self.headers.get('Sec-WebSocket-Key')
@@ -1192,6 +1485,17 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
                 send_to_id(target_id, {
                     'type': 'rtc_signal',
                     'fromId': client_id,
+                    'signal': msg.get('signal'),
+                })
+
+        elif mtype == 'friend_call_signal':
+            target_user = _normalize_username(msg.get('targetUsername') or '').lower()
+            me_user = (entry.get('username') or '').lower()
+            if target_user and me_user:
+                send_to_username(target_user, {
+                    'type': 'friend_call_signal',
+                    'fromUsername': me_user,
+                    'fromDisplay': entry.get('display_name') or player['name'],
                     'signal': msg.get('signal'),
                 })
 

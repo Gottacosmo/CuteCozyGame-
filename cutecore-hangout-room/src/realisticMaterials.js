@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 const TEX_CACHE = new Map();
+const MAT_CACHE = new Map();
 
 function seededRand(seed) {
   let s = (seed >>> 0) || 1;
@@ -252,10 +253,15 @@ export function pbrMat(kind = 'concrete', color = '#ffffff', opts = {}) {
     bumpScale = kind === 'cobble' || kind === 'stone' || kind === 'brick' ? 0.045 : kind === 'wood' || kind === 'bark' ? 0.035 : 0.02,
     repX = 4,
     repY = 4,
+    clone = false,
     ...rest
   } = opts;
+  const cacheable = !clone && !rest.vertexColors && Object.keys(rest).length === 0;
+  const key = cacheable ? `${kind}|${color}|${roughness}|${metalness}|${bumpScale}|${repX}|${repY}` : null;
+  if (key && MAT_CACHE.has(key)) return MAT_CACHE.get(key);
+
   const { map, bumpMap } = getPbrTexturePair(kind, '#ffffff', repX, repY);
-  return new THREE.MeshStandardMaterial({
+  const mat = new THREE.MeshStandardMaterial({
     color,
     map,
     bumpMap,
@@ -264,6 +270,30 @@ export function pbrMat(kind = 'concrete', color = '#ffffff', opts = {}) {
     metalness,
     envMapIntensity: kind === 'metal' ? 1.35 : 0.9,
     ...rest,
+  });
+  if (key) {
+    mat._isSharedCached = true;
+    MAT_CACHE.set(key, mat);
+  }
+  return mat;
+}
+
+/** Safely frees un-cached geometries & materials when unloading a world/place */
+export function disposeObjectHierarchy(root) {
+  if (!root || typeof root.traverse !== 'function') return;
+  const disposedGeos = new Set();
+  const disposedMats = new Set();
+  root.traverse((obj) => {
+    if (obj.geometry && !disposedGeos.has(obj.geometry)) {
+      disposedGeos.add(obj.geometry);
+      obj.geometry.dispose?.();
+    }
+    const mats = Array.isArray(obj.material) ? obj.material : obj.material ? [obj.material] : [];
+    for (const m of mats) {
+      if (!m || m._isSharedCached || disposedMats.has(m)) continue;
+      disposedMats.add(m);
+      m.dispose?.();
+    }
   });
 }
 
@@ -344,4 +374,6 @@ export function updateSceneEnvironment(renderer, scene, { skyTop = '#7cb5ff', sk
   activeEnvRt = nextRt;
   skyGeo.dispose();
   skyMat.dispose();
+  sunOrb.geometry.dispose();
+  sunOrb.material.dispose();
 }

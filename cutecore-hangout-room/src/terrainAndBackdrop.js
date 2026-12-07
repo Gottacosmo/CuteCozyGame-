@@ -59,9 +59,9 @@ export function getBiomeTerrainHeight(place, x, z) {
     return outer > 0 ? hills - 0.12 * (1 - outer) : -0.18;
   }
 
-  if (id === 'neighborhood') {
-    // Level suburban town grid inside (-58..+58), majestic rolling Maplecrest Valley mountains beyond
-    const outer = smoothstep(58, 76, boxDist);
+  if (id === 'neighborhood' || id === 'sunset_speedway') {
+    // Level plateau inside roads/racetrack infield, rolling mountains beyond
+    const outer = smoothstep(56, 74, boxDist);
     if (outer <= 0.001) return 0;
     const far = smoothstep(72, 140, r);
     const n1 = fbm2D(x * 0.025 + 4.2, z * 0.025 + 1.9, 3);

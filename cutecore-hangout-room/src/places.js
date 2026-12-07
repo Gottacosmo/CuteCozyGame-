@@ -409,9 +409,26 @@ export const PLACES = [
     ambientHex: '#e6effa',
   },
   {
+    id: 'sunset_speedway',
+    name: 'Sunset Grand Speedway',
+    category: 'Games & Fun',
+    desc: 'Full asphalt racing circuit with grandstands, pit lane, turbo strips & drivable race cars!',
+    groundColor: '#76b56d',
+    pathColor: '#2d313d',
+    waterColor: null,
+    wallAccent: '#ff427b',
+    scenery: 'sunset_speedway',
+    skyTop: '#5690e3',
+    skyMid: '#ffa07a',
+    skyHorizon: '#ffe4a8',
+    fogHex: '#f5cfb8',
+    sunHex: '#ffe6b8',
+    ambientHex: '#ffe0c8',
+  },
+  {
     id: 'obby_sky',
     name: 'Sky Obby Clouds',
-    category: 'Games & Fun',
+    category: 'Obbies',
     desc: 'Giant floating obstacle course high in the clouds with 6 checkpoints!',
     groundColor: '#ffe0ef',
     pathColor: '#ffffff',
@@ -427,6 +444,51 @@ export const PLACES = [
     ambientHex: '#ffe3ef',
   },
 ];
+
+const THEMED_OBBIES = [
+  ['obby_candy', 'Candy Cloud Escape', '#ff6eb4', '#7fd4ff', '#ffc4e6', 'Sweet macaron platforms high above a cotton-candy sky!'],
+  ['obby_lava', 'Volcano Floor Is Lava', '#ff5722', '#261210', '#5e2318', 'Glowing magma spires, laser sweepers & fiery bounce pads!'],
+  ['obby_neon', 'Cyber Neon Grid Obby', '#00e5ff', '#070917', '#1d1845', 'Glowing futuristic laser grid with moving speed tiles!'],
+  ['obby_rainbow', 'Rainbow Sky Bridge', '#ff9800', '#63b4f5', '#ffd6eb', 'Colorful prism stepping stones & twin cloud bounce towers!'],
+  ['obby_ice', 'Glacier Crystal Obby', '#75d6ff', '#4a75b5', '#c4ecff', 'Frosted alpine sky jumps with slick ice bridges!'],
+  ['obby_space', 'Asteroid Zero-G Jump', '#9d7bff', '#03050a', '#101730', 'Low-gravity meteoroid leaps between glowing space pads!'],
+  ['obby_sakura', 'Floating Sakura Pagoda', '#ff8ec7', '#7cb5ff', '#ffb8db', 'Cherry blossom sky bridges leading up to a rooftop crown!'],
+  ['obby_sunset', 'Golden Canyon Rush', '#ff9642', '#4e85d6', '#ff9e8a', 'Warm canyon mesa hops across dusk-lit floating decks!'],
+  ['obby_emerald', 'Emerald Temple Trials', '#48c774', '#2e7d5b', '#a8e6cf', 'Ancient jade ruins, swinging bars & high vine platforms!'],
+  ['obby_synthwave', '80s Synthwave Run', '#ff71ce', '#2e1666', '#b556bd', 'Outrun laser grid with neon cyan hoops & sunset horizon!'],
+  ['obby_gothic', 'Phantom Manor Tower', '#b86bff', '#090612', '#24183b', 'Moonlit floating catwalks & amethyst sweeper beams!'],
+  ['obby_pirate', 'Sky Pirate Planks', '#d99b43', '#3da2db', '#9be2ff', 'Swashbuckling sky planks, mast jumps & treasure podium!'],
+  ['obby_boba', 'Bubble Tea Tower Climb', '#ff7fb8', '#a67c52', '#ffe0ec', 'Bouncy tapioca pearl pads & creamy brown-sugar stairs!'],
+  ['obby_strawberry', 'Strawberry Shortcake Run', '#ff4778', '#ffb3cc', '#fff0f5', 'Whipped cream ledges & ruby berry bounce pads!'],
+  ['obby_laser', 'Laser Vault Heist', '#ff2e63', '#141824', '#273047', 'High-security sky vault packed with rotating laser bars!'],
+  ['obby_cloud9', 'Cloud Nine Trampolines', '#75baff', '#8ec5ff', '#ffffff', 'Triple mega-bounce cloud launchpads to the sky palace!'],
+  ['obby_aquatic', 'Deep Reef Bubble Climb', '#2ec4d6', '#16526e', '#6ee8f5', 'Glowing coral pads & shimmering ocean dome sky!'],
+  ['obby_autumn', 'Maple Canopy Sprint', '#e67e22', '#4a5575', '#e0ab79', 'Amber leaf stepping platforms & brick watchtower peak!'],
+  ['obby_cottoncandy', 'Fairground Coaster Obby', '#ff52a3', '#75a6f0', '#ffe0b5', 'Carnival pastel coaster tracks with rapid speed jumps!'],
+  ['obby_starlight', 'Starlight Observatory', '#ffd447', '#0b1224', '#1d2d4f', 'Starry telescope catwalks & celestial supernova podium!'],
+];
+
+THEMED_OBBIES.forEach(([id, name, wallAccent, skyTop, skyMid, desc], idx) => {
+  PLACES.push({
+    id,
+    name,
+    category: 'Obbies',
+    desc,
+    groundColor: skyMid,
+    pathColor: '#ffffff',
+    waterColor: null,
+    wallAccent,
+    isObby: true,
+    obbyIndex: idx + 1,
+    scenery: 'obby_sky',
+    skyTop,
+    skyMid,
+    skyHorizon: '#fff0f7',
+    fogHex: skyMid,
+    sunHex: '#fff3e6',
+    ambientHex: '#ffe3ef',
+  });
+});
 
 const PLACE_MAP = new Map(PLACES.map((p) => [p.id, p]));
 
