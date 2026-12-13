@@ -576,11 +576,42 @@ export class MultiplayerClient {
   }
 
   updateHouseSettings({ isPrivate, theme, furniture }) {
-    this._send({ type: 'house_settings', isPrivate, theme, furniture });
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+      this._send({ type: 'house_settings', isPrivate, theme, furniture });
+      return;
+    }
+    if (!this.myHouse) {
+      this.myHouse = {
+        code: 'LOCAL1',
+        ownerName: this.localAvatar?.displayName || 'Player',
+        isPrivate: false,
+        theme: { aesthetic: 'cutecore', layout: 'two_story', wallColor: '#f9c2d6', floorStyle: 'pink_tiles', trimColor: '#ffffff', lighting: 'sunset' },
+        furniture: [],
+      };
+    }
+    if (typeof isPrivate === 'boolean') this.myHouse.isPrivate = isPrivate;
+    if (theme && typeof theme === 'object') this.myHouse.theme = { ...(this.myHouse.theme || {}), ...theme };
+    if (Array.isArray(furniture)) this.myHouse.furniture = furniture;
+    if (this.onMyHouseSync) this.onMyHouseSync(this.myHouse);
+    if (this.onHouseUpdated) this.onHouseUpdated(this.myHouse);
   }
 
   decorateHouse(action, payload) {
-    this._send({ type: 'house_decorate', action, ...payload });
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+      this._send({ type: 'house_decorate', action, ...payload });
+      return;
+    }
+    if (!this.myHouse) return;
+    const list = Array.isArray(this.myHouse.furniture) ? this.myHouse.furniture : (this.myHouse.furniture = []);
+    if (action === 'add' && payload?.item && list.length < 80) {
+      list.push({ ...payload.item, uid: payload.item.uid || `f_${Date.now().toString(36)}` });
+    } else if (action === 'update' && payload?.item) {
+      const ex = list.find((f) => f.uid === payload.item.uid);
+      if (ex) Object.assign(ex, payload.item);
+    } else if (action === 'delete' && payload?.uid) {
+      this.myHouse.furniture = list.filter((f) => f.uid !== payload.uid);
+    }
+    if (this.onHouseFurniture) this.onHouseFurniture(this.myHouse.furniture);
   }
 
   sendAuthBind(token) {

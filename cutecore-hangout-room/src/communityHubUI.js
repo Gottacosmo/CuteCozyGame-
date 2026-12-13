@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { MUSIC_TRACKS } from './audio.js';
+import { PLACES } from './places.js';
 
 const CROPS = [
   { id: 'strawberry', name: 'Strawberry', icon: '🍓', seedCost: 1, growSec: 12, sellStars: 3, color: '#ff427b' },
@@ -82,6 +83,7 @@ export function setupCommunitySystems({
   extraFeatures = null,
   getRoomData,
   switchWorld,
+  openMyApartment,
   showToast,
 }) {
   _communityApiUrl = (p) => (accountClient?._apiUrl ? accountClient._apiUrl(p) : p);
@@ -163,6 +165,10 @@ export function setupCommunitySystems({
     if (worldId && !state.quests.visitedWorlds.includes(worldId)) {
       state.quests.visitedWorlds.push(worldId);
     }
+    if (activeJob) {
+      if (worldId === activeJob.worldId) syncJobBeaconToActiveStep();
+      else clearJobBeacon();
+    }
   }
 
   function open(tab = null, opts = {}) {
@@ -193,6 +199,292 @@ export function setupCommunitySystems({
     open('cozygram');
   });
 
+  let activeJob = null; // { id, title, icon, pay, worldId, stepIdx, steps, holdItem }
+  let jobBeaconGroup = null;
+  const JOB_DEFS = {
+    barista: {
+      id: 'barista',
+      icon: '☕',
+      name: 'Velvet Cafe Barista',
+      pay: 8,
+      holdItem: 'drink',
+      defaultWorld: 'neighborhood',
+      buildSteps: (worldId) => worldId === 'lobby'
+        ? [
+            { x: -24.0, z: -6.0, label: 'Pick up Espresso Beans & Milk at West Cafe', prompt: 'Collect Beans & Milk' },
+            { x: -14.0, z: -11.5, label: 'Brew & Steam Velvet Latte at Lounge Bar', prompt: 'Brew & Steam Latte' },
+            { x: 14.0, z: -11.5, label: 'Serve Hot Latte to Courtyard Customer', prompt: 'Serve Customer Order' },
+          ]
+        : [
+            { x: -13.2, z: 5.6, label: 'Brew Espresso Shots at Velvet Bakery Counter', prompt: 'Brew Espresso Order' },
+            { x: -10.0, z: 5.2, label: 'Plate Fresh Croissant at Cafe Patio', prompt: 'Plate Pastry Order' },
+            { x: 0.0, z: 2.5, label: 'Deliver Order to Maplecrest Town Plaza', prompt: 'Serve Town Plaza Customer' },
+          ],
+    },
+    delivery: {
+      id: 'delivery',
+      icon: '📦',
+      name: 'Express Parcel Driver',
+      pay: 10,
+      holdItem: 'grocery',
+      defaultWorld: 'neighborhood',
+      buildSteps: (worldId) => {
+        if (worldId === 'lobby') {
+          return [
+            { x: 24.0, z: 0.0, label: 'Load Express Crate at East Storefront', prompt: 'Load Express Crate' },
+            { x: -24.0, z: 6.0, label: 'Drop Parcel #1 at West Boutique', prompt: 'Deliver Parcel #1' },
+            { x: 0.0, z: -19.5, label: 'Deliver Signed Package at Plaza Hub', prompt: 'Complete Delivery #2' },
+          ];
+        }
+        const dropHouses = [
+          { x: -24, z: -46, lot: 3 }, { x: 12, z: -46, lot: 6 }, { x: 36, z: -46, lot: 8 },
+          { x: -36, z: 46, lot: 11 }, { x: 0, z: 46, lot: 14 }, { x: 24, z: 46, lot: 16 },
+          { x: -46, z: -4, lot: 21 }, { x: 46, z: 8, lot: 28 },
+        ];
+        const a = dropHouses[Math.floor(Math.random() * dropHouses.length)];
+        const b = dropHouses[(dropHouses.indexOf(a) + 3) % dropHouses.length];
+        return [
+          { x: 24.5, z: -10.0, label: 'Pick Up Express Parcels at Parcel Hub', prompt: 'Load Express Parcels' },
+          { x: a.x, z: a.z, label: `Deliver Parcel #1 to House Lot #${a.lot} (Drive or Walk!)`, prompt: `Deliver to Lot #${a.lot}` },
+          { x: b.x, z: b.z, label: `Deliver Parcel #2 to House Lot #${b.lot}`, prompt: `Deliver to Lot #${b.lot}` },
+        ];
+      },
+    },
+    groomer: {
+      id: 'groomer',
+      icon: '🐾',
+      name: 'Paws Pet Groomer',
+      pay: 9,
+      holdItem: 'plushie',
+      defaultWorld: 'neighborhood',
+      buildSteps: (worldId) => worldId === 'lobby'
+        ? [
+            { x: -14.0, z: 12.0, label: 'Pick Up Pet Brush & Shampoo at SW Lounge', prompt: 'Grab Grooming Kit' },
+            { x: 0.0, z: 3.5, label: 'Give Warm Bubble Wash by Atrium Fountain', prompt: 'Bubble Wash & Brush' },
+            { x: 14.0, z: 12.0, label: 'Add Ribbon Bow & Treat at SE Lounge', prompt: 'Finish Pet Styling' },
+          ]
+        : [
+            { x: 10.0, z: -5.5, label: 'Check In Puppies at Paws & Whiskers Pet Shop', prompt: 'Pick Up Pet Order' },
+            { x: 13.5, z: -5.5, label: 'Bubble Bath, Brush & Cute Bow Trim', prompt: 'Wash & Brush Pet' },
+            { x: -12.0, z: -46.0, label: 'Return Pampered Pet to House Lot #4', prompt: 'Return Happy Pet' },
+          ],
+    },
+    mechanic: {
+      id: 'mechanic',
+      icon: '🔧',
+      name: 'Speedway Mechanic',
+      pay: 11,
+      holdItem: 'gem',
+      defaultWorld: 'sunset_speedway',
+      buildSteps: (worldId) => worldId === 'neighborhood'
+        ? [
+            { x: -26.0, z: 36.0, label: 'Inspect & Change Tires on Blush Coupe', prompt: 'Swap Tires' },
+            { x: 26.0, z: -36.0, label: 'Tune Battery & Brakes on Emerald EV', prompt: 'Tune Engine & Brakes' },
+            { x: 0.0, z: 0.0, label: 'Sign Off Inspection at Town Hub', prompt: 'Finish Vehicle Check' },
+          ]
+        : [
+            { x: -14.0, z: 14.0, label: 'Grab Pit-Stop Turbo Tires', prompt: 'Grab Turbo Tires' },
+            { x: 0.0, z: 18.0, label: 'Tune Race Car Engine in Pit Lane', prompt: 'Tune Race Engine' },
+            { x: 18.0, z: 0.0, label: 'Inspect Track Checkpoints & Finish Line', prompt: 'Complete Track Safety Check' },
+          ],
+    },
+  };
+
+  function clearJobBeacon() {
+    if (jobBeaconGroup) {
+      scene.remove(jobBeaconGroup);
+      jobBeaconGroup.traverse((o) => {
+        o.geometry?.dispose?.();
+        o.material?.dispose?.();
+      });
+      jobBeaconGroup = null;
+    }
+  }
+
+  function syncJobBeaconToActiveStep() {
+    clearJobBeacon();
+    const hud = document.getElementById('job-hud');
+    if (!activeJob) {
+      hud?.classList.add('hidden');
+      return;
+    }
+    const step = activeJob.steps[activeJob.stepIdx];
+    if (!step) return;
+    hud?.classList.remove('hidden');
+    const titleEl = document.getElementById('job-hud-title');
+    if (titleEl) titleEl.textContent = `${activeJob.icon} ${activeJob.name}`;
+
+    const g = new THREE.Group();
+    const rd = getRoomData?.();
+    const gy = rd?.groundHeightAt ? rd.groundHeightAt(step.x, step.z) : 0;
+    g.position.set(step.x, gy, step.z);
+
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(1.55, 0.11, 10, 28),
+      new THREE.MeshStandardMaterial({ color: '#00e5ff', emissive: '#00e5ff', emissiveIntensity: 1.5, roughness: 0.2 })
+    );
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.14;
+    const beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.18, 0.42, 16, 12),
+      new THREE.MeshBasicMaterial({ color: '#ff8ec7', transparent: true, opacity: 0.34, depthWrite: false })
+    );
+    beam.position.y = 8.0;
+    const gem = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.45, 0),
+      new THREE.MeshStandardMaterial({ color: '#ffe066', emissive: '#ffaa00', emissiveIntensity: 1.4, roughness: 0.15 })
+    );
+    gem.position.y = 2.6;
+    g.add(ring, beam, gem);
+    g.userData.ring = ring;
+    g.userData.gem = gem;
+    scene.add(g);
+    jobBeaconGroup = g;
+  }
+
+  function getCareerRank(shifts) {
+    if (shifts >= 15) return { title: 'Manager', bonus: 4 };
+    if (shifts >= 8) return { title: 'Pro', bonus: 3 };
+    if (shifts >= 3) return { title: 'Skilled', bonus: 1 };
+    return { title: 'Trainee', bonus: 0 };
+  }
+
+  function cancelJobShift(silent = false) {
+    if (!activeJob) return;
+    activeJob = null;
+    clearJobBeacon();
+    document.getElementById('job-hud')?.classList.add('hidden');
+    if (character?.heldItemType) character.setHeldItem(null);
+    if (!silent) showToast('Ended work shift.');
+  }
+
+  function startJobShift(jobId) {
+    const def = JOB_DEFS[jobId];
+    if (!def) return;
+    const curWorld = getRoomData?.()?.place?.id || 'lobby';
+    const supportsCur =
+      (jobId === 'mechanic' && (curWorld === 'sunset_speedway' || curWorld === 'neighborhood'))
+      || (jobId !== 'mechanic' && (curWorld === 'neighborhood' || curWorld === 'lobby'));
+    const targetWorld = supportsCur ? curWorld : def.defaultWorld;
+
+    activeJob = {
+      id: def.id,
+      icon: def.icon,
+      name: def.name,
+      pay: def.pay,
+      worldId: targetWorld,
+      stepIdx: 0,
+      steps: def.buildSteps(targetWorld),
+      holdItem: def.holdItem,
+      startedAt: performance.now(),
+    };
+
+    close();
+    character?.setHeldItem?.(def.holdItem);
+
+    if (curWorld !== targetWorld) {
+      clearJobBeacon();
+      document.getElementById('job-hud')?.classList.remove('hidden');
+      const titleEl = document.getElementById('job-hud-title');
+      const taskEl = document.getElementById('job-hud-task');
+      if (titleEl) titleEl.textContent = `${def.icon} ${def.name}`;
+      if (taskEl) taskEl.textContent = `Heading to ${targetWorld}...`;
+      switchWorld?.(targetWorld);
+    } else {
+      syncJobBeaconToActiveStep();
+    }
+    showToast(`${def.icon} Shift Started: ${activeJob.steps[0].label}! Follow the glowing beacon.`, 3600);
+    musicPlayer?.playSfx('checkpoint');
+  }
+
+  function completeCurrentJobStep() {
+    if (!activeJob) return false;
+    const curWorld = getRoomData?.()?.place?.id || 'lobby';
+    if (curWorld !== activeJob.worldId) return false;
+    const step = activeJob.steps[activeJob.stepIdx];
+    if (!step) return false;
+    const d = Math.hypot(character.root.position.x - step.x, character.root.position.z - step.z);
+    if (d > 4.2) return false;
+
+    activeJob.stepIdx++;
+    if (activeJob.stepIdx < activeJob.steps.length) {
+      musicPlayer?.playSfx('checkpoint');
+      const nextStep = activeJob.steps[activeJob.stepIdx];
+      syncJobBeaconToActiveStep();
+      showToast(`✅ Task Done! Next (${activeJob.stepIdx + 1}/${activeJob.steps.length}): ${nextStep.label}`, 3200);
+      return true;
+    }
+
+    // Shift Complete! Paycheck + Rank + Lease Bonus
+    state.career.shiftCount++;
+    state.career.lastShiftAt = Date.now();
+    const leaseBonus = state.career.rentTier === 3 ? 3 : state.career.rentTier === 2 ? 1 : 0;
+    const rank = getCareerRank(state.career.shiftCount);
+    const totalPay = activeJob.pay + leaseBonus + rank.bonus;
+    const finishedName = activeJob.name;
+    minigames.addStars(totalPay);
+    musicPlayer?.playSfx('win');
+    character?.triggerPose?.();
+    cancelJobShift(true);
+    showToast(`💼 ${finishedName} Shift Complete! Paycheck: +${totalPay} ★ (${rank.title} Rank)`, 4000);
+    return true;
+  }
+
+  function getActiveJobPrompt() {
+    if (!activeJob) return null;
+    const curWorld = getRoomData?.()?.place?.id || 'lobby';
+    if (curWorld !== activeJob.worldId) return null;
+    const step = activeJob.steps[activeJob.stepIdx];
+    if (!step) return null;
+    const d = Math.hypot(character.root.position.x - step.x, character.root.position.z - step.z);
+    if (d <= 4.0) return `${activeJob.icon} ${step.prompt}`;
+    return null;
+  }
+
+  function updateJob(dt, elapsed) {
+    if (!activeJob) return;
+    const curWorld = getRoomData?.()?.place?.id || 'lobby';
+    if (curWorld !== activeJob.worldId) return;
+    if (!jobBeaconGroup) syncJobBeaconToActiveStep();
+    if (jobBeaconGroup) {
+      if (jobBeaconGroup.userData.ring) {
+        jobBeaconGroup.userData.ring.rotation.z = elapsed * 2.2;
+        const s = 0.94 + Math.sin(elapsed * 4.5) * 0.08;
+        jobBeaconGroup.userData.ring.scale.setScalar(s);
+      }
+      if (jobBeaconGroup.userData.gem) {
+        jobBeaconGroup.userData.gem.rotation.y = elapsed * 2.6;
+        jobBeaconGroup.userData.gem.position.y = 2.55 + Math.sin(elapsed * 3.4) * 0.25;
+      }
+    }
+    const step = activeJob.steps[activeJob.stepIdx];
+    if (!step) return;
+    const dx = step.x - character.root.position.x;
+    const dz = step.z - character.root.position.z;
+    const dist = Math.hypot(dx, dz);
+    const deg = (Math.atan2(dx, -dz) * 180) / Math.PI;
+    const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+    const dirLabel = dirs[Math.round(((deg + 360) % 360) / 45) % 8];
+
+    const taskEl = document.getElementById('job-hud-task');
+    const actBtn = document.getElementById('job-hud-action-btn');
+    if (taskEl) {
+      taskEl.textContent = dist <= 4.0
+        ? `Step ${activeJob.stepIdx + 1}/${activeJob.steps.length}: ${step.prompt} (READY!)`
+        : `Step ${activeJob.stepIdx + 1}/${activeJob.steps.length}: ${step.label} • ${Math.round(dist)}m ${dirLabel}`;
+    }
+    if (actBtn) {
+      actBtn.classList.toggle('hidden', dist > 4.0);
+      actBtn.textContent = `${step.prompt} [E]`;
+    }
+  }
+
+  document.getElementById('job-hud-action-btn')?.addEventListener('click', () => completeCurrentJobStep());
+  document.getElementById('job-hud-cancel-btn')?.addEventListener('click', () => cancelJobShift(false));
+
+  let selectedSeedId = 'strawberry';
+  let lastFarmUpdateMs = 0;
+
   function updateIslandCropsInWorld() {
     const rd = getRoomData();
     if (!rd || !rd.place || rd.place.id !== 'cozy_island') return;
@@ -200,31 +492,73 @@ export function setupCommunitySystems({
     (rd.actionZones || []).forEach((z) => {
       if (z.kind !== 'farm_plot' || !z.cropNode) return;
       const plot = state.island.plots[z.plotIdx];
-      while (z.cropNode.children.length > 0) z.cropNode.remove(z.cropNode.children[0]);
       if (!plot) {
-        z.label = `🌱 Farm Plot #${z.plotIdx + 1} (Tap [E] to Plant)`;
+        while (z.cropNode.children.length > 0) z.cropNode.remove(z.cropNode.children[0]);
+        const seedMeta = CROPS.find((c) => c.id === selectedSeedId) || CROPS[0];
+        z.label = `🌱 Farm Plot #${z.plotIdx + 1} ([E] Plant ${seedMeta.icon} ${seedMeta.name} for ${seedMeta.seedCost}★)`;
         return;
       }
       const crop = CROPS.find((c) => c.id === plot.cropId) || CROPS[0];
       const elapsedSec = (now - plot.plantedAt) / 1000;
       const effGrow = plot.watered ? crop.growSec * 0.6 : crop.growSec;
       const frac = Math.min(1, elapsedSec / effGrow);
-      const sprout = new THREE.Mesh(
-        new THREE.SphereGeometry(0.22 + frac * 0.34, 8, 8),
-        new THREE.MeshStandardMaterial({ color: frac >= 1 ? crop.color : '#5ec96e', roughness: 0.45 })
-      );
-      sprout.position.y = 0.22 + frac * 0.2;
-      z.cropNode.add(sprout);
+
+      // Build crisp 3-part 3D plant once per crop state and scale live smoothly
+      if (z.cropNode.userData.cropId !== crop.id || z.cropNode.children.length === 0) {
+        while (z.cropNode.children.length > 0) z.cropNode.remove(z.cropNode.children[0]);
+        const plantGrp = new THREE.Group();
+        const stem = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.05, 0.08, 0.52, 7),
+          new THREE.MeshStandardMaterial({ color: '#45a858', roughness: 0.65 })
+        );
+        stem.position.y = 0.26;
+        const leafMat = new THREE.MeshStandardMaterial({ color: '#58c468', roughness: 0.55 });
+        [-1, 1].forEach((s) => {
+          const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.05, 0.16), leafMat);
+          leaf.position.set(s * 0.16, 0.22, 0);
+          leaf.rotation.z = s * 0.35;
+          plantGrp.add(leaf);
+        });
+        const fruit = new THREE.Mesh(
+          new THREE.SphereGeometry(0.24, 10, 8),
+          new THREE.MeshStandardMaterial({ color: crop.color, roughness: 0.38, emissive: crop.color, emissiveIntensity: 0.08 })
+        );
+        fruit.position.y = 0.52;
+        plantGrp.add(stem, fruit);
+        plantGrp.userData.fruit = fruit;
+        z.cropNode.add(plantGrp);
+        z.cropNode.userData.cropId = crop.id;
+      }
+
+      const plantGrp = z.cropNode.children[0];
+      if (plantGrp) {
+        const sc = 0.38 + frac * 0.85;
+        plantGrp.scale.setScalar(sc);
+        const fruit = plantGrp.userData.fruit;
+        if (fruit?.material) {
+          fruit.material.emissiveIntensity = frac >= 1 ? 0.55 : 0.05;
+        }
+      }
       z.label = frac >= 1
         ? `🌾 Harvest Ripe ${crop.icon} ${crop.name} (+${crop.sellStars} ★ Crate)`
-        : `${crop.icon} ${crop.name} (${Math.round(frac * 100)}%) — Tap [E] to Water!`;
+        : plot.watered
+        ? `${crop.icon} ${crop.name} Growing (${Math.round(frac * 100)}% 💧)`
+        : `${crop.icon} ${crop.name} (${Math.round(frac * 100)}%) — Press [E] to Water!`;
     });
+  }
+
+  function updateFarming() {
+    const now = performance.now();
+    if (now - lastFarmUpdateMs < 500) return;
+    lastFarmUpdateMs = now;
+    updateIslandCropsInWorld();
   }
 
   function handleWorldZone(zone) {
     if (!zone) return false;
     if (zone.kind === 'open_marketplace') { open('marketplace'); return true; }
     if (zone.kind === 'open_career_sim') { open('career'); return true; }
+    if (zone.kind === 'start_job_shift' && zone.jobId) { startJobShift(zone.jobId); return true; }
     if (zone.kind === 'open_grand_prix') { open('racing'); return true; }
     if (zone.kind === 'open_island_panel') { open('island'); return true; }
     if (zone.kind === 'open_concert_controls') { open('concert'); return true; }
@@ -247,11 +581,27 @@ export function setupCommunitySystems({
       showToast(`🐄 Collected ${zone.produce} for Farmers Market!`, 2400);
       return true;
     }
+    if (zone.kind === 'tp_my_apartment') {
+      openMyApartment?.();
+      musicPlayer?.playSfx('pop');
+      return true;
+    }
     if (zone.kind === 'farm_plot') {
       const idx = zone.plotIdx;
       const plot = state.island.plots[idx];
       if (!plot) {
-        open('island');
+        const seed = CROPS.find((c) => c.id === selectedSeedId) || CROPS[0];
+        if (minigames.stars < seed.seedCost) {
+          showToast(`Need ${seed.seedCost} ⭐ to plant ${seed.icon} ${seed.name}! Open Modes -> Island to pick cheaper seeds.`);
+          open('island');
+          return true;
+        }
+        minigames.addStars(-seed.seedCost);
+        state.island.plots[idx] = { cropId: seed.id, plantedAt: Date.now(), watered: false };
+        updateIslandCropsInWorld();
+        musicPlayer?.playSfx('pop');
+        character?.triggerPose?.();
+        showToast(`🌱 Planted ${seed.icon} ${seed.name} in Plot #${idx + 1}! Press [E] again to water!`, 2600);
         return true;
       }
       const crop = CROPS.find((c) => c.id === plot.cropId) || CROPS[0];
@@ -262,12 +612,15 @@ export function setupCommunitySystems({
         state.island.harvestedTotal = (state.island.harvestedTotal || 0) + 1;
         updateIslandCropsInWorld();
         musicPlayer?.playSfx('win');
-        showToast(`🌾 Harvested ${crop.icon} ${crop.name}! Sell at the Market Stall (+${crop.sellStars} ★)`, 2600);
-      } else {
+        showToast(`🌾 Harvested ${crop.icon} ${crop.name}! Sell at Farmers Market (+${crop.sellStars} ★)`, 2600);
+      } else if (!plot.watered) {
         plot.watered = true;
         updateIslandCropsInWorld();
         musicPlayer?.playSfx('pop');
         showToast(`💧 Watered ${crop.icon} ${crop.name}! Grows 40% faster!`);
+      } else {
+        const rem = Math.max(1, Math.ceil(effGrow - (Date.now() - plot.plantedAt) / 1000));
+        showToast(`${crop.icon} ${crop.name} is watered and ready in ~${rem}s!`);
       }
       return true;
     }
@@ -391,22 +744,20 @@ export function setupCommunitySystems({
         { tier: 2, name: 'Tier 2: Maplecrest Townhouse', rent: 15, perk: '+1 ★ Career Bonus' },
         { tier: 3, name: 'Tier 3: Oakwood Manor Estate', rent: 40, perk: '+3 ★ Career Bonus' },
       ];
-      const jobs = [
-        { id: 'barista', icon: '☕', name: 'Velvet Cafe Barista', pay: 6 },
-        { id: 'delivery', icon: '📦', name: 'Express Parcel Driver', pay: 8 },
-        { id: 'groomer', icon: '🐾', name: 'Paws Pet Groomer', pay: 7 },
-        { id: 'mechanic', icon: '🔧', name: 'Speedway Mechanic', pay: 9 },
-      ];
+      const jobs = Object.values(JOB_DEFS);
       const recipes = [
         { id: 'cake', name: '🍓 Strawberry Shortcake', bonus: 6, need: 1 },
         { id: 'sushi', name: '🍣 Sunset Sushi Roll', bonus: 8, need: 1 },
         { id: 'latte', name: '🍯 Honey Starlight Latte', bonus: 5, speedBoost: true, need: 1 },
       ];
+      const rank = getCareerRank(state.career.shiftCount);
+      const leaseBonus = state.career.rentTier === 3 ? 3 : state.career.rentTier === 2 ? 1 : 0;
       body.innerHTML = `
         <div style="display:grid;gap:12px;">
           <div style="background:#fff;border-radius:14px;padding:12px;">
-            <h3 style="margin:0 0 8px 0;">💼 Pick a Town Career Shift (${state.career.shiftCount} Shifts Completed)</h3>
-            <div class="chip-row" id="career-jobs-row"></div>
+            <h3 style="margin:0 0 6px 0;">💼 Interactive Town Careers (${state.career.shiftCount} Shifts • Rank: ${rank.title} +${rank.bonus} ★)</h3>
+            <p class="tiny-note" style="margin:0 0 10px 0;">Start a 3-step shift in the 3D world — follow the glowing beacon, complete tasks with <b>E</b>, and earn your paycheck!</p>
+            <div id="career-jobs-row" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;"></div>
           </div>
           <div style="background:#fff;border-radius:14px;padding:12px;">
             <h3 style="margin:0 0 8px 0;">🏡 House Rent & Leases (Current: Tier ${state.career.rentTier})</h3>
@@ -420,25 +771,23 @@ export function setupCommunitySystems({
       `;
       const jr = body.querySelector('#career-jobs-row');
       jobs.forEach((j) => {
+        const isCur = activeJob?.id === j.id;
+        const card = document.createElement('div');
+        card.style.cssText = `background:#fff7fb;border:1.5px solid ${isCur ? '#ff3e96' : 'rgba(255,142,199,0.35)'};border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:6px;`;
+        card.innerHTML = `
+          <div style="font-weight:800;">${j.icon} ${j.name}</div>
+          <div class="tiny-note">3 Tasks in ${j.defaultWorld === 'sunset_speedway' ? 'Speedway / Town' : 'Maplecrest / Lobby'} • Pay: <b>+${j.pay + leaseBonus + rank.bonus} ★</b></div>
+        `;
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = 'pastel-pill-btn';
-        const bonus = state.career.rentTier === 3 ? 3 : state.career.rentTier === 2 ? 1 : 0;
-        b.textContent = `${j.icon} Work ${j.name} (+${j.pay + bonus} ★)`;
+        b.className = isCur ? 'chip-btn danger' : 'pastel-pill-btn';
+        b.textContent = isCur ? 'End Active Shift' : `Start ${j.icon} Shift ▶`;
         b.addEventListener('click', () => {
-          const now = Date.now();
-          if (now - state.career.lastShiftAt < 6000) {
-            showToast(`Rest 6s before next shift!`);
-            return;
-          }
-          state.career.lastShiftAt = now;
-          state.career.shiftCount++;
-          minigames.addStars(j.pay + bonus);
-          musicPlayer?.playSfx('win');
-          showToast(`💼 Worked ${j.name}! Paycheck: +${j.pay + bonus} ★`, 2600);
-          render();
+          if (isCur) { cancelJobShift(false); render(); }
+          else startJobShift(j.id);
         });
-        jr.appendChild(b);
+        card.appendChild(b);
+        jr.appendChild(card);
       });
       const rr = body.querySelector('#career-rent-row');
       rentTiers.forEach((rt) => {
@@ -545,18 +894,23 @@ export function setupCommunitySystems({
       }).catch(() => {});
     } else if (activeTab === 'island') {
       const nextEmpty = state.island.plots.findIndex((p) => !p);
+      const selCrop = CROPS.find((c) => c.id === selectedSeedId) || CROPS[0];
       body.innerHTML = `
         <div style="display:grid;gap:12px;">
           <div style="background:#fff;border-radius:14px;padding:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
             <div>
               <h3 style="margin:0;">🏝️ Cozy Islands Farming & Homestead</h3>
-              <div class="tiny-note">Active Plots: ${state.island.plots.filter(Boolean).length}/12 • Harvested Total: ${state.island.harvestedTotal} • Produce Ready: ${state.island.produceBag.length}</div>
+              <div class="tiny-note">Active Plots: ${state.island.plots.filter(Boolean).length}/12 • Harvested: ${state.island.harvestedTotal} • Produce Ready: ${state.island.produceBag.length} • Press [E] Seed: <b>${selCrop.icon} ${selCrop.name}</b></div>
             </div>
             <button id="isl-go-btn" class="pastel-pill-btn" type="button">⛵ Teleport to Island</button>
           </div>
           <div style="background:#fff;border-radius:14px;padding:12px;">
-            <h3 style="margin:0 0 8px 0;">🌱 Plant Seeds on Next Empty Plot (#${nextEmpty >= 0 ? nextEmpty + 1 : 'Full'})</h3>
+            <h3 style="margin:0 0 8px 0;">🌱 Choose Seed (Used when pressing [E] at a Farm Plot or clicking below)</h3>
             <div class="chip-row" id="isl-seeds-row"></div>
+          </div>
+          <div style="background:#fff;border-radius:14px;padding:12px;">
+            <h3 style="margin:0 0 8px 0;">🪴 12 Island Plots (Click to Plant / Water / Harvest)</h3>
+            <div id="isl-plots-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;"></div>
           </div>
           <div style="background:#fff;border-radius:14px;padding:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
             <div>
@@ -572,20 +926,57 @@ export function setupCommunitySystems({
       CROPS.forEach((c) => {
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = 'chip-btn active';
-        b.textContent = `${c.icon} Plant ${c.name} (${c.seedCost} ⭐ -> Sells ${c.sellStars} ⭐)`;
+        b.className = 'chip-btn' + (selectedSeedId === c.id ? ' active' : '');
+        b.textContent = `${c.icon} ${c.name} (${c.seedCost}⭐ -> ${c.sellStars}⭐)`;
         b.addEventListener('click', () => {
-          const empty = state.island.plots.findIndex((p) => !p);
-          if (empty < 0) { showToast('All 12 plots full! Harvest ripe plots first.'); return; }
-          if (minigames.stars < c.seedCost) { showToast(`Need ${c.seedCost} ⭐ for seeds!`); return; }
-          minigames.addStars(-c.seedCost);
-          state.island.plots[empty] = { cropId: c.id, plantedAt: Date.now(), watered: false };
+          selectedSeedId = c.id;
+          showToast(`Selected ${c.icon} ${c.name} seeds! Walk to any plot and press [E] or click a plot below.`);
           updateIslandCropsInWorld();
-          musicPlayer?.playSfx('pop');
-          showToast(`🌱 Planted ${c.icon} ${c.name} in Plot #${empty + 1}!`);
           render();
         });
         sr.appendChild(b);
+      });
+      const pg = body.querySelector('#isl-plots-grid');
+      state.island.plots.forEach((p, idx) => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'chip-btn';
+        card.style.cssText = 'text-align:left;padding:8px;display:flex;flex-direction:column;gap:3px;';
+        if (!p) {
+          card.innerHTML = `<b>Plot #${idx + 1}</b><span class="tiny-note">Empty — Plant ${selCrop.icon}</span>`;
+          card.addEventListener('click', () => {
+            if (minigames.stars < selCrop.seedCost) { showToast(`Need ${selCrop.seedCost} ⭐ for seeds!`); return; }
+            minigames.addStars(-selCrop.seedCost);
+            state.island.plots[idx] = { cropId: selCrop.id, plantedAt: Date.now(), watered: false };
+            updateIslandCropsInWorld();
+            musicPlayer?.playSfx('pop');
+            showToast(`🌱 Planted ${selCrop.icon} ${selCrop.name} in Plot #${idx + 1}!`);
+            render();
+          });
+        } else {
+          const crop = CROPS.find((c) => c.id === p.cropId) || CROPS[0];
+          const effGrow = p.watered ? crop.growSec * 0.6 : crop.growSec;
+          const pct = Math.min(100, Math.round((((Date.now() - p.plantedAt) / 1000) / effGrow) * 100));
+          const ripe = pct >= 100;
+          if (ripe) card.classList.add('active');
+          card.innerHTML = `<b>${crop.icon} Plot #${idx + 1}</b><span class="tiny-note">${ripe ? `Ripe! Harvest +${crop.sellStars}⭐` : `${pct}%${p.watered ? ' 💧' : ' (Tap Water)'}`}</span>`;
+          card.addEventListener('click', () => {
+            if (ripe) {
+              state.island.plots[idx] = null;
+              state.island.produceBag.unshift({ name: `${crop.icon} ${crop.name}`, stars: crop.sellStars });
+              state.island.harvestedTotal = (state.island.harvestedTotal || 0) + 1;
+              musicPlayer?.playSfx('win');
+              showToast(`🌾 Harvested ${crop.icon} ${crop.name}!`);
+            } else {
+              p.watered = true;
+              musicPlayer?.playSfx('pop');
+              showToast(`💧 Watered ${crop.icon} ${crop.name}!`);
+            }
+            updateIslandCropsInWorld();
+            render();
+          });
+        }
+        pg?.appendChild(card);
       });
       body.querySelector('#isl-sell-btn')?.addEventListener('click', () => {
         if (!state.island.produceBag.length) { showToast('Harvest crops or farm animals on Cozy Island first!'); return; }
@@ -1146,14 +1537,231 @@ export function setupCommunitySystems({
     if (activeTab === 'boss') render();
   }
 
+  // === INTERACTIVE WORLD MAP & ATLAS VIEWER (M) ===
+  const mapModal = document.getElementById('world-map-modal');
+  const mapBody = document.getElementById('world-map-body');
+  const openMapBtn = document.getElementById('open-map-btn');
+  const closeMapBtn = document.getElementById('close-world-map-btn');
+  let activeMapTab = 'radar';
+
+  function renderWorldMapModal() {
+    if (!mapBody || !mapModal) return;
+    mapModal.querySelectorAll('[data-mtab]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.mtab === activeMapTab);
+    });
+    const rd = getRoomData?.();
+    if (activeMapTab === 'radar') {
+      const worldName = rd?.isHouse
+        ? `My Apartment (${rd.layout === 'two_story' ? '2-Story Multi-Room' : rd.layout === 'multiroom' ? 'Multi-Room' : 'Studio'})`
+        : (rd?.place?.name || 'CozyVerse World');
+      const bounds = rd?.bounds || { minX: -48, maxX: 48, minZ: -48, maxZ: 48 };
+      mapBody.innerHTML = `
+        <div style="display:grid;gap:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+            <span style="font-weight:800;">📍 ${worldName}</span>
+            <span class="tiny-note">Click anywhere on the map to Fast-Travel there!</span>
+          </div>
+          <canvas id="world-map-canvas" width="680" height="420" style="width:100%;height:auto;border-radius:14px;border:2px solid rgba(255,142,199,0.45);background:#eef7ef;cursor:crosshair;"></canvas>
+          <div class="tiny-note" style="display:flex;gap:12px;flex-wrap:wrap;">
+            <span>▲ You</span>
+            <span>🟣 Buildings / Walls</span>
+            <span>🛒 Shops</span>
+            <span>🎣 Fishing</span>
+            <span>🏡 Apartment Portals</span>
+            <span>💼 Active Job Beacon</span>
+            <span>🚗 Vehicles</span>
+            <span>👥 Friends</span>
+          </div>
+        </div>
+      `;
+      const cvs = mapBody.querySelector('#world-map-canvas');
+      const ctx = cvs?.getContext('2d');
+      if (cvs && ctx) {
+        const W = cvs.width;
+        const H = cvs.height;
+        const pad = 22;
+        const spanX = Math.max(10, bounds.maxX - bounds.minX);
+        const spanZ = Math.max(10, bounds.maxZ - bounds.minZ);
+        const toPx = (wx, wz) => [
+          pad + ((wx - bounds.minX) / spanX) * (W - pad * 2),
+          pad + ((wz - bounds.minZ) / spanZ) * (H - pad * 2),
+        ];
+        const toWorld = (px, py) => [
+          bounds.minX + ((px - pad) / (W - pad * 2)) * spanX,
+          bounds.minZ + ((py - pad) / (H - pad * 2)) * spanZ,
+        ];
+
+        ctx.fillStyle = rd?.place?.groundColor || (rd?.isHouse ? '#ffeef6' : '#cbe8cc');
+        ctx.fillRect(0, 0, W, H);
+        ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+        ctx.lineWidth = 1;
+        for (let gx = Math.ceil(bounds.minX / 10) * 10; gx <= bounds.maxX; gx += 10) {
+          const [x0] = toPx(gx, 0);
+          ctx.beginPath(); ctx.moveTo(x0, pad); ctx.lineTo(x0, H - pad); ctx.stroke();
+        }
+        for (let gz = Math.ceil(bounds.minZ / 10) * 10; gz <= bounds.maxZ; gz += 10) {
+          const [, y0] = toPx(0, gz);
+          ctx.beginPath(); ctx.moveTo(pad, y0); ctx.lineTo(W - pad, y0); ctx.stroke();
+        }
+        // Box colliders (buildings / walls)
+        ctx.fillStyle = 'rgba(130, 110, 155, 0.52)';
+        (rd?.boxColliders || []).forEach((bc) => {
+          const [cx, cy] = toPx(bc.x, bc.z);
+          const rw = Math.max(4, ((bc.hw * 2) / spanX) * (W - pad * 2));
+          const rh = Math.max(4, ((bc.hd * 2) / spanZ) * (H - pad * 2));
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(-(bc.rotY || 0));
+          ctx.fillRect(-rw / 2, -rh / 2, rw, rh);
+          ctx.restore();
+        });
+        // Circle colliders (trees, booths, kiosks)
+        ctx.fillStyle = 'rgba(90, 145, 110, 0.42)';
+        (rd?.colliders || []).slice(0, 140).forEach((c) => {
+          const [cx, cy] = toPx(c.x, c.z);
+          const r = Math.max(2.5, ((c.radius || 0.8) / spanX) * (W - pad * 2));
+          ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+        });
+        const drawPin = (wx, wz, col, emoji) => {
+          const [px, py] = toPx(wx, wz);
+          ctx.fillStyle = col;
+          ctx.beginPath(); ctx.arc(px, py, 7, 0, Math.PI * 2); ctx.fill();
+          ctx.font = '11px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(emoji, px, py);
+        };
+        (rd?.fishingSpots || []).forEach((z) => drawPin(z.x, z.z, '#52c8ff', '🎣'));
+        (rd?.groceryZones || []).forEach((z) => drawPin(z.x, z.z, '#ff8ec7', '🛒'));
+        (rd?.apartmentZones || []).forEach((z) => drawPin(z.x, z.z, '#b882ff', '🏢'));
+        (rd?.vehicles || []).forEach((v) => drawPin(v.x || 0, v.z || 0, '#ffd447', '🚗'));
+        (rd?.actionZones || []).slice(0, 80).forEach((z) => {
+          if (z.kind === 'tp_my_apartment') drawPin(z.x, z.z, '#ff9ecb', '🏡');
+          else if (z.kind === 'start_job_shift' || z.kind === 'open_career_sim') drawPin(z.x, z.z, '#ffae42', '💼');
+          else drawPin(z.x, z.z, 'rgba(255,255,255,0.85)', '✨');
+        });
+        if (activeJob && rd?.place?.id === activeJob.worldId) {
+          const st = activeJob.steps[activeJob.stepIdx];
+          if (st) drawPin(st.x, st.z, '#00e5ff', '💼');
+        }
+        multiplayer?.remotePlayers?.forEach((entry) => {
+          const p = entry.avatar?.root?.position;
+          if (p) drawPin(p.x, p.z, '#72e6b0', '👤');
+        });
+        // Local player marker
+        const me = character.root.position;
+        const [mx, my] = toPx(me.x, me.z);
+        ctx.save();
+        ctx.translate(mx, my);
+        ctx.rotate(-(character.facingAngle || 0));
+        ctx.fillStyle = '#ff2e93';
+        ctx.beginPath();
+        ctx.moveTo(0, -10);
+        ctx.lineTo(7, 8);
+        ctx.lineTo(-7, 8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+
+        cvs.addEventListener('click', (ev) => {
+          const rect = cvs.getBoundingClientRect();
+          const cx = ((ev.clientX - rect.left) / rect.width) * W;
+          const cy = ((ev.clientY - rect.top) / rect.height) * H;
+          const [wx, wz] = toWorld(cx, cy);
+          const gy = rd?.groundHeightAt ? rd.groundHeightAt(wx, wz) : 0;
+          character.velocityY = 0;
+          character.isGrounded = true;
+          character.root.position.set(
+            THREE.MathUtils.clamp(wx, bounds.minX + 1, bounds.maxX - 1),
+            gy + 0.1,
+            THREE.MathUtils.clamp(wz, bounds.minZ + 1, bounds.maxZ - 1)
+          );
+          mapModal.classList.add('hidden');
+          showToast(`🗺️ Fast-traveled to (${Math.round(wx)}, ${Math.round(wz)})!`);
+        });
+      }
+    } else {
+      bodyAtlasRender();
+    }
+  }
+
+  function bodyAtlasRender() {
+    if (!mapBody) return;
+    mapBody.innerHTML = `
+      <input id="atlas-search" class="name-input" type="text" placeholder="Search all 44+ maps (obby, island, neighborhood, racing, mall)..." style="width:100%;margin-bottom:10px;" />
+      <div id="atlas-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:10px;"></div>
+    `;
+    const grid = mapBody.querySelector('#atlas-grid');
+    const search = mapBody.querySelector('#atlas-search');
+    const drawCards = () => {
+      const q = (search?.value || '').trim().toLowerCase();
+      grid.innerHTML = '';
+      PLACES.filter((p) => !q || p.name.toLowerCase().includes(q) || (p.desc || '').toLowerCase().includes(q) || (p.category || '').toLowerCase().includes(q))
+        .forEach((p) => {
+          const card = document.createElement('div');
+          card.style.cssText = 'border-radius:12px;overflow:hidden;background:#fff;border:1.5px solid rgba(255,142,199,0.35);display:flex;flex-direction:column;';
+          const acts = [p.hasFishing ? '🎣' : '', p.hasGrocery ? '🛒' : '', p.isApartmentHub ? '🏡' : '', p.isObby ? '🏁 Obby' : ''].filter(Boolean).join(' ');
+          card.innerHTML = `
+            <div style="height:44px;background:linear-gradient(135deg, ${p.skyTop || '#8ec5ff'}, ${p.skyMid || '#ffb8db'}, ${p.groundColor || '#8cd98e'});display:flex;align-items:center;justify-content:space-between;padding:0 10px;color:#fff;font-weight:800;text-shadow:0 1px 3px rgba(0,0,0,0.45);font-size:12px;">
+              <span>${p.category || 'World'}</span>
+              <span>${acts}</span>
+            </div>
+            <div style="padding:8px 10px;flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:6px;">
+              <div>
+                <div style="font-weight:800;font-size:13px;">${p.name}</div>
+                <div class="tiny-note">${p.desc || ''}</div>
+              </div>
+              <button class="chip-btn active" type="button">Teleport Here</button>
+            </div>
+          `;
+          card.querySelector('button').addEventListener('click', () => {
+            mapModal.classList.add('hidden');
+            switchWorld?.(p.id);
+          });
+          grid.appendChild(card);
+        });
+    };
+    search?.addEventListener('input', drawCards);
+    drawCards();
+  }
+
+  function openMap(tab = 'radar') {
+    activeMapTab = tab;
+    mapModal?.classList.remove('hidden');
+    renderWorldMapModal();
+  }
+
+  function toggleMap() {
+    if (!mapModal) return;
+    if (mapModal.classList.contains('hidden')) openMap('radar');
+    else mapModal.classList.add('hidden');
+  }
+
+  openMapBtn?.addEventListener('click', () => openMap('radar'));
+  closeMapBtn?.addEventListener('click', () => mapModal?.classList.add('hidden'));
+  mapModal?.addEventListener('click', (e) => { if (e.target === mapModal) mapModal.classList.add('hidden'); });
+  mapModal?.querySelectorAll('[data-mtab]').forEach((b) => {
+    b.addEventListener('click', () => {
+      activeMapTab = b.dataset.mtab;
+      renderWorldMapModal();
+    });
+  });
+
   return {
     open,
     close,
     render,
+    openMap,
+    toggleMap,
     handleWorldZone,
     handleWorldBossUpdate,
     updateIslandCropsInWorld,
+    updateFarming,
     noteWorldVisit,
+    startJobShift,
+    completeCurrentJobStep,
+    getActiveJobPrompt,
+    updateJob,
     getSerializableState,
     applySerializableState,
   };

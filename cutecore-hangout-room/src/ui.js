@@ -247,7 +247,7 @@ export function setupUI({
     if (!listEl) return;
 
     listEl.innerHTML = '';
-    const activeId = character.state.objModelId || 'noob_classic';
+    const activeId = character.state.objModelId || 'avatar_cute';
 
     const items = [
       ...PREMADE_OBJ_AVATARS,
@@ -318,6 +318,10 @@ export function setupUI({
         showToast('Uploaded .OBJ exceeds the 10 MB limit!', 3800);
         return;
       }
+      if (!/^v\s+[-+\d.]/m.test(objText)) {
+        showToast('Invalid .OBJ file — no 3D vertices found!', 3800);
+        return;
+      }
       character.applyCustomization({
         objModelId: 'custom_obj',
         customObjText: objText,
@@ -347,7 +351,11 @@ export function setupUI({
         c.height = Math.max(1, Math.round(img.height * scale));
         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
         const texUrl = c.toDataURL('image/png');
-        character.applyCustomization({ customObjTexUrl: texUrl });
+        const patch = { customObjTexUrl: texUrl };
+        if (character.state.objModelId === 'procedural' && character.state.customObjText) {
+          patch.objModelId = 'custom_obj';
+        }
+        character.applyCustomization(patch);
         renderObjMenu();
         showToast(`Applied texture: ${file.name}!`);
         if (onAvatarChanged) window.setTimeout(() => onAvatarChanged(), 60);
@@ -698,6 +706,16 @@ export function setupUI({
     privacyBtn.classList.toggle('active', !priv);
 
     const th = myHouseState.theme || {};
+    const activeLayout = th.layout || 'two_story';
+    renderChips(
+      'house-layout-chips',
+      HOUSE_THEMES.layouts || [],
+      (id) => activeLayout === id,
+      (id) => {
+        onUpdateHouseSettings({ theme: { layout: id } });
+        showToast(`Apartment floor plan: ${id === 'two_story' ? '2-Story Multi-Room' : id === 'multiroom' ? 'Multi-Room (1F)' : 'Open Studio'}!`);
+      }
+    );
     const activeAes = th.aesthetic || 'cutecore';
     renderChips(
       'house-aesthetic-chips',

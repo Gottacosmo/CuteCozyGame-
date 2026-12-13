@@ -652,26 +652,27 @@ def create_default_house(owner_id: str, owner_name: str) -> dict:
         'isPrivate': False,
         'theme': {
             'aesthetic': 'cutecore',
+            'layout': 'two_story',
             'wallColor': '#f9c2d6',
             'floorStyle': 'pink_tiles',
             'trimColor': '#ffffff',
             'lighting': 'sunset',
         },
         'furniture': [
-            {'uid': 'f1', 'type': 'pastel_sofa', 'x': -4.2, 'z': -2.2, 'rotY': 1.57},
-            {'uid': 'f2', 'type': 'coffee_table', 'x': -2.0, 'z': -2.2, 'rotY': 0.0},
-            {'uid': 'f3', 'type': 'fluffy_rug', 'x': -2.4, 'z': -2.2, 'rotY': 0.0},
-            {'uid': 'f4', 'type': 'tv_stand', 'x': 0.3, 'z': -2.2, 'rotY': -1.57},
-            {'uid': 'f5', 'type': 'canopy_bed', 'x': 5.6, 'z': -5.6, 'rotY': 0.0},
-            {'uid': 'f6', 'type': 'vanity_mirror', 'x': 7.5, 'z': -1.5, 'rotY': -1.57},
-            {'uid': 'f7', 'type': 'beanbag_pink', 'x': -5.8, 'z': 4.8, 'rotY': 0.8},
-            {'uid': 'f8', 'type': 'beanbag_white', 'x': -3.6, 'z': 5.8, 'rotY': 2.2},
-            {'uid': 'f9', 'type': 'boba_counter', 'x': 4.8, 'z': 5.2, 'rotY': 3.14},
-            {'uid': 'f10', 'type': 'bookshelf', 'x': -8.1, 'z': 1.5, 'rotY': 1.57},
-            {'uid': 'f11', 'type': 'blossom_plant', 'x': -7.6, 'z': -6.8, 'rotY': 0.0},
-            {'uid': 'f12', 'type': 'blossom_plant', 'x': 7.6, 'z': 6.8, 'rotY': 0.0},
-            {'uid': 'f13', 'type': 'floor_lamp', 'x': -7.4, 'z': 5.8, 'rotY': 0.0},
-            {'uid': 'f14', 'type': 'neon_heart', 'x': 1.8, 'z': -8.6, 'rotY': 0.0},
+            {'uid': 'f1', 'type': 'pastel_sofa', 'x': -2.2, 'z': -2.2, 'y': 0, 'rotY': 1.57},
+            {'uid': 'f2', 'type': 'coffee_table', 'x': 0.0, 'z': -2.2, 'y': 0, 'rotY': 0.0},
+            {'uid': 'f3', 'type': 'fluffy_rug', 'x': -0.4, 'z': -2.2, 'y': 0, 'rotY': 0.0},
+            {'uid': 'f4', 'type': 'tv_stand', 'x': 2.3, 'z': -2.2, 'y': 0, 'rotY': -1.57},
+            {'uid': 'f5', 'type': 'canopy_bed', 'x': 7.4, 'z': -5.4, 'y': 3.8, 'rotY': 0.0},
+            {'uid': 'f6', 'type': 'vanity_mirror', 'x': 9.8, 'z': -1.5, 'y': 3.8, 'rotY': -1.57},
+            {'uid': 'f7', 'type': 'beanbag_pink', 'x': -8.2, 'z': -4.2, 'y': 3.8, 'rotY': 0.8},
+            {'uid': 'f8', 'type': 'beanbag_white', 'x': -3.6, 'z': 5.8, 'y': 0, 'rotY': 2.2},
+            {'uid': 'f9', 'type': 'boba_counter', 'x': -8.4, 'z': -4.2, 'y': 0, 'rotY': 1.57},
+            {'uid': 'f10', 'type': 'bookshelf', 'x': 9.6, 'z': 2.2, 'y': 0, 'rotY': -1.57},
+            {'uid': 'f11', 'type': 'blossom_plant', 'x': -9.6, 'z': -7.2, 'y': 0, 'rotY': 0.0},
+            {'uid': 'f12', 'type': 'blossom_plant', 'x': 9.6, 'z': 7.2, 'y': 0, 'rotY': 0.0},
+            {'uid': 'f13', 'type': 'floor_lamp', 'x': 4.8, 'z': -7.2, 'y': 3.8, 'rotY': 0.0},
+            {'uid': 'f14', 'type': 'neon_heart', 'x': 1.8, 'z': -8.6, 'y': 0, 'rotY': 0.0},
         ],
     }
 
@@ -2699,6 +2700,8 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
                         if existing.get('uid') == item.get('uid'):
                             existing['x'] = item.get('x', existing['x'])
                             existing['z'] = item.get('z', existing['z'])
+                            if 'y' in item:
+                                existing['y'] = item['y']
                             existing['rotY'] = item.get('rotY', existing['rotY'])
                             break
                 elif action == 'delete' and uid:

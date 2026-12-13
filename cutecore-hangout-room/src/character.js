@@ -696,7 +696,7 @@ export class RobloxAvatar {
       bottomStyle: 'skirt',
       bottomColor: '#fff8fc',
       decal: 'heart',
-      objModelId: 'noob_classic',
+      objModelId: 'avatar_cute',
       customObjText: null,
       customObjTexUrl: null,
       objFlipFacing: null,
@@ -818,21 +818,33 @@ export class RobloxAvatar {
     return rig;
   }
 
+  _clearCurrentRig() {
+    if (this.rig?.bodyRoot) {
+      if (this.rig.isObjRig) {
+        this.rig.bodyRoot.traverse((obj) => {
+          if (obj.geometry) obj.geometry.dispose?.();
+          const mats = Array.isArray(obj.material) ? obj.material : obj.material ? [obj.material] : [];
+          mats.forEach((m) => m?.dispose?.());
+        });
+      }
+      this.root.remove(this.rig.bodyRoot);
+    }
+    if (this.rig?.nameSprite) {
+      this.root.remove(this.rig.nameSprite);
+    }
+  }
+
   _buildAvatar() {
     const buildSeq = ++this._buildSeq;
-    while (this.root.children.length > 0) {
-      this.root.remove(this.root.children[0]);
-    }
-
     const useObj =
       this.state.objModelId &&
       this.state.objModelId !== 'procedural' &&
       (this.state.objModelId !== 'custom_obj' || this.state.customObjText);
 
     if (useObj) {
-      this.rig = this._createPlaceholderRig();
-      this.root.add(this.rig.bodyRoot);
-      this._attachNameSprite(2.25);
+      if (!this.rig || !this.rig.bodyRoot) {
+        this._buildProceduralAvatar();
+      }
       this.root.rotation.y = this.facingAngle;
 
       loadObjAvatarRig({
@@ -841,12 +853,15 @@ export class RobloxAvatar {
         customObjTexUrl: this.state.customObjTexUrl,
         flipFacingOverride: this.state.objFlipFacing,
         heightScale: this.state.heightScale,
+        widthScale: this.state.widthScale,
+        headScale: this.state.headScale,
       })
         .then((objRig) => {
-          if (this._buildSeq !== buildSeq) return;
-          while (this.root.children.length > 0) {
-            this.root.remove(this.root.children[0]);
+          if (this._buildSeq !== buildSeq) {
+            objRig.bodyRoot.traverse((o) => o.geometry?.dispose?.());
+            return;
           }
+          this._clearCurrentRig();
           this.rig = objRig;
           this.root.add(objRig.bodyRoot);
           this._attachHeldProp();
@@ -857,6 +872,9 @@ export class RobloxAvatar {
         .catch((err) => {
           if (this._buildSeq !== buildSeq) return;
           console.warn('OBJ avatar load failed, falling back to procedural rig:', err);
+          if (this.state.objModelId === 'custom_obj') {
+            this.state.objModelId = 'avatar_cute';
+          }
           this._buildProceduralAvatar();
         });
       return;
@@ -866,9 +884,7 @@ export class RobloxAvatar {
   }
 
   _buildProceduralAvatar() {
-    while (this.root.children.length > 0) {
-      this.root.remove(this.root.children[0]);
-    }
+    this._clearCurrentRig();
 
     const hairMat = this._plastic(this.state.hairColor, 0.32);
     const whiteMat = this._plastic('#ffffff', 0.28);
@@ -1633,6 +1649,10 @@ export class RobloxAvatar {
     this.setCustomMadeOutfit(null);
   }
 
+  setCustomization(partial) {
+    return this.applyCustomization(partial);
+  }
+
   applyCustomization(partial) {
     const directKeys = [
       'skinTone', 'headColor', 'leftArmColor', 'rightArmColor', 'leftLegColor', 'rightLegColor',
@@ -1642,6 +1662,10 @@ export class RobloxAvatar {
       'bottomStyle', 'bottomColor', 'decal', 'expression',
       'objModelId', 'customObjText', 'customObjTexUrl', 'objFlipFacing',
     ];
+    const scaleOnlyKeys = new Set(['heightScale', 'widthScale', 'headScale']);
+    const patchKeys = Object.keys(partial || {});
+    const isScaleOnly = patchKeys.length > 0 && patchKeys.every((k) => scaleOnlyKeys.has(k));
+
     directKeys.forEach((k) => {
       if (partial[k] !== undefined) this.state[k] = partial[k];
     });
@@ -1651,6 +1675,22 @@ export class RobloxAvatar {
       else set.add(partial.toggleAccessory);
       this.state.accessories = Array.from(set);
     }
+
+    if (isScaleOnly && this.rig?.isObjRig && this.rig.bodyRoot) {
+      const wScale = THREE.MathUtils.clamp(Number(this.state.widthScale) || 1.0, 0.72, 1.35);
+      const hScale = THREE.MathUtils.clamp(Number(this.state.heightScale) || 1.0, 0.72, 1.35);
+      const baseH = this.rig.baseHeight || 1.85;
+      const yScale = (1.85 * hScale) / baseH;
+      this.rig.bodyRoot.scale.set(wScale, yScale, wScale);
+      if (this.rig.head) {
+        this.rig.head.scale.setScalar(THREE.MathUtils.clamp(Number(this.state.headScale) || 1.0, 0.72, 1.4));
+      }
+      if (this.rig.nameSprite) {
+        this.rig.nameSprite.position.y = 1.85 * hScale + 0.42;
+      }
+      return;
+    }
+
     this._buildAvatar();
   }
 
@@ -1673,10 +1713,10 @@ export class RobloxAvatar {
     if (
       this.state.objModelId &&
       this.state.objModelId !== 'procedural' &&
-      this.state.objModelId !== 'custom_obj' &&
-      !PREMADE_OBJ_AVATARS.some((p) => p.id === this.state.objModelId)
+      ((this.state.objModelId === 'custom_obj' && !this.state.customObjText) ||
+        (this.state.objModelId !== 'custom_obj' && !PREMADE_OBJ_AVATARS.some((p) => p.id === this.state.objModelId)))
     ) {
-      this.state.objModelId = 'noob_classic';
+      this.state.objModelId = 'avatar_cute';
     }
     if (data.customShirtDataUrl) {
       this.setCustomShirtImage(data.customShirtDataUrl);
@@ -2061,6 +2101,7 @@ export class RobloxAvatar {
       ? roomData._colGrid.query(this.root.position.x, this.root.position.z, 3.5)
       : colliders;
     for (const col of nearbyCols) {
+      if (typeof col.y === 'number' && Math.abs(col.y - this.root.position.y) > 2.2) continue;
       const dx = this.root.position.x - col.x;
       const dz = this.root.position.z - col.z;
       const dist = Math.hypot(dx, dz);

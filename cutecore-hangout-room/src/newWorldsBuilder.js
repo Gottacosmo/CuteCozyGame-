@@ -3,8 +3,34 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { pbrMat } from './realisticMaterials.js';
 import { buildPrebuiltHouse } from './neighborhoodBuilder.js';
 
-function mat(color, roughness = 0.56) {
-  return pbrMat('foliage', color, { roughness, bumpScale: 0.015 });
+const AWNING_MAT_CACHE = new Map();
+
+function mat(color, roughness = 0.56, kind = 'smooth') {
+  if (kind === 'smooth') {
+    return new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.04, envMapIntensity: 0.9 });
+  }
+  return pbrMat(kind, color, { roughness, bumpScale: kind === 'marble' ? 0.004 : 0.012, repX: 2, repY: 2 });
+}
+
+function awningMat(color) {
+  if (AWNING_MAT_CACHE.has(color)) return AWNING_MAT_CACHE.get(color);
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = color;
+  ctx.fillRect(0, 0, 32, 64);
+  ctx.fillStyle = '#fff9fc';
+  ctx.fillRect(32, 0, 32, 64);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 1);
+  const m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.68, metalness: 0.02 });
+  m._isSharedCached = true;
+  AWNING_MAT_CACHE.set(color, m);
+  return m;
 }
 
 function glowMat(color, intensity = 1.4) {
@@ -82,14 +108,14 @@ export function buildLobbySocialHubs(group, { colliders, actionZones, animatedOb
     const bg = new THREE.Group();
     bg.position.set(bx, 0, bz);
     bg.rotation.y = ry;
-    const counter = new THREE.Mesh(new RoundedBoxGeometry(3.4, 1.05, 1.35, 2, 0.08), mat('#ffffff', 0.35));
+    const counter = new THREE.Mesh(new RoundedBoxGeometry(3.4, 1.05, 1.35, 2, 0.08), mat('#ffffff', 0.28, 'smooth'));
     counter.position.y = 0.52;
-    const shelf = new THREE.Mesh(new RoundedBoxGeometry(3.1, 0.9, 0.55, 2, 0.05), mat('#f2d6c4', 0.6));
+    const shelf = new THREE.Mesh(new RoundedBoxGeometry(3.1, 0.9, 0.55, 2, 0.05), mat('#e3ba98', 0.52, 'wood'));
     shelf.position.set(0, 0.95, -0.95);
-    const awning = new THREE.Mesh(new RoundedBoxGeometry(3.7, 0.25, 2.5, 2, 0.06), mat(col, 0.42));
+    const awning = new THREE.Mesh(new RoundedBoxGeometry(3.7, 0.25, 2.5, 2, 0.06), awningMat(col));
     awning.position.set(0, 2.55, -0.15);
     awning.rotation.x = 0.14;
-    const pL = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.5, 8), mat('#ffffff', 0.3));
+    const pL = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.5, 8), mat('#ffffff', 0.25, 'smooth'));
     pL.position.set(-1.6, 1.25, 0.5);
     const pR = pL.clone();
     pR.position.x = 1.6;
@@ -122,10 +148,10 @@ export function buildCozyIslandWorld(group, { colliders, actionZones, animatedOb
   sea.position.set(0, -0.08, 0);
   group.add(sea);
 
-  const sand = new THREE.Mesh(new THREE.CylinderGeometry(36, 39, 0.5, 42), mat('#f5dfa6', 0.85));
+  const sand = new THREE.Mesh(new THREE.CylinderGeometry(36, 39, 0.5, 42), mat('#f5dfa6', 0.88, 'sand'));
   sand.position.set(0, 0.02, 0);
   sand.receiveShadow = true;
-  const meadow = new THREE.Mesh(new THREE.CylinderGeometry(28.5, 31, 0.36, 40), mat('#7dcf6b', 0.78));
+  const meadow = new THREE.Mesh(new THREE.CylinderGeometry(28.5, 31, 0.36, 40), mat('#7dcf6b', 0.84, 'grass'));
   meadow.position.set(0, 0.18, 0);
   meadow.receiveShadow = true;
   group.add(sand, meadow);
@@ -206,7 +232,7 @@ export function buildCozyIslandWorld(group, { colliders, actionZones, animatedOb
   });
 
   // Wooden Fishing Pier extending over sea
-  const pier = new THREE.Mesh(new RoundedBoxGeometry(3.2, 0.3, 12, 2, 0.04), mat('#b37a4c', 0.78));
+  const pier = new THREE.Mesh(new RoundedBoxGeometry(3.2, 0.3, 12, 2, 0.04), mat('#b37a4c', 0.68, 'wood'));
   pier.position.set(0, 0.38, 34);
   group.add(pier);
   fishingSpots.push({ x: 0, z: 39.5, radius: 3.6, label: 'Island Tropical Pier' });

@@ -157,41 +157,13 @@ export function buildPrebuiltHouse(
   addLocalPlatform(platforms, { originX: x, originZ: z, rotY, lx: -0.6, lz: -1.2, w: 7.7, d: 6.0, y: 0.24 });
   addLocalPlatform(platforms, { originX: x, originZ: z, rotY, lx: -1.1, lz: 2.25, w: 3.6, d: 1.8, y: 0.24 });
 
-  // Hollow Walk-In Perimeter Walls (leaving real 1.65m doorway at lx = -1.1, lz = +1.72!)
-  const backWall = new THREE.Mesh(SHARED_BACK_WALL_GEO, wallMat);
-  backWall.position.set(-0.6, 2.38, -4.05);
-  backWall.castShadow = true;
-  backWall.receiveShadow = true;
-
-  const leftWall = new THREE.Mesh(SHARED_SIDE_WALL_GEO, wallMat);
-  leftWall.position.set(-4.32, 2.38, -1.18);
-  leftWall.castShadow = true;
-  leftWall.receiveShadow = true;
-
-  const rightWall = new THREE.Mesh(SHARED_SIDE_WALL_GEO, wallMat);
-  rightWall.position.set(3.12, 2.38, -1.18);
-  rightWall.castShadow = true;
-  rightWall.receiveShadow = true;
-
-  // Front Wall left & right of open doorway + upper doorway lintel
-  const frontLeft = new THREE.Mesh(new THREE.BoxGeometry(2.55, 4.3, 0.26), wallMat);
-  frontLeft.position.set(-3.18, 2.38, 1.72);
-  frontLeft.castShadow = true;
-
-  const frontRight = new THREE.Mesh(new THREE.BoxGeometry(3.45, 4.3, 0.26), wallMat);
-  frontRight.position.set(1.5, 2.38, 1.72);
-  frontRight.castShadow = true;
-
-  const frontHeader = new THREE.Mesh(new THREE.BoxGeometry(1.85, 1.9, 0.26), wallMat);
-  frontHeader.position.set(-1.1, 3.58, 1.72);
-  g.add(backWall, leftWall, rightWall, frontLeft, frontRight, frontHeader);
-
-  // Real perimeter wall boxColliders so doorway stays open to walk right inside!
-  addLocalBoxCollider(boxColliders, { originX: x, originZ: z, rotY, lx: -0.6, lz: -4.05, w: 7.7, d: 0.36 });
-  addLocalBoxCollider(boxColliders, { originX: x, originZ: z, rotY, lx: -4.32, lz: -1.18, w: 0.36, d: 5.9 });
-  addLocalBoxCollider(boxColliders, { originX: x, originZ: z, rotY, lx: 3.12, lz: -1.18, w: 0.36, d: 5.9 });
-  addLocalBoxCollider(boxColliders, { originX: x, originZ: z, rotY, lx: -3.18, lz: 1.72, w: 2.55, d: 0.36 });
-  addLocalBoxCollider(boxColliders, { originX: x, originZ: z, rotY, lx: 1.5, lz: 1.72, w: 3.45, d: 0.36 });
+  // Exterior House Shell (Front Door Teleports directly to Your Apartment!)
+  const houseBody = new THREE.Mesh(new RoundedBoxGeometry(7.7, 4.3, 6.0, 2, 0.06), wallMat);
+  houseBody.position.set(-0.6, 2.38, -1.2);
+  houseBody.castShadow = true;
+  houseBody.receiveShadow = true;
+  g.add(houseBody);
+  addLocalBoxCollider(boxColliders, { originX: x, originZ: z, rotY, lx: -0.6, lz: -1.2, w: 7.7, d: 6.0 });
 
   // Attached Garage + Roll-up Door (side bay collider)
   const garage = new THREE.Mesh(new RoundedBoxGeometry(3.1, 3.2, 4.8, 2, 0.06), wallMat);
@@ -202,7 +174,7 @@ export function buildPrebuiltHouse(
   g.add(garage, gDoor);
   addLocalBoxCollider(boxColliders, { originX: x, originZ: z, rotY, lx: 3.9, lz: -1.0, w: 3.1, d: 4.8 });
 
-  // Roof + Stone Chimney + Warm Ceiling Lamp Inside!
+  // Roof + Stone Chimney
   if (st.gable) {
     const roof = new THREE.Mesh(new THREE.ConeGeometry(6.1, 2.5, 4), roofMat);
     roof.rotation.y = Math.PI / 4;
@@ -221,11 +193,9 @@ export function buildPrebuiltHouse(
   }
   const chimney = new THREE.Mesh(new RoundedBoxGeometry(0.75, 2.2, 0.75, 2, 0.04), pbrMat('brick', '#9c5244'));
   chimney.position.set(-3.1, 5.5, -2.6);
-  const ceilingLight = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), glowM('#fff0c4', 1.9));
-  ceilingLight.position.set(-0.6, 4.1, -1.2);
-  g.add(chimney, ceilingLight);
+  g.add(chimney);
 
-  // See-through Front Windows + Porch Lantern
+  // See-through Front Windows + Porch Lantern + Glowing Apartment Portal Door
   const porchLight = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), glowM('#ffe4a8', 1.7));
   porchLight.position.set(-0.08, 2.45, 1.9);
   const win1 = new THREE.Mesh(new RoundedBoxGeometry(1.45, 1.35, 0.12, 2, 0.02), glassMat);
@@ -234,51 +204,17 @@ export function buildPrebuiltHouse(
   win2.position.set(-3.1, 3.6, 1.84);
   const win3 = win2.clone();
   win3.position.x = 1.2;
-  g.add(porchLight, win1, win2, win3);
+  const doorFrame = new THREE.Mesh(new RoundedBoxGeometry(1.42, 2.48, 0.14, 2, 0.03), trimMat);
+  doorFrame.position.set(-1.1, 1.48, 1.81);
+  const doorPanel = new THREE.Mesh(new RoundedBoxGeometry(1.18, 2.28, 0.16, 2, 0.02), doorMat);
+  doorPanel.position.set(-1.1, 1.4, 1.83);
+  const doorPad = new THREE.Mesh(new RoundedBoxGeometry(1.36, 0.05, 0.9, 2, 0.02), glowM('#ff8ec7', 1.25));
+  doorPad.position.set(-1.1, 0.27, 2.45);
+  g.add(porchLight, win1, win2, win3, doorFrame, doorPanel, doorPad);
 
-  // Hinged Walk-In Front Door (starts open at 70° on half the homes, toggleable anytime!)
-  let doorOpen = lotNum % 2 === 1;
-  const doorPivot = new THREE.Group();
-  doorPivot.position.set(-1.72, 0.24, 1.72);
-  const doorPanel = new THREE.Mesh(new RoundedBoxGeometry(1.22, 2.34, 0.11, 2, 0.02), doorMat);
-  doorPanel.position.set(0.61, 1.17, 0);
-  const handle = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 6), glowM('#ffd447', 1.0));
-  handle.position.set(1.08, 1.08, 0.08);
-  doorPivot.add(doorPanel, handle);
-  doorPivot.rotation.y = doorOpen ? -Math.PI * 0.45 : 0;
-  g.add(doorPivot);
-
-  animatedObjects.push(() => {
-    const targetRot = doorOpen ? -Math.PI * 0.46 : 0;
-    doorPivot.rotation.y += (targetRot - doorPivot.rotation.y) * 0.14;
-  });
-
-  // Interior Starter Furniture inside every home (Rug, Sittable Living Sofa, Coffee Table, Bed)
-  const rug = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.03, 2.2), pbrMat('concrete', st.door, { roughness: 0.85 }));
-  rug.position.set(0.7, 0.255, -1.3);
-  const sofa = new THREE.Mesh(SHARED_SOFA_GEO, pbrMat('concrete', '#fff3f7', { roughness: 0.72 }));
-  sofa.position.set(1.2, 0.52, -2.6);
-  const table = new THREE.Mesh(SHARED_TABLE_GEO, floorMat);
-  table.position.set(0.8, 0.42, -1.2);
-  const bed = new THREE.Mesh(SHARED_BED_GEO, pbrMat('concrete', st.wall, { roughness: 0.75 }));
-  bed.position.set(-2.9, 0.46, -2.5);
-  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 8), glowM('#ffd480', 1.5));
-  lamp.position.set(-3.6, 1.35, -3.5);
-  g.add(rug, sofa, table, bed, lamp);
-
-  // Register sittable living room sofa seat in world coordinates!
   const cos = Math.cos(rotY);
   const sin = Math.sin(rotY);
   const toWorld = (lx, lz) => [x + lx * cos + lz * sin, z - lx * sin + lz * cos];
-  const [sx, sz] = toWorld(1.2, -2.5);
-  seats.push({
-    id: `nh-sofa-${lotNum}`,
-    label: `Lot #${lotNum} Living Sofa`,
-    seatPos: new THREE.Vector3(sx, 0.78, sz),
-    facingAngle: rotY,
-    mesh: sofa,
-    baseScale: new THREE.Vector3(1, 1, 1),
-  });
 
   // Curbside Mailbox + House Status Lamp
   const mbPost = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.9, 6), trimMat);
@@ -289,24 +225,18 @@ export function buildPrebuiltHouse(
 
   parent.add(g);
 
-  // Interaction 1: Doorway Open/Close + Claim/Customize inside/front porch
-  const [px, pz] = toWorld(-1.1, 3.0);
+  // Interaction 1: House Front Door Teleports straight into Your 2-Story Multi-Room Apartment!
+  const [px, pz] = toWorld(-1.1, 2.8);
   actionZones.push({
     id: `nh-door-${lotNum}`,
     x: px,
     z: pz,
-    radius: 2.4,
-    kind: 'stargaze',
-    label: `🚪 Open/Close Door & Claim Lot #${lotNum}`,
+    radius: 2.5,
+    kind: 'tp_my_apartment',
+    lotNum,
+    label: `🚪 Enter My Multi-Room Apartment (Lot #${lotNum} Portal)`,
     cooldownSec: 0.6,
     lastUsedAt: -999999,
-    onTrigger: () => {
-      doorOpen = !doorOpen;
-      return {
-        toast: `🚪 ${doorOpen ? 'Opened' : 'Closed'} Lot #${lotNum} front door! Walk inside or style at mailbox!`,
-        sfx: 'pop',
-      };
-    },
   });
 
   const [mx, mz] = toWorld(-2.3, 5.2);
@@ -316,8 +246,8 @@ export function buildPrebuiltHouse(
     z: mz,
     radius: 2.4,
     kind: 'stargaze',
-    label: `🏡 Claim & Restyle Lot #${lotNum} (${st.name})`,
-    cooldownSec: 1.2,
+    label: `🏡 Restyle House Lot #${lotNum} Colors (${st.name})`,
+    cooldownSec: 1.0,
     lastUsedAt: -999999,
     onTrigger: () => {
       const nextPalette = HOUSE_STYLES[(lotNum + Math.floor(Math.random() * HOUSE_STYLES.length)) % HOUSE_STYLES.length];
@@ -325,10 +255,9 @@ export function buildPrebuiltHouse(
       roofMat.color.set(nextPalette.roof);
       mbOrb.material.emissive.set('#66f2b2');
       mbOrb.material.emissiveIntensity = 1.8;
-      doorOpen = true;
       if (onClaimHouse) onClaimHouse(lotNum, nextPalette.name);
       return {
-        toast: `🏡 Claimed & restyled Lot #${lotNum} (${nextPalette.name})! Door unlocked — walk right inside! (+2 ★)`,
+        toast: `🏡 Styled Lot #${lotNum} (${nextPalette.name})! Step to the front door to TP to your Apartment! (+2 ★)`,
         rewardStars: 2,
         pose: true,
         sfx: 'win',
@@ -394,11 +323,11 @@ export function buildNeighborhoodWorld(
     x: -13.5,
     z: -5.5,
     radius: 3.0,
-    kind: 'stargaze',
-    label: '💼 Work Grocery Cashier Shift (+6 ★)',
-    cooldownSec: 12,
+    kind: 'start_job_shift',
+    jobId: 'barista',
+    label: '☕ Start FreshMart & Cafe Shift (3-Step Job)',
+    cooldownSec: 0.5,
     lastUsedAt: -999999,
-    onTrigger: () => ({ toast: '💼 Worked a FreshMart Cashier shift! Earned paycheck (+6 ★)', rewardStars: 6, pose: true, sfx: 'win' }),
   });
 
   addShopBuilding(parent, colliders, { x: 10, z: -10, rotY: 0, w: 9.5, h: 6.2, d: 7, wallCol: '#d6efff', accentCol: '#59b8ff', label: 'Paws & Whiskers Pet Shop' });
@@ -418,16 +347,16 @@ export function buildNeighborhoodWorld(
     x: 13.5,
     z: -5.5,
     radius: 3.0,
-    kind: 'stargaze',
-    label: '💼 Work Pet Groomer Shift (+6 ★)',
-    cooldownSec: 12,
+    kind: 'start_job_shift',
+    jobId: 'groomer',
+    label: '🐾 Start Pet Groomer Shift (3-Step Job)',
+    cooldownSec: 0.5,
     lastUsedAt: -999999,
-    onTrigger: () => ({ toast: '💼 Brushed & pampered neighborhood pets! (+6 ★)', rewardStars: 6, pose: true, sfx: 'win' }),
   });
 
   for (let i = 0; i < 4; i++) {
     const petCol = ['#ffd2e6', '#fff8ee', '#d9b8ff', '#ffe29e'][i];
-    const pup = new THREE.Mesh(new RoundedBoxGeometry(0.45, 0.38, 0.58, 3, 0.12), pbrMat('foliage', petCol));
+    const pup = new THREE.Mesh(new RoundedBoxGeometry(0.45, 0.38, 0.58, 3, 0.12), new THREE.MeshStandardMaterial({ color: petCol, roughness: 0.55 }));
     pup.position.set(7.5 + i * 1.4, 0.25, -4.0);
     parent.add(pup);
     animatedObjects.push((el) => {
@@ -443,11 +372,11 @@ export function buildNeighborhoodWorld(
     x: -13.2,
     z: 5.6,
     radius: 3.0,
-    kind: 'drink',
-    label: '💼 Work Bakery Barista Shift (+5 ★)',
-    cooldownSec: 12,
+    kind: 'start_job_shift',
+    jobId: 'barista',
+    label: '☕ Start Bakery Barista Shift (3-Step Job)',
+    cooldownSec: 0.5,
     lastUsedAt: -999999,
-    onTrigger: () => ({ toast: '💼 Brewed lattes & baked croissants! (+5 ★)', rewardStars: 5, holdItem: 'coffee', sfx: 'win' }),
   });
 
   addShopBuilding(parent, colliders, { x: 10, z: 10, rotY: Math.PI, w: 9.5, h: 6.8, d: 7, wallCol: '#e4e0dc', accentCol: '#9b72cf', label: 'Oakwood Real Estate & Build Co.' });
@@ -471,11 +400,11 @@ export function buildNeighborhoodWorld(
     x: 24.5,
     z: -10,
     radius: 3.4,
-    kind: 'stargaze',
-    label: '📦 Work Neighborhood Delivery Run (+8 ★)',
-    cooldownSec: 15,
+    kind: 'start_job_shift',
+    jobId: 'delivery',
+    label: '📦 Start Parcel Delivery Shift (3-Step Job)',
+    cooldownSec: 0.5,
     lastUsedAt: -999999,
-    onTrigger: () => ({ toast: '📦 Delivered packages across 30 walk-in houses! (+8 ★)', rewardStars: 8, holdItem: 'grocery', sfx: 'win' }),
   });
 
   // 30 WALK-IN PREBUILT HOUSES (Lots #1 .. #30)

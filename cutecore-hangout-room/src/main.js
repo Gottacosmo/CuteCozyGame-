@@ -409,9 +409,10 @@ ui = setupUI({
     const forward = new THREE.Vector3(Math.sin(character.facingAngle), 0, Math.cos(character.facingAngle));
     const px = THREE.MathUtils.clamp(character.root.position.x + forward.x * 1.8, roomData.bounds.minX + 0.6, roomData.bounds.maxX - 0.6);
     const pz = THREE.MathUtils.clamp(character.root.position.z + forward.z * 1.8, roomData.bounds.minZ + 0.6, roomData.bounds.maxZ - 0.6);
+    const py = roomData.hasSecondFloor && character.root.position.y >= 2.1 ? (roomData.secondFloorY || 3.8) : 0;
     const uid = 'f_' + Math.random().toString(36).slice(2, 9);
     selectedFurnitureUid = uid;
-    multiplayer.decorateHouse('add', { item: { uid, type: typeId, x: Number(px.toFixed(2)), z: Number(pz.toFixed(2)), rotY: 0 } });
+    multiplayer.decorateHouse('add', { item: { uid, type: typeId, x: Number(px.toFixed(2)), y: py, z: Number(pz.toFixed(2)), rotY: 0 } });
     ui.setSelectedFurnitureVisible(true);
   },
   onRotateSelectedFurniture: () => {
@@ -839,6 +840,15 @@ multiplayer = new MultiplayerClient({
   },
   onHouseUpdated: (house) => {
     if (roomData.isHouse && house && roomData.houseCode === house.code) {
+      if (house.theme?.layout && roomData.layout !== house.theme.layout) {
+        roomData.dispose();
+        roomData = buildPlayerHouse(scene, house);
+        applyHouseLighting((house.theme && house.theme.lighting) || 'sunset');
+        if (character.root.position.y > 1 && !roomData.hasSecondFloor) {
+          character.root.position.set(0, 0, 6.2);
+        }
+        return;
+      }
       if (house.theme && roomData.applyTheme) {
         roomData.applyTheme(house.theme);
         applyHouseLighting(house.theme.lighting || 'sunset');
@@ -1124,6 +1134,9 @@ function handleWorldAction(zone) {
 }
 
 function triggerPrimaryAction() {
+  if (communityCtrl?.completeCurrentJobStep?.()) {
+    return;
+  }
   if (vehicleCtrl?.isDriving()) {
     vehicleCtrl.exitVehicle();
     return;
@@ -1229,6 +1242,9 @@ window.addEventListener('keydown', (e) => {
       }
       e.preventDefault();
       break;
+    case 'KeyM':
+      communityCtrl?.toggleMap?.();
+      break;
     case 'KeyH':
       if (vehicleCtrl?.isDriving()) vehicleCtrl.honkHorn();
       break;
@@ -1319,16 +1335,19 @@ canvas.addEventListener('pointerup', (e) => {
         return;
       }
     }
-    if (selectedFurnitureUid && roomData.floorMesh) {
-      const floorHits = raycaster.intersectObject(roomData.floorMesh, false);
+    const hitFloors = roomData.floorMeshes || (roomData.floorMesh ? [roomData.floorMesh] : []);
+    if (selectedFurnitureUid && hitFloors.length > 0) {
+      const floorHits = raycaster.intersectObjects(hitFloors, false);
       if (floorHits.length > 0) {
         const pt = floorHits[0].point;
         const item = roomData.getFurnitureItem(selectedFurnitureUid);
         if (item) {
+          const targetY = roomData.hasSecondFloor && pt.y >= 2.0 ? (roomData.secondFloorY || 3.8) : 0;
           multiplayer.decorateHouse('update', {
             item: {
               uid: item.uid,
               x: Number(THREE.MathUtils.clamp(pt.x, roomData.bounds.minX + 0.6, roomData.bounds.maxX - 0.6).toFixed(2)),
+              y: targetY,
               z: Number(THREE.MathUtils.clamp(pt.z, roomData.bounds.minZ + 0.6, roomData.bounds.maxZ - 0.6).toFixed(2)),
               rotY: item.rotY || 0,
             },
@@ -1446,6 +1465,8 @@ function animate() {
   }
   roomData.update(elapsed, dt);
   extraFeatures.update(dt, elapsed);
+  communityCtrl?.updateJob?.(dt, elapsed);
+  communityCtrl?.updateFarming?.(elapsed);
 
   if (inStudio) {
     placeStudio.update?.(dt, elapsed);
@@ -1460,7 +1481,10 @@ function animate() {
   }
 
   // Context Prompt
-  if (vehicleCtrl?.isDriving()) {
+  const jobPrompt = communityCtrl?.getActiveJobPrompt?.();
+  if (jobPrompt) {
+    ui.setInteractionPrompt(true, 'E', jobPrompt);
+  } else if (vehicleCtrl?.isDriving()) {
     ui.setInteractionPrompt(false);
   } else if (decorateMode) {
     ui.setInteractionPrompt(true, 'Click / R', selectedFurnitureUid ? 'Click floor to move • R to Rotate' : 'Click furniture to select');
@@ -1623,10 +1647,39 @@ communityCtrl = setupCommunitySystems({
   extraFeatures,
   getRoomData: () => roomData,
   switchWorld: (id) => switchLocalOrNetworkPlace(id),
+  openMyApartment: () => switchLocalOrNetworkPlace('my_apartment'),
   showToast: (msg, ms) => ui?.showToast(msg, ms),
 });
 
 function switchLocalOrNetworkPlace(id) {
+  if (id === 'my_apartment') {
+    if (multiplayer && multiplayer.ws && multiplayer.ws.readyState === WebSocket.OPEN) {
+      multiplayer.joinMyHouse();
+      return;
+    }
+    vehicleCtrl?.exitVehicle();
+    stopFishing();
+    character.standUp();
+    roomData?.dispose?.();
+    isHouseOwner = true;
+    const offlineHouse = multiplayer?.myHouse || {
+      code: 'LOCAL1',
+      ownerName: character.displayName || 'Player',
+      isPrivate: false,
+      theme: { aesthetic: 'cutecore', layout: 'two_story', wallColor: '#f9c2d6', floorStyle: 'pink_tiles', trimColor: '#ffffff', lighting: 'sunset' },
+      furniture: [],
+    };
+    roomData = buildPlayerHouse(scene, offlineHouse);
+    applyHouseLighting(offlineHouse.theme?.lighting || 'sunset');
+    character.root.position.set(0, 0, 6.2);
+    localPet.root.position.set(-0.8, 0, 5.8);
+    ui.setObbyHudVisible(false);
+    ui.setRoomUI({ roomId: `house:${offlineHouse.code}`, serverInfo: null, house: offlineHouse, isOwner: true });
+    applyCameraPreset('follow');
+    ui.setActiveCamPreset('follow');
+    ui.showToast('Teleported to your Multi-Room Apartment!');
+    return;
+  }
   if (multiplayer && multiplayer.ws && multiplayer.ws.readyState === WebSocket.OPEN) {
     multiplayer.joinServer(id);
     return;

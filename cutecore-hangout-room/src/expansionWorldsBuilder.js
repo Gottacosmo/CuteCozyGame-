@@ -3,8 +3,34 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { pbrMat } from './realisticMaterials.js';
 import { buildDrivableCarRig, registerDrivableVehicle } from './vehicles.js';
 
-function mat(color, roughness = 0.56) {
-  return pbrMat('foliage', color, { roughness, bumpScale: 0.015 });
+const MALL_AWNING_CACHE = new Map();
+
+function mat(color, roughness = 0.52, kind = 'smooth') {
+  if (kind === 'smooth') {
+    return new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.04, envMapIntensity: 0.9 });
+  }
+  return pbrMat(kind, color, { roughness, bumpScale: kind === 'marble' ? 0.004 : 0.012, repX: 2, repY: 2 });
+}
+
+function stallTrimMat(color) {
+  if (MALL_AWNING_CACHE.has(color)) return MALL_AWNING_CACHE.get(color);
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = color;
+  ctx.fillRect(0, 0, 32, 64);
+  ctx.fillStyle = '#fffafc';
+  ctx.fillRect(32, 0, 32, 64);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 1);
+  const m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.52, metalness: 0.05 });
+  m._isSharedCached = true;
+  MALL_AWNING_CACHE.set(color, m);
+  return m;
 }
 
 function glowMat(color, intensity = 1.4) {
@@ -31,7 +57,7 @@ function addPlat(group, platforms, boxColliders, { x, y, z, hw, hd, h = 0.4, col
 }
 
 export function buildCreatorMallWorld(group, { platforms, boxColliders, colliders, actionZones, animatedObjects }) {
-  const floor = new THREE.Mesh(new THREE.BoxGeometry(56, 0.25, 52), mat('#fff5fa', 0.3));
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(56, 0.25, 52), mat('#fff5fa', 0.25, 'marble'));
   floor.position.set(0, -0.12, 0);
   floor.receiveShadow = true;
   group.add(floor);
@@ -56,11 +82,19 @@ export function buildCreatorMallWorld(group, { platforms, boxColliders, collider
   booths.forEach(([bx, bz, by, col], idx) => {
     const bg = new THREE.Group();
     bg.position.set(bx, by, bz);
-    const desk = new THREE.Mesh(new RoundedBoxGeometry(3.4, 1.0, 1.3, 2, 0.06), mat('#ffffff', 0.35));
+    const desk = new THREE.Mesh(new RoundedBoxGeometry(3.4, 1.0, 1.3, 2, 0.06), mat('#ffffff', 0.25, 'smooth'));
     desk.position.y = 0.5;
-    const arch = new THREE.Mesh(new RoundedBoxGeometry(3.6, 0.3, 1.5, 2, 0.06), glowMat(col, 0.9));
-    arch.position.y = 2.6;
-    bg.add(desk, arch);
+    const shelf = new THREE.Mesh(new RoundedBoxGeometry(3.0, 0.22, 0.65, 2, 0.04), mat('#e6c29f', 0.45, 'wood'));
+    shelf.position.set(0, 1.12, -0.2);
+    const pL = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.5, 8), mat('#ffffff', 0.22, 'smooth'));
+    pL.position.set(-1.55, 1.3, -0.5);
+    const pR = pL.clone();
+    pR.position.x = 1.55;
+    const canopy = new THREE.Mesh(new RoundedBoxGeometry(3.6, 0.24, 1.6, 2, 0.05), stallTrimMat(col));
+    canopy.position.set(0, 2.48, 0);
+    const arch = new THREE.Mesh(new RoundedBoxGeometry(3.2, 0.16, 0.24, 2, 0.04), glowMat(col, 0.9));
+    arch.position.set(0, 2.74, 0.65);
+    bg.add(desk, shelf, pL, pR, canopy, arch);
     group.add(bg);
     if (by < 1) colliders.push({ x: bx, z: bz, radius: 1.6 });
     animatedObjects.push((el) => { arch.position.y = 2.6 + Math.sin(el * 2 + idx) * 0.06; });

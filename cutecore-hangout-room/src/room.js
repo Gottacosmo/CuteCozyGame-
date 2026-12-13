@@ -41,6 +41,11 @@ export const HOUSE_THEMES = {
     { id: 'brass', label: 'Antique Brass', color: '#b89352' },
     { id: 'crimson', label: 'Gothic Crimson', color: '#9e2a4b' },
   ],
+  layouts: [
+    { id: 'two_story', label: '2-Story Multi-Room' },
+    { id: 'multiroom', label: 'Multi-Room (1F)' },
+    { id: 'studio', label: 'Open Studio' },
+  ],
   lightingMoods: AESTHETICS.map((a) => ({ id: a.lighting, label: a.name })),
 };
 
@@ -521,18 +526,18 @@ export function getStarterFurnitureForAesthetic(aestheticId = 'cutecore') {
     { uid: 'f2', type: `coffeetable_${ed}`, x: -2.0, z: -2.2, rotY: 0.0 },
     { uid: 'f3', type: `rug_${ed}`, x: -2.4, z: -2.2, rotY: 0.0 },
     { uid: 'f4', type: `tvstand_${ed}`, x: 0.3, z: -2.2, rotY: -1.57 },
-    { uid: 'f5', type: `canopybed_${ed}`, x: 5.6, z: -5.6, rotY: 0.0 },
-    { uid: 'f6', type: `vanity_${ed}`, x: 7.5, z: -1.5, rotY: -1.57 },
-    { uid: 'f7', type: `beanbag_${ed}`, x: -5.8, z: 4.8, rotY: 0.8 },
+    { uid: 'f5', type: `canopybed_${ed}`, x: 7.4, z: -5.4, y: 3.8, rotY: 0.0 },
+    { uid: 'f6', type: `vanity_${ed}`, x: 9.8, z: -1.5, y: 3.8, rotY: -1.57 },
+    { uid: 'f7', type: `beanbag_${ed}`, x: -8.2, z: -4.2, y: 3.8, rotY: 0.8 },
     { uid: 'f8', type: `armchair_${ed}`, x: -3.6, z: 5.8, rotY: 2.2 },
-    { uid: 'f9', type: `bobacounter_${ed}`, x: 4.8, z: 5.2, rotY: 3.14 },
-    { uid: 'f10', type: `bookshelf_${ed}`, x: -8.1, z: 1.5, rotY: 1.57 },
-    { uid: 'f11', type: `indoor_tree_${ed}`, x: -7.6, z: -6.8, rotY: 0.0 },
-    { uid: 'f12', type: `plant_${ed}`, x: 7.6, z: 6.8, rotY: 0.0 },
-    { uid: 'f13', type: `floorlamp_${ed}`, x: -7.4, z: 5.8, rotY: 0.0 },
+    { uid: 'f9', type: `bobacounter_${ed}`, x: -8.4, z: -4.2, rotY: 1.57 },
+    { uid: 'f10', type: `bookshelf_${ed}`, x: 9.6, z: 2.2, rotY: -1.57 },
+    { uid: 'f11', type: `indoor_tree_${ed}`, x: -9.6, z: -7.2, rotY: 0.0 },
+    { uid: 'f12', type: `plant_${ed}`, x: 9.6, z: 7.2, rotY: 0.0 },
+    { uid: 'f13', type: `floorlamp_${ed}`, x: 4.8, z: -7.2, y: 3.8, rotY: 0.0 },
     { uid: 'f14', type: `neonsign_${ed}`, x: 1.8, z: -8.6, rotY: 0.0 },
     { uid: 'f15', type: `fireplace_${ed}`, x: -2.2, z: -8.5, rotY: 0.0 },
-    { uid: 'f16', type: `kitchenette_${ed}`, x: 1.5, z: 7.5, rotY: 3.14 },
+    { uid: 'f16', type: `kitchenette_${ed}`, x: -8.6, z: 5.5, rotY: 1.57 },
   ];
 }
 
@@ -732,24 +737,32 @@ export function buildMainLobby(scene, aestheticId = 'cutecore') {
 }
 
 /**
- * Builds a customizable, fully-furnished Player House (20 x 18).
+ * Builds a customizable, Multi-Room & 2-Story Player Apartment.
  */
 export function buildPlayerHouse(scene, houseData) {
   const roomGroup = new THREE.Group();
   roomGroup.name = `PlayerHouse_${houseData.code}`;
   scene.add(roomGroup);
 
-  const W = 20;
-  const D = 18;
-  const H = 6.0;
+  let theme = { ...(houseData.theme || {}) };
+  const layout = theme.layout || 'two_story'; // 'two_story' | 'multiroom' | 'studio'
+  const hasMultiRoom = layout !== 'studio';
+  const hasSecondFloor = layout === 'two_story';
+
+  const W = hasMultiRoom ? 24 : 20;
+  const D = hasMultiRoom ? 20 : 18;
+  const H = hasSecondFloor ? 8.2 : 6.0;
+  const SECOND_Y = 3.8;
   const halfW = W / 2;
   const halfD = D / 2;
 
   const seats = [];
   const colliders = [];
+  const boxColliders = [];
+  const platforms = [];
+  const floorMeshes = [];
   const furnitureMap = new Map();
 
-  let theme = { ...(houseData.theme || {}) };
   const initialAes = getAesthetic(theme.aesthetic || 'cutecore');
   let wallMat = plasticMat(theme.wallColor || initialAes.wallColor, 0.38);
   let trimMat = plasticMat(theme.trimColor || initialAes.trimColor, 0.22);
@@ -763,6 +776,7 @@ export function buildPlayerHouse(scene, houseData) {
   floor.position.set(0, -0.15, 0);
   floor.receiveShadow = true;
   roomGroup.add(floor);
+  floorMeshes.push(floor);
 
   const ceiling = new THREE.Mesh(new THREE.BoxGeometry(W + 0.5, 0.3, D + 0.5), plasticMat(0xffeef5, 0.4));
   ceiling.position.set(0, H + 0.15, 0);
@@ -773,22 +787,28 @@ export function buildPlayerHouse(scene, houseData) {
     m.position.set(x, y, z);
     m.receiveShadow = true;
     roomGroup.add(m);
+    return m;
   }
 
+  // East & Front outer walls
   addWall(0.35, H, D, halfW + 0.175, H / 2, 0);
   addWall(W, H, 0.35, 0, H / 2, halfD + 0.175);
-  addWall(W, 1.45, 0.35, 0, 0.725, -halfD - 0.175);
-  addWall(W, 1.35, 0.35, 0, 5.325, -halfD - 0.175);
-  addWall(4.0, 3.2, 0.35, -8.0, 3.05, -halfD - 0.175);
-  addWall(11.6, 3.2, 0.35, 4.2, 3.05, -halfD - 0.175);
-  addWindowAssembly(roomGroup, 4.4, 3.2, new THREE.Vector3(-3.8, 3.05, -halfD), 0, trimMat);
 
+  // Back wall with picture window
+  addWall(W, 1.45, 0.35, 0, 0.725, -halfD - 0.175);
+  addWall(W, H - 4.65, 0.35, 0, (H + 4.65) / 2, -halfD - 0.175);
+  addWall(5.0, 3.2, 0.35, -halfW + 2.5, 3.05, -halfD - 0.175);
+  addWall(W - 9.4, 3.2, 0.35, halfW - (W - 9.4) / 2, 3.05, -halfD - 0.175);
+  addWindowAssembly(roomGroup, 4.4, 3.2, new THREE.Vector3(-halfW + 7.2, 3.05, -halfD), 0, trimMat);
+
+  // West wall with large panoramic window
   addWall(0.35, 1.4, D, -halfW - 0.175, 0.7, 0);
-  addWall(0.35, 1.4, D, -halfW - 0.175, 5.3, 0);
-  addWall(0.35, 3.2, 5.8, -halfW - 0.175, 3.0, -6.1);
-  addWall(0.35, 3.2, 5.8, -halfW - 0.175, 3.0, 6.1);
+  addWall(0.35, H - 4.6, D, -halfW - 0.175, (H + 4.6) / 2, 0);
+  addWall(0.35, 3.2, 6.2, -halfW - 0.175, 3.0, -halfD + 3.1);
+  addWall(0.35, 3.2, 6.2, -halfW - 0.175, 3.0, halfD - 3.1);
   addWindowAssembly(roomGroup, 6.4, 3.2, new THREE.Vector3(-halfW, 3.0, 0), Math.PI / 2, trimMat);
 
+  // Baseboards & Crown Trim
   [
     { x: 0, y: 0.14, z: -halfD + 0.04, w: W, h: 0.28, d: 0.08 },
     { x: 0, y: 0.14, z: halfD - 0.04, w: W, h: 0.28, d: 0.08 },
@@ -803,6 +823,105 @@ export function buildPlayerHouse(scene, houseData) {
     m.position.set(t.x, t.y, t.z);
     roomGroup.add(m);
   });
+
+  // Interior Partition Archways (Creates 3 Distinct Ground-Floor Rooms: Kitchen Wing, Living Hall, Study/Trophy Wing)
+  if (hasMultiRoom) {
+    const partH = hasSecondFloor ? SECOND_Y : H;
+    const addPartitionWallWithArch = (wx) => {
+      // Back segment (z: -10 to -2)
+      addWall(0.32, partH, 8.0, wx, partH / 2, -6.0);
+      boxColliders.push({ x: wx, z: -6.0, hw: 0.2, hd: 4.0, rotY: 0, bottomY: 0, topY: partH });
+      // Front segment (z: 2.5 to 10)
+      addWall(0.32, partH, 7.5, wx, partH / 2, 6.25);
+      boxColliders.push({ x: wx, z: 6.25, hw: 0.2, hd: 3.75, rotY: 0, bottomY: 0, topY: partH });
+      // Open doorway lintel above z: -2..2.5 (4.5m wide archway!)
+      const lintelH = Math.max(0.7, partH - 2.9);
+      addWall(0.34, lintelH, 4.5, wx, partH - lintelH / 2, 0.25);
+      const archTrim = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 4.55), trimMat);
+      archTrim.position.set(wx, 2.92, 0.25);
+      roomGroup.add(archTrim);
+    };
+    addPartitionWallWithArch(-5.2);
+    addPartitionWallWithArch(5.2);
+  }
+
+  // Second Floor Loft + Walkable Staircase + Glass Safety Railings + 2F Bedroom Divider
+  if (hasSecondFloor) {
+    const slabMat = new THREE.MeshStandardMaterial({
+      map: createFloorTexture(theme.floorStyle || initialAes.floorStyle),
+      roughness: 0.26,
+      metalness: 0.04,
+    });
+    const slabH = 0.24;
+
+    // Back 2F Loft Span (x: -12..12, z: -10..0.5 -> 24 x 10.5)
+    const upperBack = new THREE.Mesh(new THREE.BoxGeometry(W, slabH, 10.5), slabMat);
+    upperBack.position.set(0, SECOND_Y - slabH / 2, -4.75);
+    upperBack.receiveShadow = true;
+    upperBack.castShadow = true;
+    roomGroup.add(upperBack);
+    floorMeshes.push(upperBack);
+    platforms.push({ x: 0, y: SECOND_Y, z: -4.75, hw: W / 2, hd: 5.25, active: true });
+
+    // East 2F Suite Wing (x: 3.5..12, z: 0.5..10 -> 8.5 x 9.5)
+    const upperEast = new THREE.Mesh(new THREE.BoxGeometry(8.5, slabH, 9.5), slabMat);
+    upperEast.position.set(7.75, SECOND_Y - slabH / 2, 5.25);
+    upperEast.receiveShadow = true;
+    upperEast.castShadow = true;
+    roomGroup.add(upperEast);
+    floorMeshes.push(upperEast);
+    platforms.push({ x: 7.75, y: SECOND_Y, z: 5.25, hw: 4.25, hd: 4.75, active: true });
+
+    // 2F Upstairs Room Archway Wall (separating 2F Master Bedroom East & 2F Lounge West at x = 3.5)
+    const upWallH = H - SECOND_Y;
+    addWall(0.3, upWallH, 4.2, 3.5, SECOND_Y + upWallH / 2, -7.9);
+    boxColliders.push({ x: 3.5, z: -7.9, hw: 0.18, hd: 2.1, rotY: 0, bottomY: SECOND_Y, topY: H });
+    addWall(0.3, upWallH, 2.2, 3.5, SECOND_Y + upWallH / 2, -0.6);
+    boxColliders.push({ x: 3.5, z: -0.6, hw: 0.18, hd: 1.1, rotY: 0, bottomY: SECOND_Y, topY: H });
+    addWall(0.32, upWallH - 2.6, 4.1, 3.5, H - (upWallH - 2.6) / 2, -3.75);
+
+    // Glass Balcony Safety Railings overlooking Atrium (leaving opening at staircase x: -4.5..-1.5)
+    const railGlass = new THREE.MeshPhysicalMaterial({
+      color: '#e6f7ff',
+      transparent: true,
+      opacity: 0.36,
+      roughness: 0.08,
+      metalness: 0.1,
+    });
+    // South railing of Back Loft (x: -1.2..3.5 at z=0.4) & (x: -12..-4.6 at z=0.4)
+    [
+      { x: 1.15, z: 0.4, w: 4.7, d: 0.1 },
+      { x: -8.3, z: 0.4, w: 7.4, d: 0.1 },
+      { x: 3.55, z: 5.25, w: 0.1, d: 9.5 },
+    ].forEach((rl) => {
+      const glass = new THREE.Mesh(new THREE.BoxGeometry(rl.w, 1.05, rl.d), railGlass);
+      glass.position.set(rl.x, SECOND_Y + 0.52, rl.z);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(rl.w + 0.08, 0.08, rl.d + 0.08), trimMat);
+      cap.position.set(rl.x, SECOND_Y + 1.06, rl.z);
+      roomGroup.add(glass, cap);
+      boxColliders.push({ x: rl.x, z: rl.z, hw: rl.w / 2, hd: rl.d / 2, rotY: 0, bottomY: SECOND_Y, topY: SECOND_Y + 1.4 });
+    });
+
+    // Walkable Staircase (10 steps climbing from z = 6.2 -> 0.5 at x = -2.85)
+    const stepMat = plasticMat('#f3d5b5', 0.42);
+    const numSteps = 10;
+    const stepW = 2.6;
+    const stepD = 0.62;
+    for (let s = 1; s <= numSteps; s++) {
+      const sy = (s / numSteps) * SECOND_Y;
+      const sz = 6.4 - s * stepD;
+      const mesh = new THREE.Mesh(new RoundedBoxGeometry(stepW, 0.24, stepD + 0.12, 2, 0.03), stepMat);
+      mesh.position.set(-2.85, sy - 0.12, sz);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      roomGroup.add(mesh);
+      platforms.push({ x: -2.85, y: sy, z: sz, hw: stepW / 2, hd: stepD * 0.72, active: true });
+    }
+    // Staircase side stringers / glowing step rail
+    const railPost = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.0, 8), trimMat);
+    railPost.position.set(-1.5, 0.5, 6.1);
+    roomGroup.add(railPost);
+  }
 
   addFairyLights(roomGroup, W, D, H, initialAes.bulbColors);
   let sceneryGroup = addOutdoorScenery(roomGroup, initialAes.scenery);
@@ -847,17 +966,22 @@ export function buildPlayerHouse(scene, houseData) {
     furnitureMap.clear();
 
     (list || []).forEach((item) => {
+      const iy = hasSecondFloor && Number(item.y) > 2.0 ? SECOND_Y : 0;
       const mesh = createFurnitureByType(item.type);
-      mesh.position.set(item.x || 0, 0, item.z || 0);
+      mesh.position.set(item.x || 0, iy, item.z || 0);
       mesh.rotation.y = item.rotY || 0;
       mesh.userData.furnitureUid = item.uid;
       furnitureGroup.add(mesh);
       furnitureMap.set(item.uid, { item, mesh });
 
+      const prevLen = seats.length;
       registerSeatsForItem(item, mesh, seats);
+      for (let i = prevLen; i < seats.length; i++) {
+        seats[i].seatPos.y += iy;
+      }
       const meta = getFurnitureMeta(item.type);
       if (meta && meta.radius > 0) {
-        colliders.push({ x: item.x, z: item.z, radius: meta.radius });
+        colliders.push({ x: item.x, y: iy, z: item.z, radius: meta.radius });
       }
     });
   }
@@ -886,19 +1010,25 @@ export function buildPlayerHouse(scene, houseData) {
       return;
     }
     const { mesh } = furnitureMap.get(uid);
-    selectionRing.position.set(mesh.position.x, 0.035, mesh.position.z);
+    selectionRing.position.set(mesh.position.x, mesh.position.y + 0.035, mesh.position.z);
     selectionRing.visible = true;
   }
 
   return {
     group: roomGroup,
     floorMesh: floor,
+    floorMeshes,
     furnitureGroup,
     isHouse: true,
     isObby: false,
+    layout,
+    hasSecondFloor,
+    secondFloorY: SECOND_Y,
     houseCode: houseData.code,
     seats,
     colliders,
+    boxColliders,
+    platforms,
     bounds: { minX: -halfW + 0.6, maxX: halfW - 0.6, minZ: -halfD + 0.6, maxZ: halfD - 0.6 },
     photoBoothCenter: new THREE.Vector3(1.8, 0, -7.8),
     applyTheme,

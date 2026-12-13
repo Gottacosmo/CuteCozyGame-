@@ -568,11 +568,11 @@ export class ExtraFeaturesController {
       }
     } else if (p.kind === 'fashion') {
       if (p.op === 'outfit') {
-        this.character.setCustomization({ topColor: p.top, bottomColor: p.bottom });
+        this.character.applyCustomization({ topColor: p.top, bottomColor: p.bottom });
       } else if (p.op === 'hair') {
-        this.character.setCustomization({ hairColor: p.hair });
+        this.character.applyCustomization({ hairColor: p.hair });
       } else if (p.op === 'accessory') {
-        this.character.setCustomization({ accessory: p.acc, accessoryColor: p.color });
+        this.character.applyCustomization({ toggleAccessory: p.acc, accessoryColor: p.color });
       }
       this.musicPlayer?.playSfx('pop');
     } else if (p.kind === 'fun') {
