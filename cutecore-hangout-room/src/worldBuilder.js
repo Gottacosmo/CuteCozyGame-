@@ -6,6 +6,22 @@ import { pbrMat, makeRealisticWaterMaterial, disposeObjectHierarchy } from './re
 import { addRealisticObjectsSuite, addRealisticSedanCar } from './placeProps.js';
 import { addExtraWorldThings } from './worldFeatures.js';
 import { buildNeighborhoodWorld } from './neighborhoodBuilder.js';
+import {
+  buildLobbySocialHubs,
+  buildCozyIslandWorld,
+  buildConcertArenaWorld,
+  buildSharedStreetWorld,
+  buildClubhouseWorld,
+} from './newWorldsBuilder.js';
+import {
+  buildCreatorMallWorld,
+  buildThemeParkWorld,
+  buildDeepReefWorld,
+  buildObbyTowerWorld,
+  buildMysteryManorWorld,
+  buildTradingPlazaWorld,
+  buildAcademyCampusWorld,
+} from './expansionWorldsBuilder.js';
 import { buildPlaceTerrain, buildPlaceBackdrop, getBiomeTerrainHeight } from './terrainAndBackdrop.js';
 
 let _currentTerrainYAt = () => 0;
@@ -1556,6 +1572,7 @@ export function buildOutdoorPlace(scene, placeId) {
         { label: 'Lounge', color: '#ffe0ef', tipColor: '#ff5eb8', dir: -1 },
         { label: 'Arcade', color: '#e3f7ff', tipColor: '#00bcd4', dir: 1 },
       ], colliders);
+      buildLobbySocialHubs(group, { colliders, actionZones, animatedObjects });
       break;
     }
 
@@ -2393,38 +2410,6 @@ export function buildOutdoorPlace(scene, placeId) {
       addBoostStrip(group, platforms, animatedObjects, { x: 36, z: 0, w: 3.5, d: 6.5, color: '#00e5ff' });
       addBoostStrip(group, platforms, animatedObjects, { x: -36, z: 0, w: 3.5, d: 6.5, color: '#ffd447' });
 
-      // Infield Grandstand Bleachers + Pit Garages + Victory Podium
-      const standBase = new THREE.Group();
-      standBase.position.set(6, 0, 21);
-      for (let tier = 0; tier < 3; tier++) {
-        const rowMesh = new THREE.Mesh(new RoundedBoxGeometry(16, 0.65, 1.4, 2, 0.04), pbrMat('metal', tier % 2 === 0 ? '#ff5eb8' : '#ffffff'));
-        rowMesh.position.set(0, 0.35 + tier * 0.65, -tier * 1.4);
-        standBase.add(rowMesh);
-        [-5, 0, 5].forEach((sx, si) => {
-          seats.push({
-            id: `track-seat-${tier}-${si}`,
-            label: `Speedway Grandstand Row ${tier + 1}`,
-            seatPos: new THREE.Vector3(6 + sx, 0.72 + tier * 0.65, 21 - tier * 1.4),
-            facingAngle: 0,
-            mesh: rowMesh,
-            baseScale: new THREE.Vector3(1, 1, 1),
-          });
-        });
-      }
-      group.add(standBase);
-      colliders.push({ x: 6, z: 19.6, radius: 2.2 });
-
-      // Pit Crew Lounge Deck + Trophy Podium in Center Infield
-      addBouncePad(group, platforms, animatedObjects, { x: 0, z: 0, radius: 2.2, color: '#ff427b', bounceVel: 13.0 });
-      addHangoutDeck(group, platforms, seats, colliders, {
-        x: 12, z: -6, w: 8.6, d: 6.6, deckColor: '#2d3240', trimColor: '#ff427b',
-        items: [
-          { type: 'rug_slate_min', dx: 0, dz: 0, rotY: 0 },
-          { type: 'sofa_cyber_cyan', dx: -1.1, dz: -1.3, rotY: 0.1 },
-          { type: 'bobacounter_blush', dx: 2.1, dz: 1.4, rotY: Math.PI },
-        ],
-      });
-
       // 6 Staggered F1/GT Starting Grid Drivable Race Cars at the Start Line!
       const gridCars = [
         [2, 34, -Math.PI / 2, '#ff427b', 'Turbo GT #01', true],
@@ -2461,6 +2446,84 @@ export function buildOutdoorPlace(scene, placeId) {
           sfx: 'win',
         }),
       });
+      actionZones.push({
+        id: 'speedway-gp-garage',
+        x: -14,
+        z: 18,
+        radius: 3.4,
+        kind: 'open_grand_prix',
+        label: '🏎️ Grand Prix League, Car Tuning Garage & Leaderboard',
+        cooldownSec: 0.4,
+        lastUsedAt: -999999,
+      });
+      break;
+    }
+
+    case 'cozy_island': {
+      customBounds = { minX: -44, maxX: 44, minZ: -44, maxZ: 44 };
+      const res = buildCozyIslandWorld(group, { colliders, actionZones, animatedObjects, fishingSpots });
+      if (res?.waterMesh) waterMesh = res.waterMesh;
+      break;
+    }
+
+    case 'concert_arena': {
+      customBounds = { minX: -40, maxX: 40, minZ: -38, maxZ: 38 };
+      const res = buildConcertArenaWorld(group, { colliders, actionZones, animatedObjects, seats });
+      group.userData.triggerConcertFx = res.triggerConcertFx;
+      break;
+    }
+
+    case 'shared_street': {
+      customBounds = { minX: -32, maxX: 32, minZ: -58, maxZ: 54 };
+      buildSharedStreetWorld(group, { colliders, boxColliders, platforms, seats, actionZones, animatedObjects });
+      break;
+    }
+
+    case 'clubhouse': {
+      customBounds = { minX: -24, maxX: 24, minZ: -20, maxZ: 20 };
+      buildClubhouseWorld(group, { colliders, actionZones, seats });
+      break;
+    }
+
+    case 'creator_mall': {
+      customBounds = { minX: -28, maxX: 28, minZ: -26, maxZ: 26 };
+      buildCreatorMallWorld(group, { platforms, boxColliders, colliders, actionZones, animatedObjects });
+      break;
+    }
+
+    case 'theme_park': {
+      customBounds = { minX: -36, maxX: 36, minZ: -36, maxZ: 36 };
+      buildThemeParkWorld(group, { platforms, boxColliders, colliders, actionZones, animatedObjects });
+      break;
+    }
+
+    case 'deep_reef': {
+      customBounds = { minX: -36, maxX: 36, minZ: -36, maxZ: 36 };
+      buildDeepReefWorld(group, { colliders, actionZones, animatedObjects, fishingSpots, vehicles });
+      break;
+    }
+
+    case 'obby_tower': {
+      customBounds = { minX: -22, maxX: 22, minZ: -22, maxZ: 22 };
+      buildObbyTowerWorld(group, { platforms, boxColliders, actionZones, animatedObjects });
+      break;
+    }
+
+    case 'mystery_manor': {
+      customBounds = { minX: -26, maxX: 26, minZ: -24, maxZ: 24 };
+      buildMysteryManorWorld(group, { colliders, actionZones });
+      break;
+    }
+
+    case 'trading_plaza': {
+      customBounds = { minX: -26, maxX: 26, minZ: -24, maxZ: 24 };
+      buildTradingPlazaWorld(group, { colliders, actionZones, animatedObjects });
+      break;
+    }
+
+    case 'academy_campus': {
+      customBounds = { minX: -28, maxX: 28, minZ: -26, maxZ: 26 };
+      buildAcademyCampusWorld(group, { colliders, actionZones, seats });
       break;
     }
 
@@ -2472,32 +2535,34 @@ export function buildOutdoorPlace(scene, placeId) {
     }
   }
 
-  addBiomeRichEnrichment(group, place, {
-    seats,
-    colliders,
-    platforms,
-    actionZones,
-    animatedObjects,
-    hasWater: Boolean(waterMesh) && place.id !== 'lobby',
-  });
+  if (place.id !== 'sunset_speedway') {
+    addBiomeRichEnrichment(group, place, {
+      seats,
+      colliders,
+      platforms,
+      actionZones,
+      animatedObjects,
+      hasWater: Boolean(waterMesh) && place.id !== 'lobby',
+    });
 
-  addRealisticObjectsSuite(group, place, {
-    seats,
-    colliders,
-    platforms,
-    actionZones,
-    animatedObjects,
-    hasWater: Boolean(waterMesh) && place.id !== 'lobby',
-    vehicles,
-    terrainYAt,
-  });
+    addRealisticObjectsSuite(group, place, {
+      seats,
+      colliders,
+      platforms,
+      actionZones,
+      animatedObjects,
+      hasWater: Boolean(waterMesh) && place.id !== 'lobby',
+      vehicles,
+      terrainYAt,
+    });
 
-  addExtraWorldThings(group, place, {
-    seats,
-    colliders,
-    actionZones,
-    animatedObjects,
-  });
+    addExtraWorldThings(group, place, {
+      seats,
+      colliders,
+      actionZones,
+      animatedObjects,
+    });
+  }
 
   _currentTerrainYAt = () => 0;
 
@@ -2532,6 +2597,9 @@ export function buildOutdoorPlace(scene, placeId) {
     onBoost: null,
     bounds: customBounds || { minX: -HALF + 2, maxX: HALF - 2, minZ: -HALF + 2, maxZ: HALF - 2 },
     photoBoothCenter: new THREE.Vector3(0, 0, 0),
+    triggerConcertFx(fxKind, value) {
+      group.userData.triggerConcertFx?.(fxKind, value);
+    },
     update(elapsed) {
       for (const fn of animatedObjects) fn(elapsed);
       if (waterMesh && place.id !== 'winter_rink') {

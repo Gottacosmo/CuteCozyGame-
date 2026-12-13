@@ -247,6 +247,13 @@ export class VehicleController {
     this.nameEl = document.getElementById('vehicle-hud-name');
     this.speedEl = document.getElementById('vehicle-hud-speed');
     this._savedCamMaxDist = 24;
+    this.tuning = { engineLevel: 1, driftLevel: 1, nitroLevel: 1, paintColor: null };
+    this.driftCharge = 0;
+    this.driftBoostTimer = 0;
+  }
+
+  setTuning(partial) {
+    Object.assign(this.tuning, partial || {});
   }
 
   isDriving() {
@@ -330,10 +337,24 @@ export class VehicleController {
 
     const throttle = (frameInput.forward ? 1 : 0) - (frameInput.backward ? 1 : 0) - (frameInput.analogY || 0);
     const steerIn = (frameInput.left ? 1 : 0) - (frameInput.right ? 1 : 0) - (frameInput.analogX || 0);
-    const boosting = Boolean(frameInput.sprint && throttle > 0.05);
+    const drifting = Boolean(Math.abs(steerIn) > 0.35 && Math.abs(v.speed) > 9 && (frameInput.drift || frameInput.sprint));
+    if (drifting) {
+      this.driftCharge = Math.min(2.0, this.driftCharge + dt * (1.0 + 0.25 * (this.tuning.driftLevel - 1)));
+    } else if (this.driftCharge > 0.55) {
+      this.driftBoostTimer = 1.6 + 0.3 * (this.tuning.nitroLevel - 1);
+      this.driftCharge = 0;
+      this.musicPlayer?.playSfx('checkpoint');
+      this.ui?.showToast('🔥 DRIFT TURBO BOOST!', 1100);
+    } else {
+      this.driftCharge = 0;
+    }
+    if (this.driftBoostTimer > 0) this.driftBoostTimer = Math.max(0, this.driftBoostTimer - dt);
 
-    const maxSpeed = boosting ? 32 : 21;
-    const accelRate = boosting ? 28 : 17;
+    const boosting = Boolean((frameInput.sprint || this.driftBoostTimer > 0) && throttle > 0.05);
+    const engMult = 1 + (this.tuning.engineLevel - 1) * 0.14;
+    const nitroMult = 1 + (this.tuning.nitroLevel - 1) * 0.12;
+    const maxSpeed = (boosting ? 32 * nitroMult : 21) * engMult;
+    const accelRate = (boosting ? 28 * nitroMult : 17) * engMult;
     const reverseMax = 10.5;
 
     if (Math.abs(throttle) > 0.08) {
@@ -357,7 +378,8 @@ export class VehicleController {
 
     if (Math.abs(v.speed) > 0.15) {
       const turnDir = v.speed >= 0 ? 1 : -1;
-      const turnSpeed = Math.min(1, Math.abs(v.speed) / 4.2) * 2.4;
+      const driftGrip = drifting ? 1.32 : 1.0;
+      const turnSpeed = Math.min(1, Math.abs(v.speed) / 4.2) * 2.4 * driftGrip;
       v.rotY += v.steerAngle * turnDir * turnSpeed * dt;
     }
 
@@ -471,7 +493,8 @@ export class VehicleController {
 
     if (this.speedEl) {
       const mph = Math.round(Math.abs(v.speed) * 2.8);
-      this.speedEl.textContent = `${mph} MPH${boosting ? ' 🔥 NITRO' : ''}`;
+      const driftTag = drifting ? ` 💨 DRIFT ${Math.round(this.driftCharge * 50)}%` : '';
+      this.speedEl.textContent = `${mph} MPH${boosting ? ' 🔥 NITRO' : ''}${driftTag}`;
     }
   }
 }

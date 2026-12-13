@@ -49,9 +49,10 @@
     <!-- Top-right: Decluttered Bar -->
     <div class="hud-top-right">
       <div class="compact-nav-bar">
-        <button id="open-hub-btn" class="nav-pill-btn accent" type="button">&#127968; Hub</button>
         <button id="toggle-houses-btn" class="nav-pill-btn" type="button">&#127757; Places</button>
         <button id="toggle-customizer-btn" class="nav-pill-btn" type="button">&#129489; Avatar</button>
+        <button id="open-pets-btn" class="nav-pill-btn accent" type="button">&#128062; Pets &amp; Eggs</button>
+        <button id="open-community-btn" class="nav-pill-btn" type="button">&#128717; Modes &amp; Social</button>
         <button id="toggle-bag-btn" class="nav-pill-btn" type="button">&#127890; Bag</button>
         <button id="toggle-play-btn" class="nav-pill-btn" type="button">&#127918; Play</button>
         <button id="fly-toggle-btn" class="nav-pill-btn" type="button">&#129725; Fly</button>
@@ -106,149 +107,6 @@
       <button id="vehicle-horn-btn" class="chip-btn" type="button">&#128227; Horn (H)</button>
       <button id="vehicle-lights-btn" class="chip-btn" type="button">&#128161; Lights (L)</button>
       <button id="vehicle-exit-btn" class="chip-btn danger" type="button">Exit (E)</button>
-    </div>
-
-    <!-- Global Incoming / Active Friend Voice Call Bar -->
-    <div id="friend-call-banner" class="obby-hud hidden" style="top:72px;z-index:55;gap:10px;padding:8px 14px;">
-      <span id="friend-call-status" style="font-weight:700;">&#128222; Call</span>
-      <button id="friend-call-answer-btn" class="chip-btn active hidden" type="button">&#128222; Answer</button>
-      <button id="friend-call-mute-btn" class="chip-btn hidden" type="button">&#127908; Mute</button>
-      <button id="friend-call-hangup-btn" class="chip-btn danger" type="button">&#128245; End</button>
-    </div>
-    <audio id="friend-call-audio" autoplay playsinline></audio>
-
-    <!-- ROBLOX-STYLE LAUNCH HUB OVERLAY -->
-    <div id="roblox-hub-overlay" class="roblox-hub-overlay hidden">
-      <div class="hub-shell">
-        <header class="hub-header">
-          <div class="hub-brand">
-            <span class="hub-logo-badge">&#127757;</span>
-            <div>
-              <div class="hub-brand-title">CozyVerse Hub</div>
-              <div class="hub-brand-sub">44+ Worlds &bull; Racetrack &bull; 21 Obbies &bull; Friends &amp; Voice Calls</div>
-            </div>
-          </div>
-          <input id="hub-search-input" class="name-input hub-search" type="search" placeholder="Search places, speedway, obbies, friends..." autocomplete="off" />
-          <div class="hub-header-actions">
-            <span id="hub-stars-badge" class="chip-btn">&#11088; 0</span>
-            <button id="hub-account-btn" class="chip-btn active" type="button"><span id="hub-player-badge">&#128100; Player</span></button>
-            <button id="hub-resume-btn" class="pastel-pill-btn" type="button">Enter World &rarr;</button>
-          </div>
-        </header>
-
-        <div class="hub-body">
-          <aside class="hub-sidebar">
-            <button class="hub-nav-btn active" data-htab="discover" type="button">&#127968; Home &amp; Places</button>
-            <button class="hub-nav-btn" data-htab="obbies" type="button">&#127939; Obbies (21)</button>
-            <button class="hub-nav-btn" data-htab="avatar" type="button">&#129489; Avatar Shop</button>
-            <button class="hub-nav-btn" data-htab="create" type="button">&#127959; Create &amp; Upload</button>
-            <button class="hub-nav-btn" data-htab="friends" type="button">&#128101; Friends, Chats &amp; Calls</button>
-          </aside>
-
-          <main class="hub-main">
-            <!-- HOME / DISCOVER -->
-            <div class="hub-pane" data-hpane="discover">
-              <div class="hub-hero-row">
-                <div class="hub-hero-card" style="background:linear-gradient(135deg,#5690e3,#ff427b);">
-                  <div class="hub-hero-tag">&#127937; NEW MAP</div>
-                  <h3>Sunset Grand Speedway</h3>
-                  <p>Full asphalt racing circuit with grandstands, boost strips &amp; 6 drivable GT race cars!</p>
-                  <button class="pastel-pill-btn" data-quick-play="sunset_speedway" type="button">&#9654;&#65039; Race Now</button>
-                </div>
-                <div class="hub-hero-card" style="background:linear-gradient(135deg,#6aa8ee,#ff70b3);">
-                  <div class="hub-hero-tag">&#127969; RP &amp; HOUSES</div>
-                  <h3>Maplecrest Neighborhood</h3>
-                  <p>30 walk-in houses, drivable street cars, pet shop, grocery store &amp; town jobs!</p>
-                  <button class="pastel-pill-btn" data-quick-play="neighborhood" type="button">&#9654;&#65039; Play Suburb</button>
-                </div>
-                <div class="hub-hero-card" style="background:linear-gradient(135deg,#7cb5ff,#b86bff);">
-                  <div class="hub-hero-tag">&#127939; 21 COURSES</div>
-                  <h3>Obby Obstacle Park</h3>
-                  <p>Play Sky Obby + 20 new themed obbies from Candy Cloud Escape to Zero-G Asteroid Jump!</p>
-                  <button class="pastel-pill-btn" data-quick-play="obby_candy" type="button">&#9654;&#65039; Jump In</button>
-                </div>
-              </div>
-              <div id="hub-category-chips" class="chip-row" style="margin:12px 0;"></div>
-              <div id="hub-games-grid" class="hub-games-grid"></div>
-            </div>
-
-            <!-- 21 OBBIES -->
-            <div class="hub-pane hidden" data-hpane="obbies">
-              <h2 class="hub-section-title">&#127939; All 21 Obstacle Courses (Obbies)</h2>
-              <p class="tiny-note" style="margin-bottom:12px;">Reach all 6 checkpoints &amp; finish crown in each obby to earn +10 &#11088;!</p>
-              <div id="hub-obbies-grid" class="hub-games-grid"></div>
-            </div>
-
-            <!-- AVATAR WORKSHOP -->
-            <div class="hub-pane hidden" data-hpane="avatar">
-              <div class="hub-avatar-card">
-                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
-                  <div>
-                    <h2 class="hub-section-title" style="margin:0;">&#129489; Hub Avatar Customizer</h2>
-                    <div id="hub-avatar-summary" class="tiny-note">Customize skin, hair, accessories or upload a 10 MB 3D .OBJ!</div>
-                  </div>
-                  <div class="chip-row">
-                    <button id="hub-upload-obj-btn" class="chip-btn" type="button">&#128193; Upload .OBJ (10MB)</button>
-                    <button id="hub-open-full-avatar-btn" class="pastel-pill-btn" type="button">Open Full 3D Avatar Sidebar &rarr;</button>
-                  </div>
-                </div>
-                <div style="display:flex;gap:8px;margin-bottom:12px;">
-                  <input id="hub-avatar-name" class="name-input" type="text" maxlength="16" placeholder="Display Name..." style="max-width:240px;" />
-                  <button id="hub-avatar-name-btn" class="chip-btn active" type="button">Save Name</button>
-                </div>
-                <div class="custom-section"><h3>Skin Tone</h3><div id="hub-skin-swatches" class="swatch-row"></div></div>
-                <div class="custom-section"><h3>Hair Style</h3><div id="hub-hair-chips" class="chip-row"></div></div>
-                <div class="custom-section"><h3>Accessories &amp; Wings</h3><div id="hub-acc-chips" class="chip-row"></div></div>
-              </div>
-            </div>
-
-            <!-- CREATE / UPLOAD PLACE -->
-            <div class="hub-pane hidden" data-hpane="create">
-              <h2 class="hub-section-title">&#127959; Build or Upload Your Own Place</h2>
-              <div class="hub-hero-row">
-                <div class="hub-hero-card" style="background:linear-gradient(135deg,#ff70b3,#9b72cf);">
-                  <h3>Upload Roblox Place (.rblx / .rbx)</h3>
-                  <p>Upload any `.rblx`, `.rbx`, `.rbxl`, or `.rbxlx` file (up to 1,000 MB) and play live with friends!</p>
-                  <button id="hub-upload-rblx-btn" class="pastel-pill-btn" type="button">&#127918; Choose .rblx File</button>
-                </div>
-                <div class="hub-hero-card" style="background:linear-gradient(135deg,#48b89f,#5690e3);">
-                  <h3>CozyVerse Studio Pro</h3>
-                  <p>Sculpt 3D terrain, spawn 41+ buildings/cars/pads, use Move/Rotate/Scale gizmos, and publish!</p>
-                  <button id="hub-open-studio-btn" class="pastel-pill-btn" type="button">&#128736;&#65039; Launch Studio Pro</button>
-                </div>
-              </div>
-            </div>
-
-            <!-- FRIENDS, CHATS & VOICE CALLS -->
-            <div class="hub-pane hidden" data-hpane="friends">
-              <div class="hub-friends-layout">
-                <div class="hub-friends-col">
-                  <h2 class="hub-section-title">&#128101; Friends &amp; Add Accounts</h2>
-                  <div style="display:flex;gap:6px;margin-bottom:8px;">
-                    <input id="hub-friend-add-input" class="name-input" type="text" placeholder="Exact @username to add..." style="flex:1;" />
-                    <button id="hub-friend-add-btn" class="chip-btn active" type="button">+ Add</button>
-                  </div>
-                  <input id="hub-friend-search-input" class="name-input" type="search" placeholder="Search registered accounts..." style="margin-bottom:8px;" />
-                  <div id="hub-account-search-results" class="chip-row" style="margin-bottom:8px;"></div>
-                  <div id="hub-friend-requests-list" class="servers-list" style="margin-bottom:10px;"></div>
-                  <div id="hub-friends-list" class="servers-list"></div>
-                </div>
-                <div class="hub-dm-col">
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                    <strong id="hub-dm-header">&#128172; Select a friend to Chat or Call</strong>
-                    <button id="hub-dm-call-btn" class="chip-btn active hidden" type="button">&#128222; Voice Call</button>
-                  </div>
-                  <div id="hub-dm-messages" class="hub-dm-messages"></div>
-                  <form id="hub-dm-form" class="chat-form" style="margin-top:8px;">
-                    <input id="hub-dm-input" type="text" maxlength="280" placeholder="Send direct message to friend..." autocomplete="off" />
-                    <button class="chat-send-btn" type="submit">Send</button>
-                  </form>
-                </div>
-              </div>
-            </div>
-          </main>
-        </div>
-      </div>
     </div>
 
     <!-- PLACES & APARTMENTS DRAWER -->
@@ -523,15 +381,16 @@
         <!-- PETS -->
         <div class="studio-pane hidden" data-pane="pets">
           <section class="custom-section">
+            <button id="open-pets-hub-sidebar-btn" class="pastel-pill-btn" style="width:100%;margin-bottom:10px;" type="button">&#129370; Open 648+ Pets, Star Eggs, Paint &amp; Trade</button>
             <h3>Pet Name</h3>
             <input id="pet-name-input" class="name-input" type="text" maxlength="16" placeholder="Pet name..." />
           </section>
           <section class="custom-section">
-            <h3>Species</h3>
+            <h3>Quick Species</h3>
             <div class="chip-row" id="pet-species-chips"></div>
           </section>
           <section class="custom-section">
-            <h3>Color</h3>
+            <h3>Quick Color</h3>
             <div class="swatch-row" id="pet-color-swatches"></div>
           </section>
         </div>
@@ -586,7 +445,7 @@
           <div class="privacy-row">
             <button id="join-obby-btn" class="pastel-pill-btn" type="button">&#129495; Play Sky Obby</button>
             <button id="toggle-minigames-btn" class="pastel-pill-btn secondary" type="button">&#127918; Minigames (23)</button>
-            <button id="open-features-hub-btn" class="pastel-pill-btn secondary" type="button">&#10024; 1,000 Features</button>
+            <button id="open-features-hub-btn" class="pastel-pill-btn secondary" type="button">&#10024; 41,000+ Features</button>
           </div>
         </section>
         <section class="custom-section">
@@ -656,26 +515,55 @@
       </div>
     </div>
 
-    <!-- 1,000 FEATURES HUB MODAL -->
+    <!-- 41,000+ FEATURES & ITEMS HUB MODAL -->
     <div id="features-modal" class="polaroid-modal hidden">
       <div class="minigames-frame">
         <div class="polaroid-header">
-          <span>&#10024; Features &amp; Powers Hub (1,000 Features)</span>
+          <span>&#10024; Items, Powers &amp; Features (41,000+)</span>
           <div style="display:flex;gap:6px;align-items:center;">
             <button id="features-dock-btn" class="chip-btn" type="button" title="Dock beside character">Dock Side</button>
             <button id="close-features-btn" class="icon-close-btn" type="button">&times;</button>
           </div>
         </div>
-        <input id="features-search-input" class="name-input" type="text" placeholder="Search 1,000 emotes, toys, weather, pets, titles, outfits..." autocomplete="off" />
+        <input id="features-search-input" class="name-input" type="text" placeholder="Search 41,000+ emotes, items, outfits, props, weather, powers..." autocomplete="off" />
         <div id="features-cat-chips" class="chip-row" style="max-height:76px;overflow-y:auto;"></div>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;font-weight:700;color:var(--ink-soft);">
-          <span id="features-count-label">1,000 Features</span>
+          <span id="features-count-label">41,000+ Items &amp; Features</span>
           <div style="display:flex;gap:6px;">
             <button id="features-prev-btn" class="chip-btn" type="button">&larr; Prev</button>
             <button id="features-next-btn" class="chip-btn" type="button">Next &rarr;</button>
           </div>
         </div>
         <div id="features-hub-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:6px;max-height:42vh;overflow-y:auto;"></div>
+      </div>
+    </div>
+
+    <!-- INCOMING PET TRADE BANNER -->
+    <div id="pet-trade-banner" class="obby-hud hidden" style="top:72px;z-index:55;gap:10px;padding:8px 14px;">
+      <span id="pet-trade-banner-text" style="font-weight:700;">&#129309; Pet Trade Offer!</span>
+      <button id="pet-trade-banner-open-btn" class="chip-btn active" type="button">View Trade</button>
+      <button id="pet-trade-banner-decline-btn" class="chip-btn danger" type="button">Decline</button>
+    </div>
+
+    <!-- 648+ PETS, EGGS, CUSTOMIZER & TRADING MODAL -->
+    <div id="pets-modal" class="polaroid-modal hidden">
+      <div class="minigames-frame" style="width:min(880px,95vw);max-width:95vw;">
+        <div class="polaroid-header">
+          <span>&#128062; CozyVerse Pets (648+ Unique Pets &bull; Star Eggs &bull; Customizer &bull; Trade)</span>
+          <button id="close-pets-btn" class="icon-close-btn" type="button">&times;</button>
+        </div>
+        <div id="pets-modal-body"></div>
+      </div>
+    </div>
+
+    <!-- COMMUNITY, MARKETPLACE, CAREER, RACING, ISLAND & COZYGRAM MODAL -->
+    <div id="community-modal" class="polaroid-modal hidden">
+      <div class="minigames-frame" style="width:min(920px,96vw);max-width:96vw;">
+        <div class="polaroid-header">
+          <span>&#127760; CozyVerse Worlds, Economy &amp; Community</span>
+          <button id="close-community-btn" class="icon-close-btn" type="button">&times;</button>
+        </div>
+        <div id="community-modal-body"></div>
       </div>
     </div>
 
@@ -690,6 +578,7 @@
         <div class="polaroid-caption">CozyVerse Memories &#9829;</div>
         <div class="polaroid-actions">
           <a id="download-polaroid-btn" class="pastel-pill-btn" download="cozyverse-photo.png">Save Photo</a>
+          <button id="post-cozygram-btn" class="chip-btn active" type="button">&#128248; Post to CozyGram</button>
         </div>
       </div>
     </div>
@@ -752,6 +641,14 @@
           <span style="font-family:Fredoka,sans-serif;font-weight:700;font-size:15px;color:#522a3e;">&#127959; Studio Pro</span>
           <input id="studio-place-name" class="name-input studio-name-input" type="text" maxlength="36" value="My Dream Place" placeholder="Place name..." />
           <select id="studio-sky-select" class="pastel-select studio-sky-select"></select>
+          <select id="studio-game-mode" class="pastel-select" style="padding:4px 8px;font-size:12px;" title="Minigame Genre Tag">
+            <option value="showcase">Mode: Showcase</option>
+            <option value="obby">Mode: Obby</option>
+            <option value="race">Mode: Race</option>
+            <option value="hide_seek">Mode: Hide &amp; Seek</option>
+            <option value="pvp">Mode: PvP Arena</option>
+          </select>
+          <button id="studio-coop-btn" class="chip-btn" type="button" title="Build Live with Friends">&#129309; Co-Op Build</button>
         </div>
 
         <div class="studio-tool-ribbon" id="studio-tool-ribbon">
@@ -854,6 +751,10 @@
                   <button class="chip-btn" data-tgen="island" type="button">&#127965;&#65039; Island</button>
                   <button class="chip-btn" data-tgen="valley" type="button">&#127956; Valley</button>
                   <button class="chip-btn" data-tgen="crater" type="button">&#127765; Crater</button>
+                  <button class="chip-btn" data-tgen="river" type="button">&#127754; Winding River</button>
+                  <button class="chip-btn" data-tgen="waterfall" type="button">&#128166; Waterfall Cliff</button>
+                  <button class="chip-btn" data-tgen="caves" type="button">&#128371;&#65039; Cavern Pit</button>
+                  <button class="chip-btn" data-tgen="biome_multi" type="button">&#127752; Multi-Biome</button>
                   <button class="chip-btn" data-tgen="flat" type="button">&#11036; Flat Base</button>
                 </div>
               </section>
@@ -881,6 +782,12 @@
                 </div>
               </section>
               <section class="custom-section">
+                <h3>Dynamic Day/Night &amp; Lighting</h3>
+                <div class="chip-row" style="margin-bottom:8px;">
+                  <button id="studio-daynight-toggle-btn" class="chip-btn" type="button">&#127749; Day/Night Cycle: Off</button>
+                </div>
+              </section>
+              <section class="custom-section">
                 <h3>Scene Actions</h3>
                 <div class="chip-row">
                   <button id="studio-reset-terrain-btn" class="chip-btn danger" type="button">Reset Terrain</button>
@@ -889,15 +796,33 @@
               </section>
             </div>
 
-            <!-- SAVED PLACES -->
+            <!-- SAVED PLACES, RBLX IMPORT, PREFABS, VERSIONS & ANALYTICS -->
             <div class="studio-dpane hidden" data-dpane="saved">
               <section class="custom-section">
-                <h3>My Saved Places</h3>
+                <h3>My Saved Places &amp; .RBLX Converter</h3>
                 <div class="chip-row" style="margin-bottom:8px;">
                   <button id="studio-new-place-btn" class="chip-btn active" type="button">+ New Blank Place</button>
                   <button id="studio-refresh-places-btn" class="chip-btn" type="button">&#128260; Refresh</button>
+                  <button id="studio-import-rblx-btn" class="chip-btn active" type="button">&#127918; Import .RBLX into Studio</button>
+                  <input id="studio-import-rblx-file" type="file" accept=".rblx,.rbx,.rbxl,.rbxlx,.rbxm,.rbxmx,.xml" class="hidden" />
                 </div>
                 <div id="studio-saved-places-list" class="servers-list"></div>
+              </section>
+              <section class="custom-section">
+                <h3>Prefab &amp; Asset Pack Sharing</h3>
+                <div style="display:flex;gap:6px;margin-bottom:6px;">
+                  <input id="studio-prefab-name" class="name-input" type="text" maxlength="32" placeholder="Pack name..." style="flex:1;" />
+                  <button id="studio-publish-prefab-btn" class="chip-btn active" type="button">Share Pack</button>
+                </div>
+                <div id="studio-prefabs-list" class="servers-list"></div>
+              </section>
+              <section class="custom-section">
+                <h3>Creator Revenue &amp; Analytics</h3>
+                <div id="studio-analytics-list" class="servers-list"></div>
+              </section>
+              <section class="custom-section">
+                <h3>Cloud Version History</h3>
+                <div id="studio-versions-list" class="servers-list"></div>
               </section>
             </div>
           </div>
@@ -987,7 +912,18 @@
                       <option value="hazard">Hazard Respawn</option>
                       <option value="checkpoint">Checkpoint</option>
                       <option value="drivable">Drivable Vehicle</option>
+                      <option value="trigger_zone">Trigger Zone (Logic Block)</option>
+                      <option value="switch">Interactive Switch [E]</option>
+                      <option value="door">Switchable Door (Opens on Trigger)</option>
+                      <option value="score_coin">Score Counter Orb (+10 Pts)</option>
+                      <option value="timer_goal">Timer Quest Goal</option>
+                      <option value="npc_quest">Custom NPC Quest Giver</option>
+                      <option value="boat">Custom Drivable Boat</option>
+                      <option value="plane">Custom Hover / Jet Plane</option>
                     </select>
+                  </label>
+                  <label class="slider-row" style="margin-top:4px;"><span>Channel ID</span>
+                    <input id="studio-obj-channel" class="name-input" type="text" maxlength="16" value="ch1" placeholder="ch1, doorA..." style="max-width:110px;padding:3px 7px;" />
                   </label>
                   <div class="chip-row" style="margin-top:6px;">
                     <label class="tiny-note" style="display:flex;align-items:center;gap:4px;"><input id="studio-obj-collide" type="checkbox" checked /> Collidable</label>

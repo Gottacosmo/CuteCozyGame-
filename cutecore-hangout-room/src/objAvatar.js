@@ -3,28 +3,13 @@ import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 
 export const PREMADE_OBJ_AVATARS = [
   {
-    id: 'avatar_cute',
-    name: 'Avatar Cute',
-    emoji: '🌸',
-    desc: 'Butterfly Hat, Plaid Fit & Sunflower',
-    objUrl: 'assets/avatars/Avatar%20cute.obj',
+    id: 'noob_classic',
+    name: 'Classic Noob',
+    emoji: '🟨',
+    desc: 'Classic Roblox Noob (Mapped Noob Texture)',
+    objUrl: 'assets/avatars/Noon.obj',
     flipFacing: false,
-  },
-  {
-    id: 'bacon_boy',
-    name: 'Bacon Boy',
-    emoji: '🥓',
-    desc: 'Classic Roblox Boy (Handle1 texture)',
-    objUrl: 'assets/avatars/Bacon%20boy.obj',
-    flipFacing: true,
-  },
-  {
-    id: 'bacon_girl',
-    name: 'Bacon Girl',
-    emoji: '🌰',
-    desc: 'Classic Roblox Girl (AcornHair texture)',
-    objUrl: 'assets/avatars/Bacon%20girl.obj',
-    flipFacing: true,
+    baseRotateY: Math.PI / 2,
   },
 ];
 
@@ -53,70 +38,15 @@ async function fetchObjTextCached(url) {
   return txt;
 }
 
-function makeMaterialForMesh(presetId, meshName, matName, customTexUrl) {
-  const mLow = `${meshName || ''} ${matName || ''}`.toLowerCase();
-
-  if (presetId === 'bacon_boy') {
-    const tex = getCachedTexture('assets/avatars/Handle1_diff.png');
+function makeMaterialForMesh(presetId, _meshName, _matName, customTexUrl) {
+  if (presetId === 'noob_classic') {
+    const tex = getCachedTexture('assets/avatars/Noob_diff.png');
     return new THREE.MeshStandardMaterial({
       map: tex,
       roughness: 0.48,
       metalness: 0.04,
       side: THREE.DoubleSide,
     });
-  }
-
-  if (presetId === 'bacon_girl') {
-    const tex = getCachedTexture('assets/avatars/AcornHair1_diff.png');
-    return new THREE.MeshStandardMaterial({
-      map: tex,
-      roughness: 0.48,
-      metalness: 0.04,
-      side: THREE.DoubleSide,
-    });
-  }
-
-  if (presetId === 'avatar_cute') {
-    if (mLow.includes('butterfly')) {
-      const tex = getCachedTexture('assets/avatars/ButterflyHat1_diff.png');
-      return new THREE.MeshStandardMaterial({
-        map: tex,
-        alphaTest: 0.28,
-        roughness: 0.45,
-        side: THREE.DoubleSide,
-      });
-    }
-    if (mLow.includes('xxjustclaraxx')) {
-      const tex = getCachedTexture('assets/avatars/Xxjustclaraxx1_diff.png');
-      return new THREE.MeshStandardMaterial({
-        map: tex,
-        roughness: 0.46,
-        metalness: 0.02,
-        side: THREE.DoubleSide,
-      });
-    }
-    if (mLow.includes('lowerarm')) {
-      return new THREE.MeshStandardMaterial({ color: '#c78f6c', roughness: 0.48, side: THREE.DoubleSide });
-    }
-    if (mLow.includes('handle')) {
-      return new THREE.MeshStandardMaterial({ color: '#5c3b28', roughness: 0.56, side: THREE.DoubleSide });
-    }
-    if (mLow.includes('sunflower')) {
-      return new THREE.MeshStandardMaterial({
-        color: '#f2bd38',
-        emissive: '#3d2800',
-        emissiveIntensity: 0.14,
-        roughness: 0.5,
-        side: THREE.DoubleSide,
-      });
-    }
-    if (mLow.includes('tounge')) {
-      return new THREE.MeshStandardMaterial({ color: '#ff709b', roughness: 0.4, side: THREE.DoubleSide });
-    }
-    if (mLow.includes('nose') || mLow.includes('displayeyes')) {
-      return new THREE.MeshStandardMaterial({ color: '#1e1824', roughness: 0.3, side: THREE.DoubleSide });
-    }
-    return new THREE.MeshStandardMaterial({ color: '#f5ece3', roughness: 0.6, side: THREE.DoubleSide });
   }
 
   // Custom uploaded .OBJ
@@ -197,29 +127,11 @@ function classifyMeshPart(presetId, meshName, box, targetH) {
   const topY = box.max.y / targetH;
   const name = meshName || '';
 
-  if (presetId === 'bacon_boy') {
-    if (name === 'BaconHairBoy6' || name === 'Handle1') return 'head';
-    if (name === 'BaconHairBoy1') return 'torso';
-    if (name === 'BaconHairBoy3' || name === 'BaconHairBoy5') return cx < 0 ? 'leftArm' : 'rightArm';
-    if (name === 'BaconHairBoy2' || name === 'BaconHairBoy4') return cx < 0 ? 'leftLeg' : 'rightLeg';
-  }
-
-  if (presetId === 'bacon_girl') {
-    if (name === 'AcornHair6' || name === 'Handle1') return 'head';
-    if (name === 'AcornHair1') return 'torso';
-    if (name === 'AcornHair3' || name === 'AcornHair5') return cx < 0 ? 'leftArm' : 'rightArm';
-    if (name === 'AcornHair2' || name === 'AcornHair4') return cx < 0 ? 'leftLeg' : 'rightLeg';
-  }
-
-  if (presetId === 'avatar_cute') {
-    if (name === 'Xxjustclaraxx3' || name === 'ButterflyHat1' || name === 'Butterfly1') return 'head';
-    if (name === 'Xxjustclaraxx12' || name === 'Rightlowerarm1' || name === 'Xxjustclaraxx6') return 'leftArm';
-    if (name === 'Xxjustclaraxx13' || name === 'Leftlowerarm1' || name === 'Xxjustclaraxx7' || name === 'LowPolySunflower1') {
-      return 'rightArm';
-    }
-    if (name === 'Xxjustclaraxx1' || name === 'Xxjustclaraxx2' || name === 'Xxjustclaraxx5') return 'leftLeg';
-    if (name === 'Xxjustclaraxx8' || name === 'Xxjustclaraxx9' || name === 'Xxjustclaraxx10') return 'rightLeg';
-    return 'torso';
+  if (presetId === 'noob_classic') {
+    if (name === 'Noob6') return 'head';
+    if (name === 'Noob1') return 'torso';
+    if (name === 'Noob3' || name === 'Noob5') return cx < 0 ? 'leftArm' : 'rightArm';
+    if (name === 'Noob2' || name === 'Noob4') return cx < 0 ? 'leftLeg' : 'rightLeg';
   }
 
   // Generic spatial classification for custom multi-mesh uploaded .OBJ models
@@ -233,7 +145,7 @@ function classifyMeshPart(presetId, meshName, box, targetH) {
   return 'torso';
 }
 
-function buildPivotedRigFromParsedObj(parsedGroup, { presetId, customTexUrl, flipFacing, targetH }) {
+function buildPivotedRigFromParsedObj(parsedGroup, { presetId, customTexUrl, baseRotateY, flipFacing, targetH }) {
   const totalBox = new THREE.Box3().setFromObject(parsedGroup);
   const rawSize = new THREE.Vector3();
   const rawCenter = new THREE.Vector3();
@@ -242,13 +154,14 @@ function buildPivotedRigFromParsedObj(parsedGroup, { presetId, customTexUrl, fli
 
   const scale = targetH / Math.max(0.05, rawSize.y);
   const items = [];
+  const totalYaw = (baseRotateY || 0) + (flipFacing ? Math.PI : 0);
 
   parsedGroup.traverse((child) => {
     if (!child.isMesh || !child.geometry) return;
     const geo = child.geometry.clone();
     geo.translate(-rawCenter.x, -totalBox.min.y, -rawCenter.z);
     geo.scale(scale, scale, scale);
-    if (flipFacing) geo.rotateY(Math.PI);
+    if (totalYaw) geo.rotateY(totalYaw);
     if (!geo.attributes.normal) geo.computeVertexNormals();
     geo.computeBoundingBox();
 
@@ -273,7 +186,7 @@ function buildPivotedRigFromParsedObj(parsedGroup, { presetId, customTexUrl, fli
     }
   }
 
-  const unionBox = (list, fallbackPt) => {
+  const unionBox = (list) => {
     if (!list || list.length === 0) return null;
     const b = new THREE.Box3();
     list.forEach((it) => b.union(it.box));
@@ -369,11 +282,13 @@ export async function loadObjAvatarRig({
       : premade
       ? premade.flipFacing
       : false;
+  const baseRotateY = premade ? (premade.baseRotateY || 0) : 0;
   const targetH = 1.85 * THREE.MathUtils.clamp(heightScale || 1.0, 0.72, 1.35);
 
   return buildPivotedRigFromParsedObj(parsed, {
     presetId: premade ? premade.id : 'custom_obj',
-    customTexUrl: customObjTexUrl,
+    customTexUrl: customTexUrl,
+    baseRotateY,
     flipFacing,
     targetH,
   });

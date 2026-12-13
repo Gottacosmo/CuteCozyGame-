@@ -13,6 +13,7 @@ import {
   downloadPlaceJson,
   exportPlaceAsObj,
 } from './placeDesigner.js';
+import { parseRobloxUpload } from './robloxImporter.js';
 
 const STUDIO_PAINT_SWATCHES = [
   { label: 'Meadow Green', color: '#8cd98e' },
@@ -42,12 +43,15 @@ export function setupPlaceStudio({
   onPlayCustomPlace,
   onExitStudio,
   accountClient,
+  multiplayer = null,
   showToast,
   openAccountModal,
 }) {
   const studioPageEl = document.getElementById('place-designer-page');
   const placeNameInput = document.getElementById('studio-place-name');
   const skySelect = document.getElementById('studio-sky-select');
+  const gameModeSelect = document.getElementById('studio-game-mode');
+  const coopBtn = document.getElementById('studio-coop-btn');
   const publishBtn = document.getElementById('studio-publish-btn');
   const snapSelect = document.getElementById('studio-snap-select');
   const gridToggleBtn = document.getElementById('studio-grid-toggle-btn');
@@ -83,10 +87,13 @@ export function setupPlaceStudio({
   const selObjRough = document.getElementById('studio-obj-rough');
   const selObjMetal = document.getElementById('studio-obj-metal');
   const selObjBehavior = document.getElementById('studio-obj-behavior');
+  const selObjChannel = document.getElementById('studio-obj-channel');
   const selObjCollide = document.getElementById('studio-obj-collide');
   const selObjShadow = document.getElementById('studio-obj-shadow');
   const explorerListEl = document.getElementById('studio-explorer-list');
   const objCountBadgeEl = document.getElementById('studio-obj-count');
+
+  let coopSessionId = null;
 
   let studioOpen = false;
   let activeTool = 'place'; // 'select' | 'translate' | 'rotate' | 'scale' | 'place' | 'sculpt'
@@ -501,6 +508,7 @@ export function setupPlaceStudio({
     if (selObjRough) selObjRough.value = obj.roughness ?? 0.45;
     if (selObjMetal) selObjMetal.value = obj.metalness ?? 0.05;
     if (selObjBehavior) selObjBehavior.value = obj.behavior || 'auto';
+    if (selObjChannel) selObjChannel.value = obj.channel || 'ch1';
     if (selObjCollide) selObjCollide.checked = obj.collidable !== false;
     if (selObjShadow) selObjShadow.checked = obj.castShadow !== false;
   }
@@ -588,7 +596,7 @@ export function setupPlaceStudio({
     const meta = DESIGNER_PROPS.find((p) => p.id === activePropKind);
     const uid = `obj_${Date.now().toString(36)}_${Math.floor(Math.random() * 999)}`;
 
-    draftSpec.objects.push({
+    const newObj = {
       uid,
       name: meta ? meta.label.replace(/^[^\s]+\s/, '') : 'Custom Model',
       kind: activePropKind,
@@ -606,11 +614,15 @@ export function setupPlaceStudio({
       color: meta ? meta.defaultColor : null,
       material: meta?.defaultMat || 'plastic',
       behavior: meta?.defaultBehavior || 'static',
+      channel: 'ch1',
       collidable: true,
       castShadow: true,
       opacity: 1,
-    });
-
+    };
+    draftSpec.objects.push(newObj);
+    if (coopSessionId && multiplayer) {
+      multiplayer.sendStudioCoopSync(coopSessionId, 'add', { obj: newObj });
+    }
     rd.rebuildObjects?.();
     selectObject(uid);
   }
@@ -868,7 +880,24 @@ export function setupPlaceStudio({
   selObjRough?.addEventListener('input', () => mutateSelected((o) => { o.roughness = Number(selObjRough.value); }, false));
   selObjMetal?.addEventListener('input', () => mutateSelected((o) => { o.metalness = Number(selObjMetal.value); }, false));
   selObjBehavior?.addEventListener('change', () => mutateSelected((o) => { o.behavior = selObjBehavior.value; }));
+  selObjChannel?.addEventListener('change', () => mutateSelected((o) => { o.channel = selObjChannel.value.trim() || 'ch1'; }));
   selObjCollide?.addEventListener('change', () => mutateSelected((o) => { o.collidable = selObjCollide.checked; }));
+  gameModeSelect?.addEventListener('change', () => { draftSpec.gameMode = gameModeSelect.value; });
+  coopBtn?.addEventListener('click', () => {
+    if (coopSessionId) {
+      coopSessionId = null;
+      coopBtn.classList.remove('active');
+      coopBtn.textContent = '🤝 Co-Op Build';
+      showToast('Left Studio Co-Op session.');
+      return;
+    }
+    const code = (draftSpec.id || 'cozy_coop_canvas').slice(0, 24);
+    coopSessionId = code;
+    coopBtn.classList.add('active');
+    coopBtn.textContent = `🤝 Live (${code})`;
+    multiplayer?.sendStudioCoopSync(coopSessionId, 'join', { name: draftSpec.name });
+    showToast(`🤝 Co-Op Studio active on "${code}"! Friends in Studio can build live with you!`, 3600);
+  });
   selObjShadow?.addEventListener('change', () => mutateSelected((o) => { o.castShadow = selObjShadow.checked; }));
 
   document.getElementById('studio-obj-dup-btn')?.addEventListener('click', duplicateSelected);
@@ -907,6 +936,57 @@ export function setupPlaceStudio({
   // Saved Places List & File Export / Play / Exit
   async function refreshSavedPlacesList() {
     const listEl = document.getElementById('studio-saved-places-list');
+    const prefEl = document.getElementById('studio-prefabs-list');
+    const anaEl = document.getElementById('studio-analytics-list');
+    const verEl = document.getElementById('studio-versions-list');
+    if (prefEl) {
+      fetch('/api/prefabs/list').then((r) => r.json()).then((d) => {
+        prefEl.innerHTML = '';
+        (d.prefabs || []).slice(0, 8).forEach((pf) => {
+          const row = document.createElement('div');
+          row.className = 'server-card';
+          row.innerHTML = `<div><div class="server-card-name">📦 ${pf.title}</div><div class="server-card-meta">by ${pf.authorDisplay} (${pf.objects?.length || 0} parts)</div></div>`;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'chip-btn active';
+          btn.textContent = '+ Stamp';
+          btn.addEventListener('click', () => {
+            pushUndo();
+            (pf.objects || []).forEach((o) => {
+              draftSpec.objects.push({ ...o, uid: `pf_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}` });
+            });
+            getRoomData()?.rebuildObjects?.();
+            renderExplorerList();
+            showToast(`Stamped prefab "${pf.title}"!`);
+          });
+          row.appendChild(btn);
+          prefEl.appendChild(row);
+        });
+      }).catch(() => {});
+    }
+    if (anaEl && accountClient.isSignedIn()) {
+      fetch(`/api/places/analytics?token=${encodeURIComponent(accountClient.token || '')}`).then((r) => r.json()).then((d) => {
+        anaEl.innerHTML = (d.analytics || []).length
+          ? d.analytics.map((a) => `<div class="tiny-note">📊 <b>${a.name}</b>: ${a.plays} plays • ${a.likes} likes • +${a.starsEarned} ⭐</div>`).join('')
+          : '<div class="tiny-note">Publish a place to track plays & Star earnings!</div>';
+      }).catch(() => {});
+    }
+    if (verEl && draftSpec.id) {
+      fetch(`/api/places/versions?placeId=${encodeURIComponent(draftSpec.id)}`).then((r) => r.json()).then((d) => {
+        verEl.innerHTML = '';
+        (d.versions || []).slice(0, 5).forEach((v) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'chip-btn';
+          b.textContent = `↺ Restore Backup #${v.versionId} (${new Date(v.createdAt * 1000).toLocaleTimeString()})`;
+          b.addEventListener('click', async () => {
+            const res = await fetch(`/api/places/restore_version?versionId=${v.versionId}`).then((r) => r.json());
+            if (res.place) { open(res.place); showToast(`Restored Cloud Backup #${v.versionId}!`); }
+          });
+          verEl.appendChild(b);
+        });
+      }).catch(() => {});
+    }
     if (!listEl) return;
     if (!accountClient.isSignedIn()) {
       listEl.innerHTML = '<div class="tiny-note">Sign in via the Account button to save and load places on the server!</div>';
@@ -1033,6 +1113,60 @@ export function setupPlaceStudio({
     showToast('Created fresh blank canvas!');
   });
   document.getElementById('studio-refresh-places-btn')?.addEventListener('click', refreshSavedPlacesList);
+
+  const dayNightBtn = document.getElementById('studio-daynight-toggle-btn');
+  dayNightBtn?.addEventListener('click', () => {
+    draftSpec.dayNightCycle = !draftSpec.dayNightCycle;
+    dayNightBtn.classList.toggle('active', draftSpec.dayNightCycle);
+    dayNightBtn.textContent = draftSpec.dayNightCycle ? '🌅 Day/Night Cycle: On' : '🌅 Day/Night Cycle: Off';
+    showToast(draftSpec.dayNightCycle ? 'Dynamic Day/Night cycle enabled!' : 'Static sky restored.');
+  });
+
+  document.getElementById('studio-publish-prefab-btn')?.addEventListener('click', async () => {
+    const title = document.getElementById('studio-prefab-name')?.value.trim() || `${draftSpec.name} Pack`;
+    if (!draftSpec.objects.length) { showToast('Place at least 1 object to share a Prefab Pack!'); return; }
+    await fetch('/api/prefabs/publish', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: accountClient.token, title, objects: draftSpec.objects.slice(0, 50) }),
+    });
+    showToast(`📦 Published Prefab Pack "${title}"!`);
+    refreshSavedPlacesList();
+  });
+
+  const studioRblxIn = document.getElementById('studio-import-rblx-file');
+  document.getElementById('studio-import-rblx-btn')?.addEventListener('click', () => studioRblxIn?.click());
+  studioRblxIn?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    studioRblxIn.value = '';
+    if (!file) return;
+    try {
+      const spec = await parseRobloxUpload(file);
+      const converted = (spec.parts || []).slice(0, 300).map((pt, i) => ({
+        uid: `rblx_${i}_${Math.random().toString(36).slice(2, 6)}`,
+        name: pt.name || `Part_${i + 1}`,
+        kind: pt.shape === 'ball' ? 'gem_crystal' : 'arch_block',
+        x: THREE.MathUtils.clamp(pt.pos?.[0] || 0, -56, 56),
+        yOffset: Math.max(0, pt.pos?.[1] || 0),
+        z: THREE.MathUtils.clamp(pt.pos?.[2] || 0, -56, 56),
+        rotX: pt.rot?.[0] || 0,
+        rotY: pt.rot?.[1] || 0,
+        rotZ: pt.rot?.[2] || 0,
+        scaleX: Math.max(0.2, (pt.size?.[0] || 2) / 3),
+        scaleY: Math.max(0.2, (pt.size?.[1] || 2) / 3),
+        scaleZ: Math.max(0.2, (pt.size?.[2] || 2) / 3),
+        color: pt.color || '#ff9ecb',
+        material: 'plastic',
+        behavior: pt.isSpawn ? 'checkpoint' : 'platform',
+        collidable: pt.canCollide !== false,
+        castShadow: true,
+      }));
+      draftSpec.name = spec.name || 'Imported Roblox Place';
+      draftSpec.objects = converted;
+      open(draftSpec);
+      showToast(`🎮 Converted ${converted.length} .RBLX parts directly into Studio Pro Explorer!`, 3800);
+    } catch (err) { showToast(err.message || 'Could not import .rblx into Studio.'); }
+  });
 
   document.getElementById('studio-play-btn')?.addEventListener('click', () => {
     closeVisualOnly();
@@ -1339,10 +1473,28 @@ export function setupPlaceStudio({
     };
   }
 
+  function handleCoopSync(msg) {
+    if (!coopSessionId || msg.coopId !== coopSessionId) return;
+    if (msg.op === 'join') {
+      showToast(`🤝 ${msg.fromName || 'Friend'} joined Studio Co-Op!`);
+    } else if (msg.op === 'add' && msg.payload?.obj) {
+      if (!draftSpec.objects.some((o) => o.uid === msg.payload.obj.uid)) {
+        draftSpec.objects.push(msg.payload.obj);
+        getRoomData()?.rebuildObjects?.();
+        renderExplorerList();
+      }
+    } else if (msg.op === 'delete' && msg.payload?.uid) {
+      draftSpec.objects = draftSpec.objects.filter((o) => o.uid !== msg.payload.uid);
+      getRoomData()?.rebuildObjects?.();
+      renderExplorerList();
+    }
+  }
+
   return {
     open,
     update,
     isOpen: () => studioOpen,
     refreshSavedPlacesList,
+    handleCoopSync,
   };
 }

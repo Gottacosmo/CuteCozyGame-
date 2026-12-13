@@ -18,6 +18,19 @@ export class MultiplayerClient {
     onJoinError,
     chatFilterFn,
     getAuthToken,
+    onPetTradeOffer,
+    onPetTradeAccept,
+    onPetTradeDecline,
+    onConcertFx,
+    onStreetDoorbell,
+    onStudioCoopSync,
+    onClubhouseSync,
+    onShopsUpdated,
+    onStarsEarned,
+    onRadioBroadcast,
+    onWorldBossUpdate,
+    onPartyWarp,
+    onHostKicked,
   }) {
     this.scene = scene;
     this.localAvatar = localAvatar;
@@ -34,6 +47,19 @@ export class MultiplayerClient {
     this.onJoinError = onJoinError;
     this.chatFilterFn = chatFilterFn || null;
     this.getAuthToken = getAuthToken || null;
+    this.onPetTradeOffer = onPetTradeOffer || null;
+    this.onPetTradeAccept = onPetTradeAccept || null;
+    this.onPetTradeDecline = onPetTradeDecline || null;
+    this.onConcertFx = onConcertFx || null;
+    this.onStreetDoorbell = onStreetDoorbell || null;
+    this.onStudioCoopSync = onStudioCoopSync || null;
+    this.onClubhouseSync = onClubhouseSync || null;
+    this.onShopsUpdated = onShopsUpdated || null;
+    this.onStarsEarned = onStarsEarned || null;
+    this.onRadioBroadcast = onRadioBroadcast || null;
+    this.onWorldBossUpdate = onWorldBossUpdate || null;
+    this.onPartyWarp = onPartyWarp || null;
+    this.onHostKicked = onHostKicked || null;
 
     this.ws = null;
     this.clientId = null;
@@ -379,6 +405,71 @@ export class MultiplayerClient {
         if (this.onFriendCallSignal) this.onFriendCallSignal(msg);
         break;
       }
+
+      case 'pet_trade_offer': {
+        if (this.onPetTradeOffer) this.onPetTradeOffer(msg);
+        break;
+      }
+
+      case 'pet_trade_accept': {
+        if (this.onPetTradeAccept) this.onPetTradeAccept(msg);
+        break;
+      }
+
+      case 'pet_trade_decline': {
+        if (this.onPetTradeDecline) this.onPetTradeDecline(msg);
+        break;
+      }
+
+      case 'concert_fx': {
+        if (this.onConcertFx) this.onConcertFx(msg);
+        break;
+      }
+
+      case 'street_doorbell': {
+        if (this.onStreetDoorbell) this.onStreetDoorbell(msg);
+        break;
+      }
+
+      case 'studio_coop_sync': {
+        if (this.onStudioCoopSync) this.onStudioCoopSync(msg);
+        break;
+      }
+
+      case 'clubhouse_sync': {
+        if (this.onClubhouseSync) this.onClubhouseSync(msg);
+        break;
+      }
+
+      case 'shops_updated': {
+        if (this.onShopsUpdated) this.onShopsUpdated(msg);
+        break;
+      }
+
+      case 'stars_earned': {
+        if (this.onStarsEarned) this.onStarsEarned(msg);
+        break;
+      }
+
+      case 'radio_broadcast': {
+        if (this.onRadioBroadcast) this.onRadioBroadcast(msg);
+        break;
+      }
+
+      case 'world_boss_update': {
+        if (this.onWorldBossUpdate) this.onWorldBossUpdate(msg);
+        break;
+      }
+
+      case 'party_warp': {
+        if (this.onPartyWarp) this.onPartyWarp(msg);
+        break;
+      }
+
+      case 'host_kicked': {
+        if (this.onHostKicked) this.onHostKicked(msg);
+        break;
+      }
     }
   }
 
@@ -392,6 +483,62 @@ export class MultiplayerClient {
 
   sendFriendCallSignal(targetUsername, signal) {
     this._send({ type: 'friend_call_signal', targetUsername, signal });
+  }
+
+  getOnlineTradePeers() {
+    const peers = [];
+    for (const [id, entry] of this.remotePlayers.entries()) {
+      peers.push({
+        id,
+        name: entry.data?.name || entry.avatar?.displayName || `Player-${id.slice(0, 4)}`,
+        petName: entry.data?.pet?.name || 'Pet',
+      });
+    }
+    return peers;
+  }
+
+  sendPetTradeOffer(targetId, offeredPet, tradeId) {
+    this._send({ type: 'pet_trade_offer', targetId, offeredPet, tradeId });
+  }
+
+  sendPetTradeAccept(targetId, offeredPet, counterPet, tradeId) {
+    this._send({ type: 'pet_trade_accept', targetId, offeredPet, counterPet, tradeId });
+  }
+
+  sendPetTradeDecline(targetId, tradeId) {
+    this._send({ type: 'pet_trade_decline', targetId, tradeId });
+  }
+
+  sendConcertFx(fxKind, value) {
+    this._send({ type: 'concert_fx', fxKind, value });
+  }
+
+  sendStreetDoorbell(lotNum, ownerName) {
+    this._send({ type: 'street_doorbell', lotNum, ownerName });
+  }
+
+  sendStudioCoopSync(coopId, op, payload) {
+    this._send({ type: 'studio_coop_sync', coopId, op, payload });
+  }
+
+  sendRaceFinishAnnounce(lapSec) {
+    this._send({ type: 'race_finish_announce', lapSec });
+  }
+
+  sendRadioBroadcast(trackIdx, trackTitle) {
+    this._send({ type: 'radio_broadcast', trackIdx, trackTitle });
+  }
+
+  sendWorldBossHit(damage = 12) {
+    this._send({ type: 'world_boss_hit', damage });
+  }
+
+  sendPartyWarp(partyCode, roomId) {
+    this._send({ type: 'party_warp', partyCode, roomId });
+  }
+
+  sendHostKickPlayer(targetId) {
+    this._send({ type: 'host_kick_player', targetId });
   }
 
   joinServer(serverId) {

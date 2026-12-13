@@ -124,6 +124,20 @@ export function generateTerrainPreset(preset = 'hills', placeSpec = null) {
         const ring = Math.exp(-Math.pow((dist - 0.52) / 0.16, 2)) * 5.2;
         const basin = dist < 0.36 ? -1.4 * (1 - dist / 0.36) : 0;
         h = ring + basin + Math.sin(nx * 8) * Math.cos(nz * 8) * 0.25;
+      } else if (preset === 'river') {
+        const riverCurve = Math.sin(nz * 3.0) * 0.25;
+        const riverDist = Math.abs(nx - riverCurve);
+        h = riverDist < 0.16 ? -2.2 : (riverDist - 0.16) * 4.5 + Math.cos(nz * 4) * 0.6;
+      } else if (preset === 'waterfall') {
+        const cliff = nz < -0.1 ? 7.2 + Math.sin(nx * 4) * 1.1 : -1.5 + Math.cos(nx * 3) * 0.5;
+        const chute = Math.abs(nx) < 0.18 && nz < -0.1 ? -2.4 : 0;
+        h = cliff + chute;
+      } else if (preset === 'caves') {
+        const ridge = Math.sin(nx * 4.5) * Math.cos(nz * 4.5) * 4.2 + 2.5;
+        const sink = dist < 0.28 ? -4.2 * (1 - dist / 0.28) : 0;
+        h = ridge + sink;
+      } else if (preset === 'biome_multi') {
+        h = (nx * 4.2) + Math.sin(nz * 4) * 2.1 + Math.cos(nx * 6) * 0.8;
       } else {
         // flat
         h = 0;
@@ -864,9 +878,14 @@ export function buildCustomPlace(scene, rawSpec) {
   selRing.visible = false;
   group.add(selRing);
 
+  const channelDoorRefs = new Map();
+  let studioScoreCount = 0;
+  let studioChallengeStartMs = null;
+
   function rebuildObjects() {
     while (objectsGroup.children.length > 0) objectsGroup.remove(objectsGroup.children[0]);
     objectMeshMap.clear();
+    channelDoorRefs.clear();
     seats.length = 0;
     colliders.length = 0;
     boxColliders.length = 0;
@@ -909,7 +928,7 @@ export function buildCustomPlace(scene, rawSpec) {
       }
 
       if (built.boxHalf && objSpec.collidable !== false) {
-        boxColliders.push({
+        const boxEntry = {
           x: objSpec.x,
           z: objSpec.z,
           hw: built.boxHalf.hw,
@@ -917,7 +936,13 @@ export function buildCustomPlace(scene, rawSpec) {
           rotY: Number(objSpec.rotY) || 0,
           bottomY: y,
           topY: y + built.boxHalf.h,
-        });
+        };
+        boxColliders.push(boxEntry);
+        if (built.behavior === 'door') {
+          const ch = String(objSpec.channel || 'ch1');
+          if (!channelDoorRefs.has(ch)) channelDoorRefs.set(ch, []);
+          channelDoorRefs.get(ch).push({ mesh: built.mesh, baseY: y, boxEntry, opened: false });
+        }
         if (built.behavior === 'platform' || built.behavior === 'boost' || built.behavior === 'hazard' || built.behavior === 'checkpoint') {
           platforms.push({
             x: objSpec.x,
@@ -932,6 +957,98 @@ export function buildCustomPlace(scene, rawSpec) {
             checkpointIndex: built.behavior === 'checkpoint' ? 1 : null,
           });
         }
+      } else if (built.behavior === 'door') {
+        const ch = String(objSpec.channel || 'ch1');
+        if (!channelDoorRefs.has(ch)) channelDoorRefs.set(ch, []);
+        channelDoorRefs.get(ch).push({ mesh: built.mesh, baseY: y, boxEntry: null, opened: false });
+      }
+
+      if (built.behavior === 'switch' || built.behavior === 'trigger_zone') {
+        const ch = String(objSpec.channel || 'ch1');
+        actionZones.push({
+          id: `logic_${objSpec.uid}`,
+          x: objSpec.x,
+          z: objSpec.z,
+          radius: 2.6,
+          kind: 'studio_logic',
+          label: built.behavior === 'switch' ? `🔘 Toggle Switch [${ch}]` : `⚡ Activate Trigger [${ch}]`,
+          cooldownSec: 0.6,
+          lastUsedAt: -999999,
+          onTrigger: () => {
+            const doors = channelDoorRefs.get(ch) || [];
+            doors.forEach((d) => {
+              d.opened = !d.opened;
+              d.mesh.position.y = d.opened ? d.baseY + 4.2 : d.baseY;
+              if (d.boxEntry) d.boxEntry.bottomY = d.opened ? d.baseY + 99 : d.baseY;
+            });
+            studioChallengeStartMs = studioChallengeStartMs || performance.now();
+            return {
+              toast: doors.length ? `🔓 Channel [${ch}] toggled (${doors.length} door(s))!` : `⚡ Triggered logic channel [${ch}]!`,
+              sfx: 'checkpoint',
+            };
+          },
+        });
+      } else if (built.behavior === 'score_coin') {
+        actionZones.push({
+          id: `score_${objSpec.uid}`,
+          x: objSpec.x,
+          z: objSpec.z,
+          radius: 2.2,
+          kind: 'studio_logic',
+          label: `🪙 Collect Score Orb (+10 Pts)`,
+          cooldownSec: 15,
+          lastUsedAt: -999999,
+          onTrigger: () => {
+            studioScoreCount += 10;
+            return { toast: `🪙 Score: ${studioScoreCount} pts (+1 ★)!`, rewardStars: 1, sfx: 'pop' };
+          },
+        });
+      } else if (built.behavior === 'timer_goal') {
+        actionZones.push({
+          id: `goal_${objSpec.uid}`,
+          x: objSpec.x,
+          z: objSpec.z,
+          radius: 2.6,
+          kind: 'studio_logic',
+          label: `⏱️ Finish Quest / Timer Goal`,
+          cooldownSec: 8,
+          lastUsedAt: -999999,
+          onTrigger: () => {
+            const elapsedSec = studioChallengeStartMs ? ((performance.now() - studioChallengeStartMs) / 1000).toFixed(1) : '0.0';
+            studioChallengeStartMs = null;
+            return { toast: `🏁 Quest Complete in ${elapsedSec}s! Final Score: ${studioScoreCount} (+3 ★)`, rewardStars: 3, sfx: 'win' };
+          },
+        });
+      } else if (built.behavior === 'npc_quest') {
+        const msg = objSpec.channel || 'Welcome! Explore this custom creation!';
+        actionZones.push({
+          id: `npc_${objSpec.uid}`,
+          x: objSpec.x,
+          z: objSpec.z,
+          radius: 2.8,
+          kind: 'studio_logic',
+          label: `💬 Talk to ${objSpec.name || 'NPC'} (+3 ★)`,
+          cooldownSec: 12,
+          lastUsedAt: -999999,
+          onTrigger: () => ({ toast: `💬 ${objSpec.name || 'NPC'}: "${msg}" (+3 ★)`, rewardStars: 3, pose: true, sfx: 'checkpoint' }),
+        });
+      } else if ((built.behavior === 'boat' || built.behavior === 'plane') && !built.drivableRig) {
+        const craftCol = { x: objSpec.x, z: objSpec.z, radius: 1.9 };
+        colliders.push(craftCol);
+        const craftGroup = new THREE.Group();
+        const cloneVisual = built.mesh.clone();
+        cloneVisual.position.set(0, 0.25, 0);
+        craftGroup.add(cloneVisual);
+        group.add(craftGroup);
+        registerDrivableVehicle({ vehicles, actionZones }, {
+          group: craftGroup,
+          label: built.behavior === 'boat' ? `⛵ ${objSpec.name || 'Custom Boat'}` : `✈️ ${objSpec.name || 'Jet Craft'}`,
+          frontPivots: [],
+          wheelSpinMeshes: [],
+          headLights: [],
+          tailLights: [],
+          driverSeatLocal: new THREE.Vector3(0, built.behavior === 'plane' ? 1.1 : 0.7, 0),
+        }, { x: objSpec.x, z: objSpec.z, rotY: Number(objSpec.rotY) || 0, collider: craftCol, baseY: y });
       }
 
       if (built.behavior === 'bounce') {

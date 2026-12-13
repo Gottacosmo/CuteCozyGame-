@@ -696,7 +696,7 @@ export class RobloxAvatar {
       bottomStyle: 'skirt',
       bottomColor: '#fff8fc',
       decal: 'heart',
-      objModelId: 'avatar_cute',
+      objModelId: 'noob_classic',
       customObjText: null,
       customObjTexUrl: null,
       objFlipFacing: null,
@@ -1670,6 +1670,14 @@ export class RobloxAvatar {
     if (!data) return;
     Object.assign(this.state, data);
     if (!Array.isArray(this.state.accessories)) this.state.accessories = [];
+    if (
+      this.state.objModelId &&
+      this.state.objModelId !== 'procedural' &&
+      this.state.objModelId !== 'custom_obj' &&
+      !PREMADE_OBJ_AVATARS.some((p) => p.id === this.state.objModelId)
+    ) {
+      this.state.objModelId = 'noob_classic';
+    }
     if (data.customShirtDataUrl) {
       this.setCustomShirtImage(data.customShirtDataUrl);
     } else {

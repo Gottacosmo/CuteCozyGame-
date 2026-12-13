@@ -377,6 +377,16 @@ export function buildNeighborhoodWorld(
   parent.add(townSquare);
 
   // SHOPS & WORKPLACES DISTRICT
+  actionZones.push({
+    id: 'maplecrest-career-center',
+    x: 0,
+    z: 0,
+    radius: 3.6,
+    kind: 'open_career_sim',
+    label: '💼 Maplecrest Career Hub, Rent Leases & Recipe Kitchen',
+    cooldownSec: 0.4,
+    lastUsedAt: -999999,
+  });
   addShopBuilding(parent, colliders, { x: -10, z: -10, rotY: 0, w: 9.5, h: 6.4, d: 7, wallCol: '#f2c4cf', accentCol: '#ff5eb8', label: 'FreshMart Grocery' });
   groceryZones.push({ x: -10, z: -5.5, radius: 4.0, label: 'FreshMart Neighborhood Grocery' });
   actionZones.push({

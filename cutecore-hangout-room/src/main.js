@@ -23,7 +23,8 @@ import { parseRobloxUpload, buildRobloxPlace } from './robloxImporter.js';
 import { updateSceneEnvironment } from './realisticMaterials.js';
 import { ExtraFeaturesController } from './extraFeatures.js';
 import { VehicleController, buildDrivableCarRig, registerDrivableVehicle } from './vehicles.js';
-import { setupRobloxHub } from './robloxHub.js';
+import { setupPetWorldController } from './petTradeUI.js';
+import { setupCommunitySystems } from './communityHubUI.js';
 
 const canvas = document.getElementById('scene-canvas');
 
@@ -312,7 +313,8 @@ let multiplayer = null;
 let ui = null;
 let minigames = null;
 let placeStudio = null;
-let robloxHub = null;
+let petWorldCtrl = null;
+let communityCtrl = null;
 const accountClient = new AccountClient();
 const hostedPlaceSpecCache = new Map();
 
@@ -327,6 +329,8 @@ function gatherAccountState() {
       fishBag: fishBag.slice(0, 30),
       groceryBag: groceryBag.slice(0, 30),
       savedOutfits: ui ? ui.getSavedOutfits() : [],
+      petBag: petWorldCtrl ? petWorldCtrl.getSerializablePetBag() : null,
+      communityState: communityCtrl ? communityCtrl.getSerializableState() : null,
     },
   };
 }
@@ -344,6 +348,8 @@ function applyRestoredAccount(acc) {
     groceryBag.length = 0;
     if (Array.isArray(acc.bag.groceryBag)) groceryBag.push(...acc.bag.groceryBag);
     if (Array.isArray(acc.bag.savedOutfits) && ui) ui.setSavedOutfits(acc.bag.savedOutfits);
+    if (acc.bag.petBag && petWorldCtrl) petWorldCtrl.applySerializablePetBag(acc.bag.petBag);
+    if (acc.bag.communityState && communityCtrl) communityCtrl.applySerializableState(acc.bag.communityState);
     if (ui) ui.renderBag({ fishBag, groceryBag });
   }
   if (ui) {
@@ -352,7 +358,6 @@ function applyRestoredAccount(acc) {
   }
   syncFlyUI();
   if (acc.house && ui) ui.setMyHouse(acc.house);
-  if (robloxHub) robloxHub.syncAccountHeader();
   if (multiplayer) {
     if (acc.house) multiplayer.myHouse = acc.house;
     if (!acc._needsReauthSync) multiplayer.sendAuthBind(accountClient.token);
@@ -473,11 +478,9 @@ ui = setupUI({
         } else {
           launchCustomOrRobloxPlace(spec, { roomId: hosted.serverId, serverName: `🎮 ${spec.name}`, isOwner: true });
         }
-        robloxHub?.close();
         placeStudio?.refreshSavedPlacesList();
         ui.showToast(`🎮 Live with friends! "${spec.name}" (${info}) — friends can join under Places!`, 4600);
       } catch {
-        robloxHub?.close();
         launchCustomOrRobloxPlace(spec);
         ui.showToast(`🎮 Loaded "${spec.name}" (${info}) locally!`, 3400);
       }
@@ -494,8 +497,6 @@ ui = setupUI({
         : `Welcome back, ${acc.displayName}! Restored your saves.`
     );
     placeStudio?.refreshSavedPlacesList();
-    robloxHub?.syncAccountHeader();
-    robloxHub?.refreshFriends();
   },
   onAuthRegister: async (username, password) => {
     const acc = await accountClient.register({
@@ -506,15 +507,11 @@ ui = setupUI({
     applyRestoredAccount(acc);
     ui.showToast(`Account created for ${acc.displayName}! All progress auto-saves.`);
     placeStudio?.refreshSavedPlacesList();
-    robloxHub?.syncAccountHeader();
-    robloxHub?.refreshFriends();
   },
   onAuthLogout: () => {
     accountClient.logout();
     ui.setAccountState(null);
     if (multiplayer) multiplayer.sendAuthBind(null);
-    robloxHub?.syncAccountHeader();
-    robloxHub?.refreshFriends();
     ui.showToast('Signed out.');
   },
   onAccountSaveNow: async () => {
@@ -528,7 +525,6 @@ minigames = new MinigamesManager({
   musicPlayer,
   onStarsChange: (n) => {
     ui.setStarsCount(n);
-    robloxHub?.syncAccountHeader();
     accountClient.queueSave({ bag: gatherAccountState().bag });
   },
 });
@@ -661,11 +657,36 @@ multiplayer = new MultiplayerClient({
   },
   onServersUpdated: (servers, currentRoomId) => {
     ui.setServersList(servers, currentRoomId);
-    robloxHub?.handleServersUpdate(servers);
   },
-  onFriendEvent: (msg) => robloxHub?.handleFriendEvent(msg),
-  onDirectMessage: (msg) => robloxHub?.handleDirectMessage(msg),
-  onFriendCallSignal: (msg) => robloxHub?.handleFriendCallSignal(msg),
+  onPetTradeOffer: (msg) => petWorldCtrl?.handleIncomingTradeOffer(msg),
+  onPetTradeAccept: (msg) => petWorldCtrl?.handleTradeAccepted(msg),
+  onPetTradeDecline: (msg) => petWorldCtrl?.handleTradeDeclined(msg),
+  onConcertFx: (msg) => {
+    roomData?.triggerConcertFx?.(msg.fxKind, msg.value);
+    ui.showToast(`🎤 ${msg.senderName} triggered ${msg.fxKind}!`, 1800);
+  },
+  onStreetDoorbell: (msg) => {
+    musicPlayer?.playSfx('checkpoint');
+    ui.showToast(`🔔 ${msg.fromName} rang Lot #${msg.lotNum} doorbell!`, 2600);
+  },
+  onStudioCoopSync: (msg) => placeStudio?.handleCoopSync?.(msg),
+  onStarsEarned: (msg) => {
+    if (msg.delta) minigames.addStars(msg.delta);
+    if (msg.reason) ui.showToast(`⭐ +${msg.delta} Stars: ${msg.reason}`, 3200);
+  },
+  onRadioBroadcast: (msg) => {
+    if (typeof msg.trackIdx === 'number') musicPlayer?.setTrack?.(msg.trackIdx);
+    ui.showToast(`📻 DJ ${msg.senderName} is playing: ${msg.trackTitle || 'New Track'}!`, 2600);
+  },
+  onWorldBossUpdate: (msg) => communityCtrl?.handleWorldBossUpdate?.(msg),
+  onPartyWarp: (msg) => {
+    if (msg.roomId) switchLocalOrNetworkPlace(msg.roomId);
+    ui.showToast(`🚩 Party Leader ${msg.senderName} warped squad!`, 2600);
+  },
+  onHostKicked: (msg) => {
+    switchLocalOrNetworkPlace('lobby');
+    ui.showToast(`🚫 ${msg.reason || 'Removed to Grand Lobby.'}`, 3800);
+  },
   onJoinError: (msg) => ui.showToast(msg, 3800),
   onRoomChanged: ({ roomId, serverInfo, house, isOwner }) => {
     vehicleCtrl?.exitVehicle();
@@ -713,6 +734,8 @@ multiplayer = new MultiplayerClient({
         const placeObj = getPlace(roomId);
         roomData = buildOutdoorPlace(scene, roomId);
         wireOutdoorCallbacks(roomData);
+        communityCtrl?.noteWorldVisit(roomId);
+        communityCtrl?.updateIslandCropsInWorld();
         character.root.position.set(0, 0, 7.2);
         localPet.root.position.set(-0.8, 0, 6.8);
         ui.setObbyHudVisible(false);
@@ -992,6 +1015,7 @@ function handleWorldAction(zone) {
     vehicleCtrl?.enterVehicle(zone.vehicleRef);
     return;
   }
+  if (communityCtrl?.handleWorldZone(zone)) return;
   const now = performance.now();
   const cooldownMs = (zone.cooldownSec || 4) * 1000;
   const elapsedSince = now - (zone.lastUsedAt || -999999);
@@ -1094,7 +1118,6 @@ character.setChatFilterFn((t) => filterChatText(t, ui.isModerationEnabled()));
 window.addEventListener('keydown', (e) => {
   if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
   if (placeStudio && placeStudio.isOpen()) return;
-  if (robloxHub && robloxHub.isOpen()) return;
 
   switch (e.code) {
     case 'KeyW':
@@ -1199,7 +1222,6 @@ const pointerDownPos = new THREE.Vector2();
 canvas.addEventListener('pointerdown', (e) => pointerDownPos.set(e.clientX, e.clientY));
 canvas.addEventListener('pointerup', (e) => {
   if (placeStudio && placeStudio.isOpen()) return;
-  if (robloxHub && robloxHub.isOpen()) return;
   if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 6) return;
   const ndc = new THREE.Vector2((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
   raycaster.setFromCamera(ndc, camera);
@@ -1274,11 +1296,6 @@ function animate() {
     _slowFrames = Math.max(0, _slowFrames - 1);
   }
 
-  // Skip heavy 3D scene rendering when the fullscreen Hub menu covers the viewport
-  if (robloxHub && robloxHub.isOpen()) {
-    return;
-  }
-
   const elapsed = clock.elapsedTime;
 
   camera.getWorldDirection(camForward);
@@ -1305,7 +1322,7 @@ function animate() {
     } else {
       character.update(dt, frameInput, cameraYaw, roomData, roomData.isObby ? obbyCallbacks : null);
     }
-    localPet.update(dt, character.root.position, character.facingAngle);
+    localPet.update(dt, character.root.position, character.facingAngle, character);
     multiplayer.update(dt);
 
     // Auto-cancel fishing if player walks away from dock
@@ -1474,6 +1491,7 @@ placeStudio = setupPlaceStudio({
     multiplayer.joinLobby();
   },
   accountClient,
+  multiplayer,
   showToast: (msg, ms) => ui.showToast(msg, ms),
   openAccountModal: () => ui.openAccountModal(),
 });
@@ -1491,6 +1509,40 @@ const extraFeatures = new ExtraFeaturesController({
   applyCameraPreset,
   showToast: (msg, ms) => ui?.showToast(msg, ms),
   toggleFly,
+});
+
+petWorldCtrl = setupPetWorldController({
+  pet: localPet,
+  minigames,
+  multiplayer,
+  musicPlayer,
+  onPetChanged: () => {
+    if (multiplayer) multiplayer.sendPetUpdate();
+    accountClient.queueSave({ pet: localPet.getSerializableState(), bag: gatherAccountState().bag });
+  },
+  onSaveAccount: () => {
+    accountClient.queueSave({ pet: localPet.getSerializableState(), bag: gatherAccountState().bag });
+  },
+  showToast: (msg, ms) => ui?.showToast(msg, ms),
+});
+
+communityCtrl = setupCommunitySystems({
+  scene,
+  character,
+  pet: localPet,
+  minigames,
+  vehicleCtrl,
+  multiplayer,
+  accountClient,
+  musicPlayer,
+  fishBag,
+  groceryBag,
+  ui,
+  skyUniforms,
+  extraFeatures,
+  getRoomData: () => roomData,
+  switchWorld: (id) => switchLocalOrNetworkPlace(id),
+  showToast: (msg, ms) => ui?.showToast(msg, ms),
 });
 
 function switchLocalOrNetworkPlace(id) {
@@ -1517,6 +1569,8 @@ function switchLocalOrNetworkPlace(id) {
   } else {
     roomData = buildOutdoorPlace(scene, id);
     wireOutdoorCallbacks(roomData);
+    communityCtrl?.noteWorldVisit(id);
+    communityCtrl?.updateIslandCropsInWorld();
     character.root.position.set(0, 0, 7.2);
     localPet.root.position.set(-0.8, 0, 6.8);
     ui.setObbyHudVisible(false);
@@ -1528,28 +1582,9 @@ function switchLocalOrNetworkPlace(id) {
   ui.showToast(`Entered ${placeObj.name}!`);
 }
 
-robloxHub = setupRobloxHub({
-  accountClient,
-  character,
-  multiplayer,
-  onJoinPlace: (id) => switchLocalOrNetworkPlace(id),
-  onOpenStudio: () => placeStudio && placeStudio.open(),
-  onOpenAvatarSidebar: () => {
-    document.getElementById('customizer-panel')?.classList.remove('collapsed');
-    applyCameraPreset('photobooth');
-    ui.setActiveCamPreset('photobooth');
-  },
-  onUploadRblxClick: () => document.getElementById('upload-rblx-place-file')?.click(),
-  onUploadObjClick: () => document.getElementById('custom-obj-file')?.click(),
-  onOpenAccountModal: () => ui.openAccountModal(),
-  showToast: (msg, ms) => ui.showToast(msg, ms),
-});
-
 accountClient.restoreSession().then((acc) => {
   if (acc) {
     applyRestoredAccount(acc);
-    robloxHub?.syncAccountHeader();
-    robloxHub?.refreshFriends();
     ui.showToast(
       acc._needsReauthSync
         ? `Restored ${acc.displayName} locally — sign in to re-sync after server restart!`
@@ -1558,8 +1593,5 @@ accountClient.restoreSession().then((acc) => {
     );
   }
 });
-
-// Start directly at the Roblox-style CozyVerse Hub when first loading into the game!
-robloxHub?.open('discover');
 
 animate();

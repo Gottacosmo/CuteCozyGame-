@@ -819,6 +819,25 @@ export function buildPlayerHouse(scene, houseData) {
   const furnitureGroup = new THREE.Group();
   roomGroup.add(furnitureGroup);
 
+  // Built-in Achievement & Trophy Room Shelf (East Wall)
+  const trophyGroup = new THREE.Group();
+  trophyGroup.position.set(halfW - 0.85, 0, -2.5);
+  const shelfBase = new THREE.Mesh(new RoundedBoxGeometry(1.1, 0.9, 5.2, 2, 0.05), plasticMat('#ffffff', 0.35));
+  shelfBase.position.y = 0.45;
+  trophyGroup.add(shelfBase);
+  const trophyGold = new THREE.MeshStandardMaterial({ color: '#ffd447', emissive: '#996600', emissiveIntensity: 0.35, metalness: 0.85, roughness: 0.2 });
+  ['#ff5eb8', '#00e5ff', '#ffd447', '#48e585', '#b882ff'].forEach((gemCol, ti) => {
+    const tz = -1.8 + ti * 0.9;
+    const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.14, 12), trimMat);
+    ped.position.set(0, 0.97, tz);
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.08, 0.32, 12), trophyGold);
+    cup.position.set(0, 1.2, tz);
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), new THREE.MeshStandardMaterial({ color: gemCol, emissive: gemCol, emissiveIntensity: 0.9 }));
+    gem.position.set(0, 1.44, tz);
+    trophyGroup.add(ped, cup, gem);
+  });
+  roomGroup.add(trophyGroup);
+
   function rebuildFurniture(list) {
     while (furnitureGroup.children.length > 0) {
       furnitureGroup.remove(furnitureGroup.children[0]);

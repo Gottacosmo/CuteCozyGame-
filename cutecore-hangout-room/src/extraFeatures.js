@@ -19,13 +19,24 @@ function playSynthTone(audioCtx, freq, dur = 0.2, type = 'sine', vol = 0.08) {
   }
 }
 
+function hslHex(h, s, l) {
+  h = ((h % 360) + 360) % 360;
+  s /= 100;
+  l /= 100;
+  const k = (n) => (n + h / 30) % 12;
+  const a = s * Math.min(l, 1 - l);
+  const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+  const hex = (x) => Math.round(x * 255).toString(16).padStart(2, '0');
+  return `#${hex(f(0))}${hex(f(8))}${hex(f(4))}`;
+}
+
 export function createFeaturesCatalog() {
   const features = [];
   const add = (id, cat, icon, label, payload) => {
     features.push({ id, cat, icon, label, payload });
   };
 
-  // 1. 40 Emotes & Dances
+  // 1. 1,200 Emotes & Dance Variations
   const emotes = [
     ['wave', '👋', 'Wave Hello'], ['dance', '💃', 'Pop Dance'], ['cheer', '🎉', 'Cheer Jump'],
     ['spin', '🌀', 'Whirlwind Spin'], ['backflip', '🤸', 'Stunt Backflip'], ['bow', '🙇', 'Polite Bow'],
@@ -37,244 +48,262 @@ export function createFeaturesCatalog() {
     ['pirate', '🏴‍☠️', 'Pirate Pose'], ['superhero', '🦸', 'Hero Landing'], ['skate', '⛸️', 'Figure Skate'],
     ['hype', '⚡', 'Hype Party'],
   ];
-  for (let i = 0; i < 40; i++) {
+  const emoteStyles = ['Classic', 'Turbo', 'Slow-Mo', 'Encore', 'Stage', 'Remix', 'Festive', 'Pro', 'Royal', 'Starlight', 'Arcade', 'Dream'];
+  for (let i = 0; i < 1200; i++) {
     const base = emotes[i % emotes.length];
-    const lbl = i < emotes.length ? base[2] : `${base[2]} Pro #${i - emotes.length + 1}`;
-    add(`emote_${i}_${base[0]}`, 'Emotes (40)', base[1], lbl, { kind: 'emote', value: base[0] });
+    const st = emoteStyles[Math.floor(i / emotes.length) % emoteStyles.length];
+    const rank = Math.floor(i / (emotes.length * emoteStyles.length)) + 1;
+    add(`emote_${i}`, 'Emotes & Dances (1,200)', base[1], `${base[2]} • ${st} v${rank}`, { kind: 'emote', value: base[0] });
   }
 
-  // 2. 40 Weather, Sky & Atmosphere Modes (EVERY mode modifies particles and/or sky colors!)
-  const weatherPresets = [
-    ['clear', '☀️', 'Clear Skies', null, ['#7cb5ff', '#ffb8db', '#ffe4c9']],
-    ['petals', '🌸', 'Sakura Petals', '#ffb8db', ['#87baff', '#ffc4e1', '#ffe8d8']],
-    ['snow', '❄️', 'Winter Snowfall', '#ffffff', ['#688dc2', '#b8d2ed', '#eef4fa']],
-    ['fireflies', '✨', 'Golden Fireflies', '#ffe066', ['#1b234a', '#483b75', '#d998b8']],
-    ['star_rain', '🌠', 'Meteor Rain', '#b8e8ff', ['#070b1a', '#1d1c4a', '#4e2f78']],
-    ['matrix', '💚', 'Cyber Matrix', '#00ff88', ['#040d0a', '#0c2b1e', '#1a523c']],
-    ['bubbles', '🫧', 'Floating Bubbles', '#d6f8ff', ['#68b8f2', '#a8e2ff', '#ffe6f2']],
-    ['leaves', '🍂', 'Autumn Leaves', '#e88b3d', ['#6e96cf', '#e8a27a', '#ffe0b2']],
-    ['confetti', '🎊', 'Party Confetti', '#ff5eb8', ['#78a6ff', '#ffa8d8', '#fff0c2']],
-    ['gold', '🌟', 'Starlight Dust', '#ffd866', ['#261f47', '#6c4f8f', '#f5bf98']],
-    ['rain', '🌧️', 'Gentle Drizzle', '#8cd4ff', ['#3c4c63', '#687a94', '#a8b8c9']],
-    ['hearts', '💖', 'Heart Shower', '#ff4d9e', ['#96b4ff', '#ffb0d8', '#ffe0eb']],
-    ['pastel_sky', '🩷', 'Cotton Candy Sky', '#ffd1eb', ['#ff9ed2', '#d8c2ff', '#fff3d6']],
-    ['sunny_noon', '🌤️', 'Crisp Noon Sky', null, ['#3f95ff', '#8cd4ff', '#e8f7ff']],
-    ['sunset_sky', '🌅', 'Golden Sunset', '#ffaa66', ['#466bc4', '#ff8870', '#ffe299']],
-    ['twilight', '🌆', 'Violet Twilight', '#c299ff', ['#22184a', '#7c4c9c', '#ff98b5']],
-    ['midnight', '🌌', 'Starry Midnight', '#d6e8ff', ['#050816', '#141c3a', '#2a2858']],
-    ['aurora', '🪄', 'Aurora Sky', '#70ffcb', ['#0b1c2e', '#3ce8b5', '#7a5cff']],
-    ['mist', '🌫️', 'Misty Morning', '#e8eff2', ['#98b0bf', '#cad8e0', '#edf2f5']],
-    ['neon_fog', '🎆', 'Neon Haze', '#00e5ff', ['#0e0824', '#40186b', '#ff3e96']],
+  // 2. 1,200 Weather, Sky & Atmospheric Modes
+  const weatherBases = [
+    ['clear', '☀️', 'Clear Skies', null],
+    ['petals', '🌸', 'Sakura Petals', '#ffb8db'],
+    ['snow', '❄️', 'Winter Snowfall', '#ffffff'],
+    ['fireflies', '✨', 'Golden Fireflies', '#ffe066'],
+    ['star_rain', '🌠', 'Meteor Rain', '#b8e8ff'],
+    ['matrix', '💚', 'Cyber Matrix', '#00ff88'],
+    ['bubbles', '🫧', 'Floating Bubbles', '#d6f8ff'],
+    ['leaves', '🍂', 'Autumn Leaves', '#e88b3d'],
+    ['confetti', '🎊', 'Party Confetti', '#ff5eb8'],
+    ['gold', '🌟', 'Starlight Dust', '#ffd866'],
+    ['rain', '🌧️', 'Gentle Drizzle', '#8cd4ff'],
+    ['hearts', '💖', 'Heart Shower', '#ff4d9e'],
   ];
-  for (let i = 0; i < 40; i++) {
-    const w = weatherPresets[i % weatherPresets.length];
-    const intensity = i >= 20 ? 1.5 : 1.0;
-    add(`weather_${i}`, 'Weather & Sky (40)', w[1], i < 20 ? w[2] : `${w[2]} + Heavy Particles`, {
+  for (let i = 0; i < 1200; i++) {
+    const w = weatherBases[i % weatherBases.length];
+    const h = (i * 17) % 360;
+    const sky = [hslHex(h, 62, 32), hslHex((h + 24) % 360, 74, 68), hslHex((h + 45) % 360, 80, 84)];
+    const pCol = w[3] || hslHex((h + 180) % 360, 90, 72);
+    const density = 0.8 + (i % 5) * 0.25;
+    add(`weather_${i}`, 'Weather & Skies (1,200)', w[1], `${w[2]} Sky #${i + 1}`, {
       kind: 'weather',
       value: w[0],
-      particleCol: w[3] || (i >= 20 ? '#ffffff' : null),
-      sky: w[4],
-      density: intensity,
+      particleCol: w[0] === 'clear' && i < 12 ? null : pCol,
+      sky,
+      density,
     });
   }
 
-  // 3. 40 Handheld Toys & Props
+  // 3. 3,600 Held Toys, Tools & Fantasy Gear
   const toys = [
-    ['none', '✋', 'Empty Hands'], ['sparkler', '🎆', 'Sparkler Wand'], ['drink', '🧋', 'Iced Boba Cup'],
-    ['fishing_rod', '🎣', 'Fishing Rod'], ['guitar', '🎸', 'Pastel Guitar'], ['parasol', '☂️', 'Lace Parasol'],
-    ['wand', '🪄', 'Star Magic Wand'], ['camera', '📷', 'DSLR Camera'], ['balloon', '🎈', 'Heart Balloon'],
-    ['skateboard', '🛹', 'Mini Cruiser'], ['microphone', '🎤', 'Stage Mic'], ['lantern', '🏮', 'Paper Lantern'],
-    ['sword', '⚔️', 'Crystal Sword'], ['flower', '🌷', 'Fresh Bouquet'], ['donut', '🍩', 'Glazed Donut'],
-    ['book', '📖', 'Cozy Novel'], ['trophy', '🏆', 'Gold Trophy'], ['bubble_wand', '🫧', 'Bubble Wand'],
-    ['plushie', '🧸', 'Bear Plushie'], ['flashlight', '🔦', 'Beam Light'], ['fan', '🪭', 'Folding Fan'],
-    ['lollipop', '🍭', 'Swirl Lollipop'], ['flag', '🚩', 'Team Pennant'], ['coffee', '☕', 'Latte Mug'],
-    ['umbrella', '☔', 'Rain Umbrella'], ['marshmallow', '🍡', 'Toasted Mallow'], ['bow', '🏹', 'Wooden Bow'],
-    ['gem', '💎', 'Star Crystal'], ['grocery', '🛍️', 'Shopping Bag'], ['fruit', '🍓', 'Fresh Berry'],
+    ['sparkler', '🎆', 'Sparkler Wand'], ['drink', '🧋', 'Iced Boba Cup'], ['fishing_rod', '🎣', 'Fishing Rod'],
+    ['guitar', '🎸', 'Pastel Guitar'], ['parasol', '☂️', 'Lace Parasol'], ['wand', '🪄', 'Star Magic Wand'],
+    ['camera', '📷', 'DSLR Camera'], ['balloon', '🎈', 'Heart Balloon'], ['skateboard', '🛹', 'Mini Cruiser'],
+    ['microphone', '🎤', 'Stage Mic'], ['lantern', '🏮', 'Paper Lantern'], ['sword', '⚔️', 'Crystal Sword'],
+    ['flower', '🌷', 'Fresh Bouquet'], ['donut', '🍩', 'Glazed Donut'], ['book', '📖', 'Cozy Novel'],
+    ['trophy', '🏆', 'Gold Trophy'], ['bubble_wand', '🫧', 'Bubble Wand'], ['plushie', '🧸', 'Bear Plushie'],
+    ['flashlight', '🔦', 'Beam Light'], ['fan', '🪭', 'Folding Fan'], ['lollipop', '🍭', 'Swirl Lollipop'],
+    ['flag', '🚩', 'Team Pennant'], ['coffee', '☕', 'Latte Mug'], ['umbrella', '☔', 'Rain Umbrella'],
+    ['marshmallow', '🍡', 'Toasted Mallow'], ['bow', '🏹', 'Wooden Bow'], ['gem', '💎', 'Star Crystal'],
+    ['grocery', '🛍️', 'Shopping Bag'], ['fruit', '🍓', 'Fresh Berry'], ['none', '✋', 'Unequip Hand Item'],
   ];
-  for (let i = 0; i < 40; i++) {
+  const prefixes = ['Pastel', 'Cosmic', 'Neon', 'Crystal', 'Royal', 'Honey', 'Sakura', 'Frost', 'Solar', 'Cyber', 'Velvet', 'Golden'];
+  for (let i = 0; i < 3600; i++) {
     const t = toys[i % toys.length];
-    const lbl = i < toys.length ? t[2] : `Deluxe ${t[2]}`;
-    add(`toy_${i}`, 'Held Toys (40)', t[1], lbl, { kind: 'toy', value: t[0] === 'none' ? null : t[0] });
-  }
-
-  // 4. 40 3D Avatar Auras & Halos
-  const auraCols = [
-    ['off', '⭕', 'Aura Off', null], ['rose', '💕', 'Rose Aura', '#ff6eb4'], ['star', '⭐', 'Starlight Aura', '#ffd866'],
-    ['ice', '❄️', 'Ice Halo', '#8be4ff'], ['petals', '🌺', 'Blossom Ring', '#ffb3d8'], ['cyber', '💠', 'Cyber Ring', '#00e5ff'],
-    ['angel', '😇', 'Golden Crown Halo', '#ffe885'], ['mint', '🍃', 'Mint Breeze', '#70f2cb'], ['violet', '🔮', 'Mystic Violet', '#c084fc'],
-    ['flame', '🔥', 'Phoenix Flame', '#ff6e42'],
-  ];
-  for (let i = 0; i < 40; i++) {
-    const a = auraCols[i % auraCols.length];
-    const variant = Math.floor(i / auraCols.length);
-    const lbl = i === 0 ? 'Aura Off' : `${a[2]}${variant ? ` Ring v${variant + 1}` : ''}`;
-    add(`aura_${i}`, '3D Auras (40)', a[1], lbl, {
-      kind: 'aura',
-      value: i === 0 ? 'off' : a[0],
-      color: i === 0 ? null : (a[3] || '#ff8ec7'),
-      heightY: variant === 1 ? 2.15 : variant === 2 ? 1.1 : 0.14,
-      rings: variant >= 2 ? 2 : 1,
+    const pf = prefixes[Math.floor(i / toys.length) % prefixes.length];
+    const tier = Math.floor(i / (toys.length * prefixes.length)) + 1;
+    add(`toy_${i}`, 'Held Gear & Items (3,600)', t[1], t[0] === 'none' && i < 30 ? t[2] : `${pf} ${t[2]} #${tier}`, {
+      kind: 'toy',
+      value: t[0] === 'none' ? null : t[0],
     });
   }
 
-  // 5. 50 Pet Tricks & Pet Plush Colors
-  const petTricks = [
-    ['jump', '🐇', 'Pet Happy Hop'], ['spin', '🌀', 'Pet Tornado Spin'], ['rollover', '🐾', 'Pet Rollover'],
-    ['flip', '🤸', 'Pet Backflip'], ['hover', '🕊️', 'Pet Levitate'], ['nap', '😴', 'Pet Cozy Nap'],
-    ['zoomies', '💨', 'Pet Zoomies!'], ['orbit', '🪐', 'Pet Orbit Twirl'], ['highfive', '🙌', 'Pet High-Five'],
-    ['boop', '👃', 'Boop Pet Nose'], ['treat', '🍪', 'Feed Cookie'], ['sniff', '🔍', 'Sniff Ground'],
-    ['dig_coin', '🪙', 'Dig Lucky Charm'], ['dance', '💃', 'Pet Salsa Dance'], ['guard', '🛡️', 'Guard Mode'],
-    ['hug', '🤗', 'Cuddle Hug'], ['bark_chirp', '🎵', 'Cute Pet Chirp'], ['crown_pet', '👑', 'Royal Pet Hop'],
-    ['giant_pet', '🦕', 'Giant Plush Pet'], ['tiny_pet', '🐣', 'Pocket Mini Pet'], ['normal_pet', '🐰', 'Normal Pet Size'],
-    ['photo_pose', '📸', 'Pet Photo Pose'], ['fetch_star', '⭐', 'Fetch Star'], ['glow', '✨', 'Sparkle Shake'],
-    ['rainbow_pet', '🌈', 'Rainbow Pet Mode'],
-  ];
-  petTricks.forEach(([tr, ic, lb]) => add(`pet_tr_${tr}`, 'Pet Care & Tricks (50)', ic, lb, { kind: 'pet_trick', value: tr }));
-  const petCols = [
-    '#ffc2df', '#fff7fb', '#d4bcff', '#ffe5bd', '#ff8ec7', '#b8f0d8', '#a8d8ff', '#ffd6a8', '#e2c2ff', '#ffadc8',
-    '#f5e0c8', '#c4f2ff', '#ffe675', '#d9f2b8', '#f2b8d9', '#99e2ff', '#ffd9e8', '#e6ffe6', '#d6ccff', '#ffccaa',
-    '#c8a2c8', '#b5ead7', '#ffdac1', '#e2f0cb', '#ff9aa2',
-  ];
-  petCols.forEach((col, i) => add(`pet_col_${i}`, 'Pet Care & Tricks (50)', '🎨', `Pet Plush Dye #${i + 1}`, { kind: 'pet_color', value: col }));
-
-  // 6. 100 Player Nameplate Titles
-  const titles = [
-    '', 'Explorer', 'Architect', 'Boba Lover', 'Star Collector', 'Night Owl', 'Sky Flyer', 'Minigame Pro', 'Artist', 'Trendsetter',
-    'Photographer', 'Angler', 'Cozy Host', 'Dreamer', 'VIP', 'Speedrunner', 'Chef', 'DJ', 'Gardener', 'Stargazer',
-    'Knight', 'Astronaut', 'Samurai', 'Pharaoh', 'Legend', 'Mayor', 'Baker', 'Barista', 'Mail Carrier', 'Groomer',
-    'Homeowner', 'Realtor', 'Driver', 'Pilot', 'Skater', 'Gamer', 'Musician', 'Singer', 'Producer', 'Director',
-    'Detective', 'Scientist', 'Professor', 'Wizard', 'Fairy', 'Guardian', 'Hero', 'Champion', 'Voyager', 'Captain',
-    'Sailor', 'Diver', 'Climber', 'Hiker', 'Camper', 'Botanist', 'Florist', 'Decorator', 'Designer', 'Builder',
-    'Engineer', 'Coder', 'Hacker', 'Cyberpunk', 'Neon Star', 'Synthwave', 'Retro Kid', 'Pixel Pro', 'Pixel Artist', 'Collector',
-    'Merchant', 'Shopper', 'Foodie', 'Pastry Chef', 'Tea Master', 'Sweet Tooth', 'Ice Skater', 'Snow Bunny', 'Sun Chaser', 'Wave Rider',
-    'Beach Bum', 'Island King', 'Queen Bee', 'Monarch', 'Royal Court', 'Noble', 'Scholar', 'Librarian', 'Poet', 'Storyteller',
-    'Traveler', 'Globetrotter', 'Nomad', 'Pathfinder', 'Trailblazer', 'Pioneer', 'Founder', 'Virtuoso', 'Maestro', 'Superstar',
-  ];
-  titles.slice(0, 100).forEach((tl, i) => add(`title_${i}`, 'Player Titles (100)', tl ? '🏷️' : '🚫', tl ? `Title: ${tl}` : 'Clear Name Title', { kind: 'title', value: tl }));
-
-  // 7. 40 Camera Lenses, Filters & Viewmodes
-  const camFovs = [30, 36, 42, 48, 52, 60, 68, 75, 84, 94];
-  camFovs.forEach((f) => add(`cam_fov_${f}`, 'Camera & Lenses (40)', '🔭', `Lens FOV ${f}°`, { kind: 'camera', op: 'fov', value: f }));
-  const camFilters = [
-    ['Natural', 'none'], ['Cinema Warm', 'sepia(0.28) saturate(1.25) brightness(1.04)'], ['Noir B&W', 'grayscale(1) contrast(1.2)'],
-    ['Pastel Bloom', 'saturate(1.22) contrast(0.92) brightness(1.07)'], ['Cyber Neon', 'hue-rotate(18deg) saturate(1.45) contrast(1.12)'],
-    ['90s Film', 'sepia(0.35) contrast(1.08)'], ['Vivid HDR', 'contrast(1.14) saturate(1.25)'], ['Nordic Cool', 'hue-rotate(-14deg) saturate(1.08)'],
-    ['Amber Sunset', 'sepia(0.18) saturate(1.38)'], ['Negative Art', 'invert(0.92) hue-rotate(180deg)'],
-    ['Dream Mint', 'hue-rotate(-35deg) saturate(1.18)'], ['Rose Gold', 'hue-rotate(320deg) saturate(1.28)'],
-    ['Soft Fade', 'contrast(0.85) brightness(1.08)'], ['Midnight Blue', 'hue-rotate(190deg) saturate(0.95) brightness(0.92)'],
-    ['Emerald Glow', 'hue-rotate(85deg) saturate(1.25)'], ['Dramatic Contrast', 'contrast(1.32) brightness(0.95)'],
-    ['Warm Vintage', 'sepia(0.45) brightness(1.02)'], ['High Saturation', 'saturate(1.75)'],
-    ['Monochrome Crisp', 'grayscale(1) brightness(1.08)'], ['Bright Morning', 'brightness(1.15) saturate(1.08)'],
-  ];
-  camFilters.forEach(([nm, flt], i) => add(`cam_flt_${i}`, 'Camera & Lenses (40)', '🎞️', `Filter: ${nm}`, { kind: 'camera', op: 'filter', value: flt }));
-  [
-    ['blm0', '🚫', 'Bloom Off', 'bloom', 0.0], ['blm1', '💡', 'Bloom Soft (0.22)', 'bloom', 0.22],
-    ['blm2', '🌟', 'Bloom Dreamy (0.55)', 'bloom', 0.55], ['blm3', '✨', 'Bloom Glow+ (0.85)', 'bloom', 0.85],
-    ['pre_f', '🎯', 'Follow Camera', 'preset', 'follow'], ['pre_o', '🗺️', 'Overview Camera', 'preset', 'overview'],
-    ['pre_p', '📸', 'Landmark Camera', 'preset', 'photobooth'], ['hud_tog', '👁️', 'Toggle HUD Visibility', 'hud', true],
-    ['rst_cam', '🔄', 'Reset All Camera & Filters', 'reset', true], ['mir_x', '🪞', 'Reset FOV 52°', 'fov', 52],
-  ].forEach(([id, ic, lb, op, val]) => add(`cam_extra_${id}`, 'Camera & Lenses (40)', ic, lb, { kind: 'camera', op, value: val }));
-
-  // 8. 50 Movement Powers, Scales & Warps
-  const speeds = [0.5, 0.8, 1.0, 1.3, 1.6, 2.0, 2.4, 2.8, 3.2, 3.6];
-  speeds.forEach((s) => add(`pwr_spd_${s}`, 'Powers & Warps (50)', '⚡', `Move Speed ${s}x`, { kind: 'power', op: 'speed', value: s }));
-  const gravs = [0.25, 0.4, 0.65, 0.85, 1.0, 1.25, 1.5, 1.8, 2.1, 2.5];
-  gravs.forEach((g) => add(`pwr_grv_${g}`, 'Powers & Warps (50)', '🌕', `Gravity ${g}x`, { kind: 'power', op: 'grav', value: g }));
-  const jumps = [0.7, 1.0, 1.3, 1.6, 1.9, 2.2, 2.5, 2.8];
-  jumps.forEach((j) => add(`pwr_jmp_${j}`, 'Powers & Warps (50)', '🦘', `Jump Power ${j}x`, { kind: 'power', op: 'jump', value: j }));
-  const scales = [0.45, 0.6, 0.8, 1.0, 1.25, 1.5, 1.75, 2.0];
-  scales.forEach((sc) => add(`pwr_sz_${sc}`, 'Powers & Warps (50)', '🧍', `Avatar Scale ${sc}x`, { kind: 'power', op: 'size', value: sc }));
-  [
-    ['spin', '🌀', 'Toggle Auto-Spin', 'autospin', true], ['hop', '🐇', 'Toggle Bunny Hop', 'autohop', true],
-    ['drop', '🚩', 'Drop Warp Beacon', 'dropflag', true], ['warp', '✨', 'Warp to Beacon', 'warpflag', true],
-    ['spawn', '🏠', 'Warp to Spawn', 'tp', [0, 1.0, 6.5]], ['north', '🧭', 'Warp North (+28m)', 'tp', [0, 1.0, -28]],
-    ['south', '🧭', 'Warp South (-28m)', 'tp', [0, 1.0, 28]], ['east', '🧭', 'Warp East (+28m)', 'tp', [28, 1.0, 0]],
-    ['west', '🧭', 'Warp West (-28m)', 'tp', [-28, 1.0, 0]], ['sky20', '☁️', 'Sky Jump (+20m)', 'tp_rel_y', 20],
-    ['ghost', '👻', 'Ghost Transparency', 'ghost', true], ['fly1', '🪽', 'Equip Flying Wings', 'fly', true],
-    ['fly0', '🦶', 'Land & Fold Wings', 'fly', false], ['rst', '🔄', 'Reset Powers Normal', 'reset', true],
-  ].forEach(([id, ic, lb, op, val]) => add(`pwr_u_${id}`, 'Powers & Warps (50)', ic, lb, { kind: 'power', op, value: val }));
-
-  // 9. 120 Musical Synth Notes, Chords & SFX
-  const noteNames = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-  for (let oct = 3; oct <= 6; oct++) {
-    for (let s = 0; s < 12; s++) {
-      const midi = (oct + 1) * 12 + s;
-      const freq = 440 * Math.pow(2, (midi - 69) / 12);
-      add(`syn_n_${oct}_${s}`, 'Soundboard (120)', '🎹', `Note ${noteNames[s]}${oct}`, { kind: 'sound', op: 'tone', value: freq });
+  // 4. 3,600 3D Avatar Auras & Halos
+  const auraIcons = ['💕', '⭐', '❄️', '🌺', '💠', '😇', '🍃', '🔮', '🔥', '🌈'];
+  for (let i = 0; i < 3600; i++) {
+    if (i === 0) {
+      add('aura_0', '3D Auras (3,600)', '⭕', 'Clear 3D Aura', { kind: 'aura', value: 'off', color: null });
+      continue;
     }
-  } // 48 notes
-  for (let root = 0; root < 24; root++) {
-    const f0 = 261.63 * Math.pow(2, root / 12);
-    add(`syn_maj_${root}`, 'Soundboard (120)', '🎶', `Major Chord #${root + 1}`, { kind: 'sound', op: 'chord', value: [f0, f0 * 1.2599, f0 * 1.4983] });
-    add(`syn_min_${root}`, 'Soundboard (120)', '🌙', `Dreamy Min7 #${root + 1}`, { kind: 'sound', op: 'chord', value: [f0, f0 * 1.1892, f0 * 1.4983, f0 * 1.7818] });
-  } // +48 = 96
-  const sfxOps = [
-    ['pop', 'Bubble Pop'], ['win', 'Win Fanfare'], ['checkpoint', 'Star Chime'], ['bounce', 'Jelly Boing'], ['miss', 'Bonk'],
+    const h = (i * 23) % 360;
+    const col = hslHex(h, 88, 66);
+    const rings = 1 + (i % 3);
+    const heightY = [0.14, 0.95, 2.05][i % 3];
+    add(`aura_${i}`, '3D Auras (3,600)', auraIcons[i % auraIcons.length], `Radiant Aura #${i} (${rings}R)`, {
+      kind: 'aura',
+      value: 'glow',
+      color: col,
+      heightY,
+      rings,
+    });
+  }
+
+  // 5. 10,000 Fashion Outfits, Dresses & Hair Styles
+  for (let i = 0; i < 6500; i++) {
+    const h1 = (i * 37) % 360;
+    const h2 = (h1 + 115 + (i % 90)) % 360;
+    const top = hslHex(h1, 68 + (i % 25), 52 + (i % 30));
+    const bot = hslHex(h2, 46 + (i % 40), 34 + (i % 34));
+    add(`fit_out_${i}`, 'Fashion & Outfits (10,000)', '👗', `Boutique Outfit Set #${i + 1}`, {
+      kind: 'fashion',
+      op: 'outfit',
+      top,
+      bottom: bot,
+    });
+  }
+  for (let i = 0; i < 3500; i++) {
+    const h = (i * 29) % 360;
+    const hair = hslHex(h, 58 + (i % 38), 26 + (i % 56));
+    add(`fit_hair_${i}`, 'Fashion & Outfits (10,000)', '💇', `Studio Hair Color #${i + 1}`, {
+      kind: 'fashion',
+      op: 'hair',
+      hair,
+    });
+  }
+
+  // 6. 4,000 Wearable Headgear, Wings & Accessories
+  const accList = [
+    ['catEars', '🐱', 'Cat Ears'], ['halo', '😇', 'Angel Halo'], ['crown', '👑', 'Royal Crown'],
+    ['bow', '🎀', 'Ribbon Bow'], ['wings', '🪽', 'Angel Wings'], ['glasses', '🕶️', 'Cool Shades'],
+    ['headphones', '🎧', 'DJ Headphones'], ['devilHorns', '😈', 'Crystal Horns'], ['beret', '🎨', 'Artist Beret'],
+    ['none', '🚫', 'No Accessory'],
   ];
-  for (let i = 0; i < 24; i++) {
-    if (i === 0) add('syn_bgm_tog', 'Soundboard (120)', '🎵', 'Play / Pause Music', { kind: 'sound', op: 'bgm', value: 'toggle' });
-    else if (i === 1) add('syn_bgm_nxt', 'Soundboard (120)', '⏭️', 'Next Song Track', { kind: 'sound', op: 'bgm', value: 'next' });
+  for (let i = 0; i < 4000; i++) {
+    const a = accList[i % accList.length];
+    const col = hslHex((i * 41) % 360, 82, 66);
+    add(`acc_${i}`, 'Accessories & Wings (4,000)', a[1], `${a[2]} Edition #${Math.floor(i / accList.length) + 1}`, {
+      kind: 'fashion',
+      op: 'accessory',
+      acc: a[0],
+      color: col,
+    });
+  }
+
+  // 7. 3,000 Movement Powers, Scales & Teleport Coordinates
+  for (let i = 0; i < 600; i++) {
+    const s = Number((0.4 + (i % 46) * 0.1).toFixed(2));
+    add(`pwr_spd_${i}`, 'Powers & Warps (3,000)', '⚡', `Speed Boost ${s}x (#${i + 1})`, { kind: 'power', op: 'speed', value: s });
+  }
+  for (let i = 0; i < 600; i++) {
+    const j = Number((0.6 + (i % 25) * 0.1).toFixed(2));
+    add(`pwr_jmp_${i}`, 'Powers & Warps (3,000)', '🦘', `Jump Power ${j}x (#${i + 1})`, { kind: 'power', op: 'jump', value: j });
+  }
+  for (let i = 0; i < 600; i++) {
+    const g = Number((0.2 + (i % 24) * 0.1).toFixed(2));
+    add(`pwr_grv_${i}`, 'Powers & Warps (3,000)', '🌕', `Gravity ${g}x (#${i + 1})`, { kind: 'power', op: 'grav', value: g });
+  }
+  for (let i = 0; i < 600; i++) {
+    const sc = Number((0.45 + (i % 20) * 0.1).toFixed(2));
+    add(`pwr_sz_${i}`, 'Powers & Warps (3,000)', '🧍', `Avatar Scale ${sc}x (#${i + 1})`, { kind: 'power', op: 'size', value: sc });
+  }
+  for (let i = 0; i < 600; i++) {
+    const mode = i % 10;
+    if (mode === 0) add(`pwr_u_${i}`, 'Powers & Warps (3,000)', '🪽', `Enable Flight Wings #${i}`, { kind: 'power', op: 'fly', value: true });
+    else if (mode === 1) add(`pwr_u_${i}`, 'Powers & Warps (3,000)', '🦶', `Land Wings #${i}`, { kind: 'power', op: 'fly', value: false });
+    else if (mode === 2) add(`pwr_u_${i}`, 'Powers & Warps (3,000)', '👻', `Toggle Ghost Mode #${i}`, { kind: 'power', op: 'ghost', value: true });
+    else if (mode === 3) add(`pwr_u_${i}`, 'Powers & Warps (3,000)', '🌀', `Toggle Auto-Spin #${i}`, { kind: 'power', op: 'autospin', value: true });
+    else if (mode === 4) add(`pwr_u_${i}`, 'Powers & Warps (3,000)', '🐇', `Toggle Bunny-Hop #${i}`, { kind: 'power', op: 'autohop', value: true });
+    else if (mode === 5) add(`pwr_u_${i}`, 'Powers & Warps (3,000)', '🔄', `Reset All Powers #${i}`, { kind: 'power', op: 'reset', value: true });
     else {
-      const sf = sfxOps[i % sfxOps.length];
-      const fBase = 320 + i * 45;
-      add(`syn_fx_${i}`, 'Soundboard (120)', '🔊', i < 7 ? `SFX: ${sf[1]}` : `Chime Effect #${i}`, i < 7 ? { kind: 'sound', op: 'sfx', value: sf[0] } : { kind: 'sound', op: 'tone', value: fBase });
+      const ang = (i * 0.31) % (Math.PI * 2);
+      const rad = 10 + (i % 38);
+      add(`pwr_u_${i}`, 'Powers & Warps (3,000)', '🧭', `Warp Sector ${Math.round((ang * 180) / Math.PI)}° @ ${rad}m`, {
+        kind: 'power',
+        op: 'tp',
+        value: [Number((Math.cos(ang) * rad).toFixed(1)), 1.0, Number((Math.sin(ang) * rad).toFixed(1))],
+      });
     }
-  } // +24 = 120
-
-  // 10. 240 Instant Outfit & Hair/Skin Fashion Palettes
-  for (let i = 0; i < 120; i++) {
-    const h1 = (i * 29) % 360;
-    const h2 = (h1 + 140) % 360;
-    const top = `hsl(${h1}, 78%, 76%)`;
-    const bot = `hsl(${h2}, 48%, 36%)`;
-    add(`fit_out_${i}`, 'Fashion Styles (240)', '👗', `Outfit Set #${i + 1}`, { kind: 'fashion', op: 'outfit', top, bottom: bot });
-  }
-  for (let i = 0; i < 120; i++) {
-    const h = (i * 31) % 360;
-    const hair = `hsl(${h}, 72%, ${38 + (i % 4) * 11}%)`;
-    add(`fit_hair_${i}`, 'Fashion Styles (240)', '💇', `Hair Dye #${i + 1}`, { kind: 'fashion', op: 'hair', hair });
   }
 
-  // 11. 80 Fun Utilities, Dice, Fortunes & Roleplay Calls
-  for (let i = 0; i < 20; i++) {
-    const sides = [4, 6, 8, 10, 12, 20, 50, 100][i % 8];
-    add(`fun_dice_${i}`, 'Fun & RP Tools (80)', '🎲', `Roll d${sides} (#${i + 1})`, { kind: 'fun', op: 'dice', sides });
+  // 8. 4,500 Soundboard Notes, Chords & SFX
+  const waves = ['sine', 'triangle', 'square', 'sawtooth'];
+  const noteNames = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+  for (let i = 0; i < 2250; i++) {
+    const semi = i % 60;
+    const freq = 130.81 * Math.pow(2, semi / 12);
+    const w = waves[Math.floor(i / 60) % waves.length];
+    const oct = 2 + Math.floor(semi / 12);
+    add(`syn_n_${i}`, 'Soundboard (4,500)', '🎹', `${noteNames[semi % 12]}${oct} (${w}) #${i + 1}`, {
+      kind: 'sound',
+      op: 'tone',
+      value: freq,
+      wave: w,
+    });
   }
-  const rpLines = [
-    'Hi everyone! Anyone want to tour houses?', 'Let’s meet at Maplecrest Plaza!', 'Who wants to play Minigames?',
-    'Visiting FreshMart Grocery for snacks!', 'Come see my apartment remodel!', 'Flying above the skyline!',
-    'Need a teammate for the Sky Obby!', 'Coffee & croissants at Velvet Bakery!', 'Working a delivery shift right now!',
-    'Good luck on Gem Sweeper!',
+  for (let i = 0; i < 2250; i++) {
+    const root = i % 24;
+    const f0 = 220 * Math.pow(2, root / 12);
+    const kind = i % 3;
+    const chord = kind === 0
+      ? [f0, f0 * 1.2599, f0 * 1.4983]
+      : kind === 1
+      ? [f0, f0 * 1.1892, f0 * 1.4983, f0 * 1.7818]
+      : [f0, f0 * 1.3348, f0 * 1.4983, f0 * 2.0];
+    add(`syn_c_${i}`, 'Soundboard (4,500)', '🎶', `${kind === 0 ? 'Major' : kind === 1 ? 'Min7' : 'Sus4'} Chord #${i + 1}`, {
+      kind: 'sound',
+      op: 'chord',
+      value: chord,
+    });
+  }
+
+  // 9. 2,500 Camera Lenses, Filters & Graphics Tweaks
+  for (let i = 0; i < 1200; i++) {
+    const hue = (i * 13) % 360;
+    const sat = Number((0.7 + (i % 10) * 0.12).toFixed(2));
+    const bri = Number((0.9 + (i % 6) * 0.05).toFixed(2));
+    add(`cam_flt_${i}`, 'Camera & Graphics (2,500)', '🎞️', `Color Filter Hue ${hue}° • Sat ${sat}x`, {
+      kind: 'camera',
+      op: 'filter',
+      value: `hue-rotate(${hue}deg) saturate(${sat}) brightness(${bri})`,
+    });
+  }
+  for (let i = 0; i < 650; i++) {
+    const fov = 26 + (i % 70);
+    add(`cam_fov_${i}`, 'Camera & Graphics (2,500)', '🔭', `Lens FOV ${fov}° #${i + 1}`, { kind: 'camera', op: 'fov', value: fov });
+  }
+  for (let i = 0; i < 650; i++) {
+    const str = Number((0.05 + (i % 20) * 0.05).toFixed(2));
+    add(`cam_blm_${i}`, 'Camera & Graphics (2,500)', '🌟', `Bloom Glow ${str} #${i + 1}`, { kind: 'camera', op: 'bloom', value: str });
+  }
+
+  // 10. 3,500 World Prop & Collectible Toy Spawner
+  const shapes = [
+    ['cube', '🧊', 'Prism Cube'], ['sphere', '🔮', 'Dream Orb'], ['star', '⭐', 'Star Crystal'],
+    ['cone', '🍦', 'Ice Cone'], ['torus', '🍩', 'Halo Ring'], ['pillar', '🏛️', 'Marble Pillar'],
+    ['lamp', '🏮', 'Glow Lantern'],
   ];
-  for (let i = 0; i < 60; i++) {
-    const mode = i % 3;
-    if (mode === 0) {
-      add(`fun_rp_${i}`, 'Fun & RP Tools (80)', '💬', `Quick Bubble: "${rpLines[i % rpLines.length].slice(0, 22)}..."`, { kind: 'fun', op: 'say', text: rpLines[i % rpLines.length] });
-    } else if (mode === 1) {
-      add(`fun_luck_${i}`, 'Fun & RP Tools (80)', '🥠', `Fortune Cookie #${i + 1}`, { kind: 'fun', op: 'fortune', idx: i });
+  for (let i = 0; i < 3500; i++) {
+    const sh = shapes[i % shapes.length];
+    const col = hslHex((i * 19) % 360, 84, 65);
+    add(`prop_${i}`, 'World Prop Spawner (3,500)', sh[1], `Spawn ${sh[2]} #${i + 1}`, {
+      kind: 'prop_spawn',
+      shape: sh[0],
+      color: col,
+    });
+  }
+
+  // 11. 2,000 Pet Treats, Dyes & Tricks
+  const petTricks = ['jump', 'spin', 'rollover', 'flip', 'hover', 'dance', 'zoomies', 'rainbow_pet', 'giant_pet', 'tiny_pet', 'normal_pet'];
+  for (let i = 0; i < 2000; i++) {
+    if (i % 4 === 0) {
+      const tr = petTricks[Math.floor(i / 4) % petTricks.length];
+      add(`pet_t_${i}`, 'Pet Treats & Dyes (2,000)', '🐾', `Pet Trick: ${tr} #${i + 1}`, { kind: 'pet_trick', value: tr });
     } else {
-      add(`fun_rname_${i}`, 'Fun & RP Tools (80)', '🎭', `Randomize Full Look #${i + 1}`, { kind: 'fun', op: 'randlook' });
+      const c1 = hslHex((i * 31) % 360, 82, 76);
+      const c2 = hslHex((i * 53 + 120) % 360, 85, 64);
+      add(`pet_d_${i}`, 'Pet Treats & Dyes (2,000)', '🎨', `Pet Paint Coat #${i + 1}`, { kind: 'pet_color', value: c1, accent: c2 });
     }
   }
 
-  // 12. 160 Performance, Graphics, Sun Warmth & Exposure Tweaks
-  [
-    ['perf_fast', '⚡', 'Enable 60 FPS Fast Render Mode', 'fast', true],
-    ['perf_ultra', '💎', 'Enable Ultra Realistic Bloom Mode', 'fast', false],
-    ['perf_fps', '📊', 'Toggle Live FPS Monitor HUD', 'fps', true],
-    ['perf_dpr_lo', '🔋', 'Battery Resolution (0.85x)', 'dpr', 0.85],
-    ['perf_dpr_med', '🖥️', 'Balanced Resolution (1.25x)', 'dpr', 1.25],
-    ['perf_dpr_hi', '✨', 'Retina Crisp Resolution (1.6x)', 'dpr', 1.6],
-    ['perf_shd_off', '🚫', 'Disable Shadows (Max FPS)', 'shadows', false],
-    ['perf_shd_on', '🌤️', 'Enable Soft Shadows', 'shadows', true],
-  ].forEach(([id, ic, lb, op, val]) => add(`gfx_${id}`, 'Graphics & Lighting (160)', ic, lb, { kind: 'gfx', op, value: val }));
-  for (let i = 0; i < 32; i++) {
-    const exp = Number((0.72 + i * 0.025).toFixed(2));
-    add(`gfx_exp_${i}`, 'Graphics & Lighting (160)', '☀️', `Exposure ${exp}`, { kind: 'gfx', op: 'exposure', value: exp });
+  // 12. 2,000 Titles, Dice & Roleplay Callouts
+  const baseTitles = [
+    'Explorer', 'Architect', 'Boba Lover', 'Star Collector', 'Pet Whisperer', 'Speedway Champ',
+    'Obby Legend', 'Dreamer', 'VIP', 'Photographer', 'Chef', 'DJ', 'Stargazer', 'Royal Host',
+    'Dragon Tamer', 'Egg Hatcher', 'Cosmic Voyager', 'Cozy Mayor', 'Trendsetter', 'Guild Master',
+  ];
+  for (let i = 0; i < 1000; i++) {
+    const tl = i === 0 ? '' : `${baseTitles[i % baseTitles.length]} Tier ${Math.floor(i / baseTitles.length) + 1}`;
+    add(`title_${i}`, 'Titles & RP Tools (2,000)', tl ? '🏷️' : '🚫', tl ? `Title: ${tl}` : 'Clear Name Title', { kind: 'title', value: tl });
   }
-  for (let i = 0; i < 120; i++) {
-    const hue = (i * 19) % 360;
-    add(`gfx_amb_${i}`, 'Graphics & Lighting (160)', '🌈', `Sky Horizon Tint #${i + 1}`, { kind: 'gfx', op: 'horizon', color: `hsl(${hue}, 78%, 74%)` });
+  for (let i = 0; i < 1000; i++) {
+    if (i % 2 === 0) {
+      const sides = 4 + (i % 97);
+      add(`dice_${i}`, 'Titles & RP Tools (2,000)', '🎲', `Roll d${sides} #${i + 1}`, { kind: 'fun', op: 'dice', sides });
+    } else {
+      add(`luck_${i}`, 'Titles & RP Tools (2,000)', '🥠', `Lucky Fortune #${i + 1}`, { kind: 'fun', op: 'fortune', idx: i });
+    }
   }
 
   return features;
@@ -298,6 +327,7 @@ export class ExtraFeaturesController {
     this.features = createFeaturesCatalog();
     this.auraGroup = null;
     this.auraDots = [];
+    this.spawnedProps = [];
     this.weatherSystem = null;
     this.weatherMode = 'clear';
     this.weatherDensity = 1.0;
@@ -393,6 +423,45 @@ export class ExtraFeaturesController {
     this.weatherSystem = pts;
   }
 
+  _spawnToyProp(shape, color) {
+    let geo;
+    if (shape === 'sphere') geo = new THREE.SphereGeometry(0.42, 16, 12);
+    else if (shape === 'star') geo = new THREE.OctahedronGeometry(0.45, 0);
+    else if (shape === 'cone') geo = new THREE.ConeGeometry(0.38, 0.85, 12);
+    else if (shape === 'torus') geo = new THREE.TorusGeometry(0.36, 0.12, 10, 22);
+    else if (shape === 'pillar') geo = new THREE.CylinderGeometry(0.26, 0.3, 1.5, 12);
+    else if (shape === 'lamp') geo = new THREE.DodecahedronGeometry(0.38, 0);
+    else geo = new THREE.BoxGeometry(0.68, 0.68, 0.68);
+
+    const mesh = new THREE.Mesh(
+      geo,
+      new THREE.MeshStandardMaterial({
+        color,
+        roughness: 0.3,
+        metalness: 0.15,
+        emissive: color,
+        emissiveIntensity: shape === 'lamp' || shape === 'star' ? 0.65 : 0.12,
+      })
+    );
+    const pos = this.character.root.position;
+    const yaw = this.character.facingAngle || 0;
+    mesh.position.set(
+      pos.x + Math.sin(yaw) * 1.9,
+      Math.max(0.4, pos.y + (shape === 'pillar' ? 0.75 : 0.45)),
+      pos.z + Math.cos(yaw) * 1.9
+    );
+    mesh.castShadow = true;
+    this.scene.add(mesh);
+    this.spawnedProps.push(mesh);
+    if (this.spawnedProps.length > 24) {
+      const old = this.spawnedProps.shift();
+      this.scene.remove(old);
+      old.geometry?.dispose?.();
+      old.material?.dispose?.();
+    }
+    this.musicPlayer?.playSfx('pop');
+  }
+
   triggerFeature(f) {
     const p = f.payload;
     if (p.kind === 'emote') {
@@ -407,10 +476,12 @@ export class ExtraFeaturesController {
       this.pet.triggerTrick(p.value);
       this.musicPlayer?.playSfx('pop');
     } else if (p.kind === 'pet_color') {
-      this.pet.setState({ color: p.value });
+      this.pet.setState({ color: p.value, accentColor: p.accent || this.pet.state.accentColor, rainbow: false });
       this.musicPlayer?.playSfx('pop');
     } else if (p.kind === 'title') {
       this.character.setTitleBadge(p.value);
+    } else if (p.kind === 'prop_spawn') {
+      this._spawnToyProp(p.shape, p.color);
     } else if (p.kind === 'camera') {
       if (p.op === 'fov') {
         this.camera.fov = p.value;
@@ -473,7 +544,7 @@ export class ExtraFeaturesController {
     } else if (p.kind === 'sound') {
       const ctx = this.musicPlayer?.audioCtx;
       if (p.op === 'sfx') this.musicPlayer?.playSfx(p.value);
-      else if (p.op === 'tone') playSynthTone(ctx, p.value, 0.24, 'triangle', 0.1);
+      else if (p.op === 'tone') playSynthTone(ctx, p.value, 0.24, p.wave || 'triangle', 0.09);
       else if (p.op === 'chord') p.value.forEach((fq, idx) => window.setTimeout(() => playSynthTone(ctx, fq, 0.3, 'sine', 0.08), idx * 45));
       else if (p.op === 'bgm') {
         if (p.value === 'toggle') this.musicPlayer?.toggle();
@@ -484,6 +555,8 @@ export class ExtraFeaturesController {
         this.character.setCustomization({ topColor: p.top, bottomColor: p.bottom });
       } else if (p.op === 'hair') {
         this.character.setCustomization({ hairColor: p.hair });
+      } else if (p.op === 'accessory') {
+        this.character.setCustomization({ accessory: p.acc, accessoryColor: p.color });
       }
       this.musicPlayer?.playSfx('pop');
     } else if (p.kind === 'fun') {
@@ -497,7 +570,7 @@ export class ExtraFeaturesController {
       } else if (p.op === 'fortune') {
         const fortunes = [
           '✨ Today brings good friends and lucky catches!',
-          '🌟 Explore Maplecrest Lot #7 for a bright surprise!',
+          '🌟 Hatch a Mythic Pet from the Royal Rainbow Egg!',
           '🧋 Sweet boba luck follows you everywhere today!',
           '🚀 High jumps & smooth obbies await you!',
         ];
@@ -536,17 +609,25 @@ export class ExtraFeaturesController {
     if (!modal || !grid || !tabs) return;
 
     const cats = ['All', ...Array.from(new Set(this.features.map((f) => f.cat)))];
+    tabs.innerHTML = '';
+    const tabButtons = [];
+    cats.forEach((cat) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip-btn' + (this.activeCategory === cat ? ' active' : '');
+      b.textContent = cat;
+      b.addEventListener('click', () => {
+        this.activeCategory = cat;
+        this.page = 0;
+        render();
+      });
+      tabs.appendChild(b);
+      tabButtons.push({ cat, btn: b });
+    });
+
     const render = () => {
       const q = (search?.value || '').trim().toLowerCase();
-      tabs.innerHTML = '';
-      cats.forEach((cat) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'chip-btn' + (this.activeCategory === cat ? ' active' : '');
-        b.textContent = cat;
-        b.addEventListener('click', () => { this.activeCategory = cat; this.page = 0; render(); });
-        tabs.appendChild(b);
-      });
+      tabButtons.forEach(({ cat, btn }) => btn.classList.toggle('active', this.activeCategory === cat));
 
       const filtered = this.features.filter((f) => {
         if (this.activeCategory !== 'All' && f.cat !== this.activeCategory) return false;
@@ -558,7 +639,7 @@ export class ExtraFeaturesController {
       const slice = filtered.slice(this.page * this.pageSize, (this.page + 1) * this.pageSize);
 
       if (countLabel) {
-        countLabel.textContent = `Showing ${slice.length} of ${filtered.length} (${this.features.length} Total Features) • Page ${this.page + 1}/${totalPages}`;
+        countLabel.textContent = `Showing ${slice.length} of ${filtered.length.toLocaleString()} (${this.features.length.toLocaleString()} Total) • Page ${this.page + 1}/${totalPages.toLocaleString()}`;
       }
 
       grid.innerHTML = '';

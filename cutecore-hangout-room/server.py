@@ -78,6 +78,17 @@ public_servers = {
     'sunflower_farm': {'id': 'sunflower_farm', 'name': 'Sunflower Meadow Farm', 'aesthetic': 'tropical', 'mood': 'minimalist', 'maxPlayers': 30, 'isOfficial': True},
     'winter_rink': {'id': 'winter_rink', 'name': 'Winter Ice Rink Plaza', 'aesthetic': 'cabin', 'mood': 'cabin', 'maxPlayers': 30, 'isOfficial': True},
     'sunset_speedway': {'id': 'sunset_speedway', 'name': 'Sunset Grand Speedway', 'aesthetic': 'minimalist', 'mood': 'sunset', 'maxPlayers': 30, 'isOfficial': True},
+    'cozy_island': {'id': 'cozy_island', 'name': 'Cozy Islands (Farming & Homestead)', 'aesthetic': 'tropical', 'mood': 'sunset', 'maxPlayers': 30, 'isOfficial': True},
+    'concert_arena': {'id': 'concert_arena', 'name': 'Live Concert & Event Arena', 'aesthetic': 'cyberpunk', 'mood': 'cyberpunk', 'maxPlayers': 40, 'isOfficial': True},
+    'shared_street': {'id': 'shared_street', 'name': 'Shared Neighborhood Street (15 Lots)', 'aesthetic': 'cutecore', 'mood': 'sunset', 'maxPlayers': 30, 'isOfficial': True},
+    'clubhouse': {'id': 'clubhouse', 'name': 'Club Guild Hall & Clubhouse', 'aesthetic': 'cutecore', 'mood': 'sunset', 'maxPlayers': 30, 'isOfficial': True},
+    'creator_mall': {'id': 'creator_mall', 'name': 'CozyVerse Creator Mall (UGC)', 'aesthetic': 'cutecore', 'mood': 'sunset', 'maxPlayers': 40, 'isOfficial': True},
+    'theme_park': {'id': 'theme_park', 'name': 'CozyVerse Theme Park & Coasters', 'aesthetic': 'cutecore', 'mood': 'sunset', 'maxPlayers': 36, 'isOfficial': True},
+    'deep_reef': {'id': 'deep_reef', 'name': 'Deep-Sea Reef & Ruins', 'aesthetic': 'tropical', 'mood': 'tropical', 'maxPlayers': 30, 'isOfficial': True},
+    'obby_tower': {'id': 'obby_tower', 'name': 'High-Stakes Endless Obby Tower', 'aesthetic': 'cyberpunk', 'mood': 'sunset', 'maxPlayers': 30, 'isOfficial': True},
+    'mystery_manor': {'id': 'mystery_manor', 'name': 'Mystery Mansion (Deduction)', 'aesthetic': 'gothic', 'mood': 'gothic', 'maxPlayers': 30, 'isOfficial': True},
+    'trading_plaza': {'id': 'trading_plaza', 'name': 'Live Trading Plaza & Auctions', 'aesthetic': 'cutecore', 'mood': 'sunset', 'maxPlayers': 36, 'isOfficial': True},
+    'academy_campus': {'id': 'academy_campus', 'name': 'CozyVerse Academy & School', 'aesthetic': 'academia', 'mood': 'academia', 'maxPlayers': 30, 'isOfficial': True},
     'obby_sky': {'id': 'obby_sky', 'name': 'Sky Obby Clouds', 'aesthetic': 'cutecore', 'mood': 'cotton_candy', 'maxPlayers': 30, 'isOfficial': True, 'isObby': True},
     'obby_candy': {'id': 'obby_candy', 'name': 'Candy Cloud Escape', 'aesthetic': 'cutecore', 'mood': 'sunset', 'maxPlayers': 30, 'isOfficial': True, 'isObby': True},
     'obby_lava': {'id': 'obby_lava', 'name': 'Volcano Floor Is Lava', 'aesthetic': 'cyberpunk', 'mood': 'sunset', 'maxPlayers': 30, 'isOfficial': True, 'isObby': True},
@@ -199,6 +210,150 @@ def init_db():
                     created_at REAL NOT NULL
                 )
             ''')
+            conn.execute('''
+                CREATE TABLE IF NOT EXISTS marketplace_items (
+                    id TEXT PRIMARY KEY,
+                    seller_username TEXT NOT NULL,
+                    seller_display TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    kind TEXT NOT NULL,
+                    price INTEGER NOT NULL DEFAULT 10,
+                    payload_json TEXT NOT NULL,
+                    sales_count INTEGER NOT NULL DEFAULT 0,
+                    created_at REAL NOT NULL
+                )
+            ''')
+            conn.execute('''
+                CREATE TABLE IF NOT EXISTS grand_prix_scores (
+                    username TEXT PRIMARY KEY,
+                    display_name TEXT NOT NULL,
+                    best_lap_sec REAL NOT NULL,
+                    wins INTEGER NOT NULL DEFAULT 0,
+                    trophies INTEGER NOT NULL DEFAULT 0,
+                    car_name TEXT NOT NULL DEFAULT 'Turbo GT',
+                    updated_at REAL NOT NULL
+                )
+            ''')
+            conn.execute('''
+                CREATE TABLE IF NOT EXISTS clubs (
+                    id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    emblem TEXT NOT NULL DEFAULT '🌸',
+                    motto TEXT NOT NULL DEFAULT '',
+                    owner_username TEXT NOT NULL,
+                    bank_stars INTEGER NOT NULL DEFAULT 0,
+                    house_json TEXT NOT NULL,
+                    created_at REAL NOT NULL
+                )
+            ''')
+            conn.execute('''
+                CREATE TABLE IF NOT EXISTS club_members (
+                    club_id TEXT NOT NULL,
+                    username TEXT NOT NULL,
+                    role TEXT NOT NULL DEFAULT 'member',
+                    joined_at REAL NOT NULL,
+                    PRIMARY KEY (club_id, username)
+                )
+            ''')
+            conn.execute('''
+                CREATE TABLE IF NOT EXISTS contest_entries (
+                    id TEXT PRIMARY KEY,
+                    theme_id TEXT NOT NULL,
+                    username TEXT NOT NULL,
+                    display_name TEXT NOT NULL,
+                    kind TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    preview_data TEXT NOT NULL DEFAULT '',
+                    votes INTEGER NOT NULL DEFAULT 0,
+                    created_at REAL NOT NULL
+                )
+            ''')
+            conn.execute('''
+                CREATE TABLE IF NOT EXISTS contest_votes (
+                    theme_id TEXT NOT NULL,
+                    voter_key TEXT NOT NULL,
+                    entry_id TEXT NOT NULL,
+                    PRIMARY KEY (theme_id, voter_key)
+                )
+            ''')
+            conn.execute('''
+                CREATE TABLE IF NOT EXISTS player_shops (
+                    booth_id TEXT PRIMARY KEY,
+                    owner_username TEXT NOT NULL DEFAULT '',
+                    owner_display TEXT NOT NULL DEFAULT '',
+                    shop_name TEXT NOT NULL DEFAULT 'Available Storefront',
+                    items_json TEXT NOT NULL DEFAULT '[]',
+                    updated_at REAL NOT NULL
+                )
+            ''')
+            conn.execute('''
+                CREATE TABLE IF NOT EXISTS cozygram_posts (
+                    id TEXT PRIMARY KEY,
+                    author_username TEXT NOT NULL,
+                    author_display TEXT NOT NULL,
+                    world_name TEXT NOT NULL,
+                    caption TEXT NOT NULL,
+                    tags TEXT NOT NULL DEFAULT '',
+                    image_data TEXT NOT NULL,
+                    hearts INTEGER NOT NULL DEFAULT 0,
+                    created_at REAL NOT NULL
+                )
+            ''')
+            conn.execute('''
+                CREATE TABLE IF NOT EXISTS cozygram_likes (
+                    post_id TEXT NOT NULL,
+                    user_key TEXT NOT NULL,
+                    PRIMARY KEY (post_id, user_key)
+                )
+            ''')
+            conn.execute('''
+                CREATE TABLE IF NOT EXISTS auctions (
+                    id TEXT PRIMARY KEY,
+                    seller_username TEXT NOT NULL,
+                    seller_display TEXT NOT NULL,
+                    item_title TEXT NOT NULL,
+                    kind TEXT NOT NULL,
+                    payload_json TEXT NOT NULL,
+                    current_bid INTEGER NOT NULL DEFAULT 5,
+                    highest_bidder TEXT NOT NULL DEFAULT '',
+                    highest_bidder_display TEXT NOT NULL DEFAULT '',
+                    ends_at REAL NOT NULL,
+                    created_at REAL NOT NULL
+                )
+            ''')
+            conn.execute('''
+                CREATE TABLE IF NOT EXISTS prefab_packs (
+                    id TEXT PRIMARY KEY,
+                    author_username TEXT NOT NULL,
+                    author_display TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    objects_json TEXT NOT NULL,
+                    created_at REAL NOT NULL
+                )
+            ''')
+            conn.execute('''
+                CREATE TABLE IF NOT EXISTS place_versions (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    place_id TEXT NOT NULL,
+                    owner_username TEXT NOT NULL,
+                    data_json TEXT NOT NULL,
+                    created_at REAL NOT NULL
+                )
+            ''')
+            conn.execute('''
+                CREATE TABLE IF NOT EXISTS place_analytics (
+                    place_id TEXT PRIMARY KEY,
+                    plays INTEGER NOT NULL DEFAULT 0,
+                    likes INTEGER NOT NULL DEFAULT 0,
+                    stars_earned INTEGER NOT NULL DEFAULT 0
+                )
+            ''')
+            for bi in range(1, 7):
+                conn.execute(
+                    '''INSERT OR IGNORE INTO player_shops (booth_id, owner_username, owner_display, shop_name, items_json, updated_at)
+                       VALUES (?, '', '', ?, '[]', ?)''',
+                    (f'booth_{bi}', f'Lobby Storefront #{bi} (Unclaimed)', time.time()),
+                )
             # Backfill legacy single-token sessions into account_sessions
             conn.execute('''
                 INSERT OR IGNORE INTO account_sessions (token, username, created_at)
@@ -697,6 +852,14 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
                              updated_at = excluded.updated_at''',
                         (pid, row['username'], pname, place_json, is_pub, time.time()),
                     )
+                    conn.execute(
+                        'INSERT INTO place_versions (place_id, owner_username, data_json, created_at) VALUES (?, ?, ?, ?)',
+                        (pid, row['username'], place_json, time.time()),
+                    )
+                    conn.execute(
+                        'INSERT OR IGNORE INTO place_analytics (place_id, plays, likes, stars_earned) VALUES (?, 0, 0, 0)',
+                        (pid,),
+                    )
                     conn.commit()
                 finally:
                     conn.close()
@@ -910,6 +1073,478 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
             self._send_json(200, {'ok': True, 'message': pkt})
             return
 
+        if clean_path == '/api/marketplace/publish':
+            row = _get_account_by_token(str(data.get('token') or ''))
+            if not row:
+                self._send_json(401, {'ok': False, 'error': 'Sign in to publish to the Creator Marketplace!'})
+                return
+            title = str(data.get('title') or '').strip()[:42]
+            kind = str(data.get('kind') or 'shirt')
+            price = max(1, min(1000, int(data.get('price') or 5)))
+            payload = data.get('payload')
+            if not title or kind not in ('shirt', 'obj_hat', 'prefab') or not isinstance(payload, dict):
+                self._send_json(400, {'ok': False, 'error': 'Invalid marketplace item.'})
+                return
+            mid = f"mkt_{uuid.uuid4().hex[:10]}"
+            pjson = json.dumps(payload)
+            with db_lock:
+                conn = _get_db()
+                try:
+                    conn.execute(
+                        '''INSERT INTO marketplace_items (id, seller_username, seller_display, title, kind, price, payload_json, sales_count, created_at)
+                           VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)''',
+                        (mid, row['username'], row['display_name'], title, kind, price, pjson, time.time()),
+                    )
+                    conn.commit()
+                finally:
+                    conn.close()
+            self._send_json(200, {'ok': True, 'id': mid})
+            return
+
+        if clean_path == '/api/marketplace/buy':
+            buyer = _get_account_by_token(str(data.get('token') or ''))
+            mid = str(data.get('id') or '').strip()
+            with db_lock:
+                conn = _get_db()
+                try:
+                    item = conn.execute('SELECT * FROM marketplace_items WHERE id = ?', (mid,)).fetchone()
+                    if not item:
+                        self._send_json(404, {'ok': False, 'error': 'Item not found.'})
+                        return
+                    conn.execute('UPDATE marketplace_items SET sales_count = sales_count + 1 WHERE id = ?', (mid,))
+                    cut = max(1, int(round(item['price'] * 0.7)))
+                    seller_row = conn.execute('SELECT bag_json FROM accounts WHERE username = ?', (item['seller_username'],)).fetchone()
+                    if seller_row and (not buyer or buyer['username'] != item['seller_username']):
+                        bag = {}
+                        try:
+                            bag = json.loads(seller_row['bag_json']) if seller_row['bag_json'] else {}
+                        except Exception:
+                            bag = {}
+                        bag['stars'] = int(bag.get('stars') or 0) + cut
+                        conn.execute('UPDATE accounts SET bag_json = ? WHERE username = ?', (json.dumps(bag), item['seller_username']))
+                    conn.commit()
+                    payload = json.loads(item['payload_json'])
+                finally:
+                    conn.close()
+            if not buyer or buyer['username'] != item['seller_username']:
+                send_to_username(item['seller_username'], {
+                    'type': 'stars_earned',
+                    'delta': max(1, int(round(item['price'] * 0.7))),
+                    'reason': f"Marketplace sale: {item['title']}",
+                })
+            self._send_json(200, {
+                'ok': True,
+                'item': {
+                    'id': item['id'],
+                    'title': item['title'],
+                    'kind': item['kind'],
+                    'price': item['price'],
+                    'sellerDisplay': item['seller_display'],
+                    'payload': payload,
+                },
+            })
+            return
+
+        if clean_path == '/api/racing/submit':
+            row = _get_account_by_token(str(data.get('token') or ''))
+            uname = row['username'] if row else f"guest_{_normalize_username(data.get('displayName') or 'racer').lower() or 'racer'}"
+            disp = row['display_name'] if row else str(data.get('displayName') or 'Racer')[:20]
+            lap_sec = max(4.0, float(data.get('lapSec') or 999.0))
+            won = bool(data.get('won', True))
+            car_name = str(data.get('carName') or 'Turbo GT')[:28]
+            with db_lock:
+                conn = _get_db()
+                try:
+                    cur = conn.execute('SELECT * FROM grand_prix_scores WHERE username = ?', (uname,)).fetchone()
+                    if cur:
+                        best = min(float(cur['best_lap_sec']), lap_sec)
+                        wins = int(cur['wins']) + (1 if won else 0)
+                        trophies = int(cur['trophies']) + (3 if won else 1)
+                        conn.execute(
+                            'UPDATE grand_prix_scores SET display_name=?, best_lap_sec=?, wins=?, trophies=?, car_name=?, updated_at=? WHERE username=?',
+                            (disp, best, wins, trophies, car_name, time.time(), uname),
+                        )
+                    else:
+                        conn.execute(
+                            'INSERT INTO grand_prix_scores (username, display_name, best_lap_sec, wins, trophies, car_name, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+                            (uname, disp, lap_sec, 1 if won else 0, 3 if won else 1, car_name, time.time()),
+                        )
+                    conn.commit()
+                finally:
+                    conn.close()
+            self._send_json(200, {'ok': True})
+            return
+
+        if clean_path == '/api/clubs/create':
+            row = _get_account_by_token(str(data.get('token') or ''))
+            if not row:
+                self._send_json(401, {'ok': False, 'error': 'Sign in to create a Club!'})
+                return
+            name = str(data.get('name') or '').strip()[:28]
+            emblem = str(data.get('emblem') or '🌸').strip()[:6] or '🌸'
+            motto = str(data.get('motto') or '').strip()[:64]
+            if len(name) < 2:
+                self._send_json(400, {'ok': False, 'error': 'Club name must be at least 2 characters.'})
+                return
+            cid = f"club_{uuid.uuid4().hex[:8]}"
+            club_house = create_default_house(cid, f"{name} Clubhouse")
+            club_house['isPrivate'] = False
+            with db_lock:
+                conn = _get_db()
+                try:
+                    conn.execute(
+                        'INSERT INTO clubs (id, name, emblem, motto, owner_username, bank_stars, house_json, created_at) VALUES (?, ?, ?, ?, ?, 0, ?, ?)',
+                        (cid, name, emblem, motto, row['username'], json.dumps(club_house), time.time()),
+                    )
+                    conn.execute(
+                        'INSERT OR REPLACE INTO club_members (club_id, username, role, joined_at) VALUES (?, ?, ?, ?)',
+                        (cid, row['username'], 'founder', time.time()),
+                    )
+                    conn.commit()
+                finally:
+                    conn.close()
+            self._send_json(200, {'ok': True, 'clubId': cid})
+            return
+
+        if clean_path == '/api/clubs/join':
+            row = _get_account_by_token(str(data.get('token') or ''))
+            cid = str(data.get('clubId') or '').strip()
+            if not row or not cid:
+                self._send_json(401, {'ok': False, 'error': 'Sign in to join a Club!'})
+                return
+            with db_lock:
+                conn = _get_db()
+                try:
+                    ex = conn.execute('SELECT 1 FROM clubs WHERE id = ?', (cid,)).fetchone()
+                    if not ex:
+                        self._send_json(404, {'ok': False, 'error': 'Club not found.'})
+                        return
+                    conn.execute(
+                        'INSERT OR IGNORE INTO club_members (club_id, username, role, joined_at) VALUES (?, ?, ?, ?)',
+                        (cid, row['username'], 'member', time.time()),
+                    )
+                    conn.commit()
+                finally:
+                    conn.close()
+            self._send_json(200, {'ok': True})
+            return
+
+        if clean_path == '/api/clubs/bank':
+            row = _get_account_by_token(str(data.get('token') or ''))
+            cid = str(data.get('clubId') or '').strip()
+            delta = int(data.get('delta') or 0)
+            if not row or not cid or delta == 0:
+                self._send_json(400, {'ok': False, 'error': 'Invalid club bank transaction.'})
+                return
+            with db_lock:
+                conn = _get_db()
+                try:
+                    club = conn.execute('SELECT * FROM clubs WHERE id = ?', (cid,)).fetchone()
+                    if not club:
+                        self._send_json(404, {'ok': False, 'error': 'Club not found.'})
+                        return
+                    new_bal = int(club['bank_stars']) + delta
+                    if new_bal < 0:
+                        self._send_json(400, {'ok': False, 'error': 'Not enough Stars in Club Bank.'})
+                        return
+                    conn.execute('UPDATE clubs SET bank_stars = ? WHERE id = ?', (new_bal, cid))
+                    conn.commit()
+                finally:
+                    conn.close()
+            self._send_json(200, {'ok': True, 'bankStars': new_bal})
+            return
+
+        if clean_path == '/api/clubs/decorate':
+            row = _get_account_by_token(str(data.get('token') or ''))
+            cid = str(data.get('clubId') or '').strip()
+            item = data.get('item')
+            if not row or not cid or not isinstance(item, dict):
+                self._send_json(400, {'ok': False, 'error': 'Invalid clubhouse item.'})
+                return
+            with db_lock:
+                conn = _get_db()
+                try:
+                    club = conn.execute('SELECT * FROM clubs WHERE id = ?', (cid,)).fetchone()
+                    if not club:
+                        self._send_json(404, {'ok': False, 'error': 'Club not found.'})
+                        return
+                    h = json.loads(club['house_json'])
+                    furn = h.get('furniture') or []
+                    if len(furn) < 120:
+                        item['uid'] = item.get('uid') or uuid.uuid4().hex[:8]
+                        furn.append(item)
+                        h['furniture'] = furn
+                        conn.execute('UPDATE clubs SET house_json = ? WHERE id = ?', (json.dumps(h), cid))
+                        conn.commit()
+                finally:
+                    conn.close()
+            broadcast_room('clubhouse', {'type': 'clubhouse_sync', 'clubId': cid, 'furniture': h['furniture']})
+            self._send_json(200, {'ok': True, 'furniture': h['furniture']})
+            return
+
+        if clean_path == '/api/contests/submit':
+            row = _get_account_by_token(str(data.get('token') or ''))
+            uname = row['username'] if row else f"guest_{_normalize_username(data.get('displayName') or 'player').lower() or 'player'}"
+            disp = row['display_name'] if row else str(data.get('displayName') or 'Player')[:20]
+            theme_id = str(data.get('themeId') or 'pastel_cafe')[:32]
+            kind = str(data.get('kind') or 'avatar')[:16]
+            title = str(data.get('title') or '').strip()[:42]
+            preview_data = str(data.get('previewData') or '')[:350000]
+            if not title:
+                self._send_json(400, {'ok': False, 'error': 'Title is required.'})
+                return
+            eid = f"ce_{uuid.uuid4().hex[:10]}"
+            with db_lock:
+                conn = _get_db()
+                try:
+                    conn.execute(
+                        'INSERT INTO contest_entries (id, theme_id, username, display_name, kind, title, preview_data, votes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)',
+                        (eid, theme_id, uname, disp, kind, title, preview_data, time.time()),
+                    )
+                    conn.commit()
+                finally:
+                    conn.close()
+            self._send_json(200, {'ok': True, 'id': eid})
+            return
+
+        if clean_path == '/api/contests/vote':
+            row = _get_account_by_token(str(data.get('token') or ''))
+            voter_key = row['username'] if row else str(data.get('voterKey') or 'guest')[:32]
+            entry_id = str(data.get('entryId') or '').strip()
+            with db_lock:
+                conn = _get_db()
+                try:
+                    ent = conn.execute('SELECT * FROM contest_entries WHERE id = ?', (entry_id,)).fetchone()
+                    if not ent:
+                        self._send_json(404, {'ok': False, 'error': 'Entry not found.'})
+                        return
+                    prev = conn.execute('SELECT 1 FROM contest_votes WHERE theme_id = ? AND voter_key = ?', (ent['theme_id'], voter_key)).fetchone()
+                    if prev:
+                        self._send_json(409, {'ok': False, 'error': 'You already voted in this week theme!'})
+                        return
+                    conn.execute('INSERT INTO contest_votes (theme_id, voter_key, entry_id) VALUES (?, ?, ?)', (ent['theme_id'], voter_key, entry_id))
+                    conn.execute('UPDATE contest_entries SET votes = votes + 1 WHERE id = ?', (entry_id,))
+                    conn.commit()
+                finally:
+                    conn.close()
+            self._send_json(200, {'ok': True})
+            return
+
+        if clean_path == '/api/shops/claim':
+            row = _get_account_by_token(str(data.get('token') or ''))
+            booth_id = str(data.get('boothId') or '').strip()
+            shop_name = str(data.get('shopName') or '').strip()[:36]
+            owner_user = row['username'] if row else f"guest_{_normalize_username(data.get('displayName') or 'host').lower() or 'host'}"
+            owner_disp = row['display_name'] if row else str(data.get('displayName') or 'Shopkeeper')[:20]
+            if not booth_id or not shop_name:
+                self._send_json(400, {'ok': False, 'error': 'Booth ID & shop name required.'})
+                return
+            with db_lock:
+                conn = _get_db()
+                try:
+                    conn.execute(
+                        'UPDATE player_shops SET owner_username=?, owner_display=?, shop_name=?, updated_at=? WHERE booth_id=?',
+                        (owner_user, owner_disp, shop_name, time.time(), booth_id),
+                    )
+                    conn.commit()
+                finally:
+                    conn.close()
+            broadcast_room('lobby', {'type': 'shops_updated'})
+            self._send_json(200, {'ok': True})
+            return
+
+        if clean_path == '/api/shops/stock':
+            booth_id = str(data.get('boothId') or '').strip()
+            items = data.get('items')
+            if not booth_id or not isinstance(items, list):
+                self._send_json(400, {'ok': False, 'error': 'Invalid stock list.'})
+                return
+            with db_lock:
+                conn = _get_db()
+                try:
+                    conn.execute(
+                        'UPDATE player_shops SET items_json=?, updated_at=? WHERE booth_id=?',
+                        (json.dumps(items[:16]), time.time(), booth_id),
+                    )
+                    conn.commit()
+                finally:
+                    conn.close()
+            broadcast_room('lobby', {'type': 'shops_updated'})
+            self._send_json(200, {'ok': True})
+            return
+
+        if clean_path == '/api/shops/buy':
+            booth_id = str(data.get('boothId') or '').strip()
+            item_id = str(data.get('itemId') or '').strip()
+            with db_lock:
+                conn = _get_db()
+                try:
+                    shop = conn.execute('SELECT * FROM player_shops WHERE booth_id = ?', (booth_id,)).fetchone()
+                    if not shop:
+                        self._send_json(404, {'ok': False, 'error': 'Booth not found.'})
+                        return
+                    items = json.loads(shop['items_json'] or '[]')
+                    picked = next((x for x in items if x.get('id') == item_id), None)
+                    if not picked:
+                        self._send_json(404, {'ok': False, 'error': 'Item sold out!'})
+                        return
+                    new_items = [x for x in items if x.get('id') != item_id]
+                    conn.execute('UPDATE player_shops SET items_json=?, updated_at=? WHERE booth_id=?', (json.dumps(new_items), time.time(), booth_id))
+                    price = max(1, int(picked.get('price') or 3))
+                    if shop['owner_username'] and not shop['owner_username'].startswith('guest_'):
+                        sr = conn.execute('SELECT bag_json FROM accounts WHERE username = ?', (shop['owner_username'],)).fetchone()
+                        if sr:
+                            bag = json.loads(sr['bag_json'] or '{}')
+                            bag['stars'] = int(bag.get('stars') or 0) + price
+                            conn.execute('UPDATE accounts SET bag_json = ? WHERE username = ?', (json.dumps(bag), shop['owner_username']))
+                    conn.commit()
+                finally:
+                    conn.close()
+            if shop['owner_username']:
+                send_to_username(shop['owner_username'], {'type': 'stars_earned', 'delta': price, 'reason': f"Shop sale: {picked.get('name')}"})
+            broadcast_room('lobby', {'type': 'shops_updated'})
+            self._send_json(200, {'ok': True, 'bought': picked})
+            return
+
+        if clean_path == '/api/cozygram/post':
+            row = _get_account_by_token(str(data.get('token') or ''))
+            uname = row['username'] if row else f"guest_{_normalize_username(data.get('displayName') or 'player').lower() or 'player'}"
+            disp = row['display_name'] if row else str(data.get('displayName') or 'Player')[:20]
+            world_name = str(data.get('worldName') or 'CozyVerse')[:40]
+            caption = str(data.get('caption') or '').strip()[:160]
+            tags = str(data.get('tags') or '').strip()[:80]
+            img_data = str(data.get('imageData') or '')[:450000]
+            if not caption or not img_data.startswith('data:image/'):
+                self._send_json(400, {'ok': False, 'error': 'Photo and caption are required.'})
+                return
+            pid = f"cg_{uuid.uuid4().hex[:10]}"
+            with db_lock:
+                conn = _get_db()
+                try:
+                    conn.execute(
+                        'INSERT INTO cozygram_posts (id, author_username, author_display, world_name, caption, tags, image_data, hearts, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)',
+                        (pid, uname, disp, world_name, caption, tags, img_data, time.time()),
+                    )
+                    conn.commit()
+                finally:
+                    conn.close()
+            self._send_json(200, {'ok': True, 'id': pid})
+            return
+
+        if clean_path == '/api/cozygram/heart':
+            row = _get_account_by_token(str(data.get('token') or ''))
+            user_key = row['username'] if row else str(data.get('voterKey') or 'guest')[:32]
+            pid = str(data.get('postId') or '').strip()
+            with db_lock:
+                conn = _get_db()
+                try:
+                    ex = conn.execute('SELECT author_username, caption FROM cozygram_posts WHERE id = ?', (pid,)).fetchone()
+                    if not ex:
+                        self._send_json(404, {'ok': False, 'error': 'Post not found.'})
+                        return
+                    liked = conn.execute('SELECT 1 FROM cozygram_likes WHERE post_id=? AND user_key=?', (pid, user_key)).fetchone()
+                    if liked:
+                        self._send_json(409, {'ok': False, 'error': 'Already liked!'})
+                        return
+                    conn.execute('INSERT INTO cozygram_likes (post_id, user_key) VALUES (?, ?)', (pid, user_key))
+                    conn.execute('UPDATE cozygram_posts SET hearts = hearts + 1 WHERE id = ?', (pid,))
+                    conn.commit()
+                finally:
+                    conn.close()
+            self._send_json(200, {'ok': True})
+            return
+
+        if clean_path == '/api/auctions/create':
+            row = _get_account_by_token(str(data.get('token') or ''))
+            if not row:
+                self._send_json(401, {'ok': False, 'error': 'Sign in to host an auction!'})
+                return
+            title = str(data.get('title') or '').strip()[:42]
+            kind = str(data.get('kind') or 'fish')[:20]
+            start_bid = max(1, min(1000, int(data.get('startBid') or 5)))
+            payload = data.get('payload') or {}
+            if not title:
+                self._send_json(400, {'ok': False, 'error': 'Auction title required.'})
+                return
+            aid = f"auc_{uuid.uuid4().hex[:10]}"
+            with db_lock:
+                conn = _get_db()
+                try:
+                    conn.execute(
+                        'INSERT INTO auctions (id, seller_username, seller_display, item_title, kind, payload_json, current_bid, highest_bidder, highest_bidder_display, ends_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                        (aid, row['username'], row['display_name'], title, kind, json.dumps(payload), start_bid, '', '', time.time() + 86400, time.time()),
+                    )
+                    conn.commit()
+                finally:
+                    conn.close()
+            self._send_json(200, {'ok': True, 'id': aid})
+            return
+
+        if clean_path == '/api/auctions/bid':
+            row = _get_account_by_token(str(data.get('token') or ''))
+            aid = str(data.get('id') or '').strip()
+            bid = max(1, int(data.get('bid') or 0))
+            bidder_u = row['username'] if row else f"guest_{_normalize_username(data.get('displayName') or 'bidder').lower()}"
+            bidder_d = row['display_name'] if row else str(data.get('displayName') or 'Bidder')[:20]
+            with db_lock:
+                conn = _get_db()
+                try:
+                    auc = conn.execute('SELECT * FROM auctions WHERE id = ?', (aid,)).fetchone()
+                    if not auc:
+                        self._send_json(404, {'ok': False, 'error': 'Auction not found.'})
+                        return
+                    if bid <= int(auc['current_bid']):
+                        self._send_json(400, {'ok': False, 'error': f"Bid must exceed {auc['current_bid']} Stars!"})
+                        return
+                    conn.execute(
+                        'UPDATE auctions SET current_bid=?, highest_bidder=?, highest_bidder_display=? WHERE id=?',
+                        (bid, bidder_u, bidder_d, aid),
+                    )
+                    conn.commit()
+                finally:
+                    conn.close()
+            self._send_json(200, {'ok': True, 'currentBid': bid, 'highestBidderDisplay': bidder_d})
+            return
+
+        if clean_path == '/api/prefabs/publish':
+            row = _get_account_by_token(str(data.get('token') or ''))
+            title = str(data.get('title') or '').strip()[:40]
+            objs = data.get('objects')
+            if not title or not isinstance(objs, list) or len(objs) == 0:
+                self._send_json(400, {'ok': False, 'error': 'Need prefab title & at least 1 object.'})
+                return
+            pid = f"pf_{uuid.uuid4().hex[:10]}"
+            with db_lock:
+                conn = _get_db()
+                try:
+                    conn.execute(
+                        'INSERT INTO prefab_packs (id, author_username, author_display, title, objects_json, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+                        (pid, row['username'] if row else 'creator', row['display_name'] if row else 'Creator', title, json.dumps(objs[:60]), time.time()),
+                    )
+                    conn.commit()
+                finally:
+                    conn.close()
+            self._send_json(200, {'ok': True, 'id': pid})
+            return
+
+        if clean_path == '/api/places/track':
+            pid = _normalize_username(data.get('placeId') or '')
+            ev = str(data.get('event') or 'play')
+            if pid:
+                with db_lock:
+                    conn = _get_db()
+                    try:
+                        conn.execute('INSERT OR IGNORE INTO place_analytics (place_id, plays, likes, stars_earned) VALUES (?, 0, 0, 0)', (pid,))
+                        if ev == 'like':
+                            conn.execute('UPDATE place_analytics SET likes = likes + 1, stars_earned = stars_earned + 2 WHERE place_id = ?', (pid,))
+                        else:
+                            conn.execute('UPDATE place_analytics SET plays = plays + 1, stars_earned = stars_earned + 1 WHERE place_id = ?', (pid,))
+                        conn.commit()
+                    finally:
+                        conn.close()
+            self._send_json(200, {'ok': True})
+            return
+
         self.send_error(404, 'Not Found')
 
     def do_GET(self):
@@ -1073,6 +1708,266 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
                 finally:
                     conn.close()
             self._send_json(200, {'ok': True, 'messages': msgs})
+            return
+
+        if clean_path == '/api/marketplace/list':
+            kind_filter = (query.get('kind') or ['all'])[0]
+            out = []
+            with db_lock:
+                conn = _get_db()
+                try:
+                    rows = conn.execute('SELECT * FROM marketplace_items ORDER BY created_at DESC LIMIT 80').fetchall()
+                    for r in rows:
+                        if kind_filter != 'all' and r['kind'] != kind_filter:
+                            continue
+                        out.append({
+                            'id': r['id'],
+                            'sellerUsername': r['seller_username'],
+                            'sellerDisplay': r['seller_display'],
+                            'title': r['title'],
+                            'kind': r['kind'],
+                            'price': r['price'],
+                            'salesCount': r['sales_count'],
+                            'createdAt': r['created_at'],
+                        })
+                finally:
+                    conn.close()
+            self._send_json(200, {'ok': True, 'items': out})
+            return
+
+        if clean_path == '/api/racing/leaderboard':
+            board = []
+            with db_lock:
+                conn = _get_db()
+                try:
+                    rows = conn.execute('SELECT * FROM grand_prix_scores ORDER BY trophies DESC, best_lap_sec ASC LIMIT 30').fetchall()
+                    for r in rows:
+                        board.append({
+                            'username': r['username'],
+                            'displayName': r['display_name'],
+                            'bestLapSec': r['best_lap_sec'],
+                            'wins': r['wins'],
+                            'trophies': r['trophies'],
+                            'carName': r['car_name'],
+                        })
+                finally:
+                    conn.close()
+            self._send_json(200, {'ok': True, 'leaderboard': board})
+            return
+
+        if clean_path == '/api/clubs/list':
+            token = (query.get('token') or [''])[0]
+            acc = _get_account_by_token(token)
+            me = acc['username'] if acc else None
+            clubs_out = []
+            with db_lock:
+                conn = _get_db()
+                try:
+                    rows = conn.execute('SELECT * FROM clubs ORDER BY created_at DESC LIMIT 40').fetchall()
+                    for r in rows:
+                        mcnt = conn.execute('SELECT COUNT(*) AS c FROM club_members WHERE club_id = ?', (r['id'],)).fetchone()['c']
+                        is_mem = bool(me and conn.execute('SELECT 1 FROM club_members WHERE club_id=? AND username=?', (r['id'], me)).fetchone())
+                        clubs_out.append({
+                            'id': r['id'],
+                            'name': r['name'],
+                            'emblem': r['emblem'],
+                            'motto': r['motto'],
+                            'owner': r['owner_username'],
+                            'bankStars': r['bank_stars'],
+                            'memberCount': mcnt,
+                            'isMember': is_mem,
+                            'house': json.loads(r['house_json']),
+                        })
+                finally:
+                    conn.close()
+            self._send_json(200, {'ok': True, 'clubs': clubs_out})
+            return
+
+        if clean_path == '/api/contests/current':
+            week_idx = int(time.time() // (7 * 86400))
+            themes = [
+                {'id': f'pastel_cafe_w{week_idx}', 'title': 'Best Pastel Cafe & Cozy Hangout', 'desc': 'Submit your cutest pastel interior design or cozy outfit!'},
+                {'id': f'cyber_street_w{week_idx}', 'title': 'Cyberpunk Streetwear & Neon Pad', 'desc': 'Show off neon glowing rooms or futuristic outfits!'},
+            ]
+            active_theme = themes[week_idx % len(themes)]
+            entries = []
+            with db_lock:
+                conn = _get_db()
+                try:
+                    rows = conn.execute(
+                        'SELECT * FROM contest_entries WHERE theme_id = ? ORDER BY votes DESC, created_at DESC LIMIT 30',
+                        (active_theme['id'],),
+                    ).fetchall()
+                    for r in rows:
+                        entries.append({
+                            'id': r['id'],
+                            'displayName': r['display_name'],
+                            'kind': r['kind'],
+                            'title': r['title'],
+                            'previewData': r['preview_data'],
+                            'votes': r['votes'],
+                        })
+                finally:
+                    conn.close()
+            self._send_json(200, {'ok': True, 'theme': active_theme, 'entries': entries})
+            return
+
+        if clean_path == '/api/shops/list':
+            shops = []
+            with db_lock:
+                conn = _get_db()
+                try:
+                    rows = conn.execute('SELECT * FROM player_shops ORDER BY booth_id ASC').fetchall()
+                    for r in rows:
+                        shops.append({
+                            'boothId': r['booth_id'],
+                            'ownerUsername': r['owner_username'],
+                            'ownerDisplay': r['owner_display'],
+                            'shopName': r['shop_name'],
+                            'items': json.loads(r['items_json'] or '[]'),
+                        })
+                finally:
+                    conn.close()
+            self._send_json(200, {'ok': True, 'shops': shops})
+            return
+
+        if clean_path == '/api/street/lots':
+            lots = []
+            with db_lock:
+                conn = _get_db()
+                try:
+                    rows = conn.execute(
+                        'SELECT username, display_name, house_json FROM accounts WHERE house_json IS NOT NULL ORDER BY updated_at DESC LIMIT 15'
+                    ).fetchall()
+                    for r in rows:
+                        try:
+                            h = json.loads(r['house_json'])
+                        except Exception:
+                            h = None
+                        if isinstance(h, dict):
+                            lots.append({
+                                'ownerUsername': r['username'],
+                                'ownerName': r['display_name'],
+                                'theme': h.get('theme') or {},
+                                'furnitureCount': len(h.get('furniture') or []),
+                                'code': h.get('code') or '',
+                            })
+                finally:
+                    conn.close()
+            self._send_json(200, {'ok': True, 'lots': lots})
+            return
+
+        if clean_path == '/api/cozygram/feed':
+            posts = []
+            ranks = {}
+            with db_lock:
+                conn = _get_db()
+                try:
+                    rows = conn.execute('SELECT * FROM cozygram_posts ORDER BY created_at DESC LIMIT 40').fetchall()
+                    for r in rows:
+                        au = r['author_username']
+                        ranks[au] = ranks.get(au, 0) + int(r['hearts'])
+                        posts.append({
+                            'id': r['id'],
+                            'authorUsername': au,
+                            'authorDisplay': r['author_display'],
+                            'worldName': r['world_name'],
+                            'caption': r['caption'],
+                            'tags': r['tags'],
+                            'imageData': r['image_data'],
+                            'hearts': r['hearts'],
+                            'createdAt': r['created_at'],
+                        })
+                finally:
+                    conn.close()
+            self._send_json(200, {'ok': True, 'posts': posts, 'creatorHearts': ranks})
+            return
+
+        if clean_path == '/api/auctions/list':
+            items = []
+            with db_lock:
+                conn = _get_db()
+                try:
+                    rows = conn.execute('SELECT * FROM auctions ORDER BY created_at DESC LIMIT 40').fetchall()
+                    for r in rows:
+                        items.append({
+                            'id': r['id'],
+                            'sellerDisplay': r['seller_display'],
+                            'title': r['item_title'],
+                            'kind': r['kind'],
+                            'currentBid': r['current_bid'],
+                            'highestBidderDisplay': r['highest_bidder_display'] or 'No bids yet',
+                        })
+                finally:
+                    conn.close()
+            self._send_json(200, {'ok': True, 'auctions': items})
+            return
+
+        if clean_path == '/api/prefabs/list':
+            packs = []
+            with db_lock:
+                conn = _get_db()
+                try:
+                    rows = conn.execute('SELECT * FROM prefab_packs ORDER BY created_at DESC LIMIT 30').fetchall()
+                    for r in rows:
+                        packs.append({
+                            'id': r['id'],
+                            'authorDisplay': r['author_display'],
+                            'title': r['title'],
+                            'objects': json.loads(r['objects_json'] or '[]'),
+                        })
+                finally:
+                    conn.close()
+            self._send_json(200, {'ok': True, 'prefabs': packs})
+            return
+
+        if clean_path == '/api/places/versions':
+            pid = _normalize_username((query.get('placeId') or [''])[0])
+            vers = []
+            with db_lock:
+                conn = _get_db()
+                try:
+                    rows = conn.execute('SELECT id, created_at FROM place_versions WHERE place_id = ? ORDER BY id DESC LIMIT 12', (pid,)).fetchall()
+                    for r in rows:
+                        vers.append({'versionId': r['id'], 'createdAt': r['created_at']})
+                finally:
+                    conn.close()
+            self._send_json(200, {'ok': True, 'versions': vers})
+            return
+
+        if clean_path == '/api/places/restore_version':
+            vid = int((query.get('versionId') or ['0'])[0] or 0)
+            with db_lock:
+                conn = _get_db()
+                try:
+                    row = conn.execute('SELECT data_json FROM place_versions WHERE id = ?', (vid,)).fetchone()
+                finally:
+                    conn.close()
+            if not row:
+                self._send_json(404, {'ok': False, 'error': 'Version not found.'})
+                return
+            self._send_json(200, {'ok': True, 'place': json.loads(row['data_json'])})
+            return
+
+        if clean_path == '/api/places/analytics':
+            token = (query.get('token') or [''])[0]
+            acc = _get_account_by_token(token)
+            stats = []
+            if acc:
+                with db_lock:
+                    conn = _get_db()
+                    try:
+                        rows = conn.execute(
+                            '''SELECT p.id, p.name, COALESCE(a.plays, 0) AS plays, COALESCE(a.likes, 0) AS likes, COALESCE(a.stars_earned, 0) AS stars_earned
+                               FROM custom_places p LEFT JOIN place_analytics a ON p.id = a.place_id
+                               WHERE p.owner_username = ? ORDER BY p.updated_at DESC''',
+                            (acc['username'],),
+                        ).fetchall()
+                        for r in rows:
+                            stats.append({'id': r['id'], 'name': r['name'], 'plays': r['plays'], 'likes': r['likes'], 'starsEarned': r['stars_earned']})
+                    finally:
+                        conn.close()
+            self._send_json(200, {'ok': True, 'analytics': stats})
             return
 
         if clean_path == '/health':
@@ -1497,6 +2392,125 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
                     'fromUsername': me_user,
                     'fromDisplay': entry.get('display_name') or player['name'],
                     'signal': msg.get('signal'),
+                })
+
+        elif mtype == 'pet_trade_offer':
+            target_id = msg.get('targetId')
+            offered_pet = msg.get('offeredPet')
+            trade_id = str(msg.get('tradeId') or uuid.uuid4().hex[:10])[:24]
+            if target_id and isinstance(offered_pet, dict):
+                send_to_id(target_id, {
+                    'type': 'pet_trade_offer',
+                    'tradeId': trade_id,
+                    'fromId': client_id,
+                    'fromName': player['name'],
+                    'offeredPet': offered_pet,
+                })
+
+        elif mtype == 'pet_trade_accept':
+            target_id = msg.get('targetId')
+            offered_pet = msg.get('offeredPet')
+            counter_pet = msg.get('counterPet')
+            trade_id = str(msg.get('tradeId') or '')[:24]
+            if target_id and isinstance(offered_pet, dict) and isinstance(counter_pet, dict):
+                send_to_id(target_id, {
+                    'type': 'pet_trade_accept',
+                    'tradeId': trade_id,
+                    'fromId': client_id,
+                    'fromName': player['name'],
+                    'offeredPet': offered_pet,
+                    'counterPet': counter_pet,
+                })
+
+        elif mtype == 'pet_trade_decline':
+            target_id = msg.get('targetId')
+            trade_id = str(msg.get('tradeId') or '')[:24]
+            if target_id:
+                send_to_id(target_id, {
+                    'type': 'pet_trade_decline',
+                    'tradeId': trade_id,
+                    'fromId': client_id,
+                    'fromName': player['name'],
+                })
+
+        elif mtype == 'concert_fx':
+            broadcast_room('concert_arena', {
+                'type': 'concert_fx',
+                'fxKind': str(msg.get('fxKind') or 'lights')[:24],
+                'value': msg.get('value'),
+                'senderName': player['name'],
+            })
+
+        elif mtype == 'street_doorbell':
+            broadcast_room('shared_street', {
+                'type': 'street_doorbell',
+                'lotNum': int(msg.get('lotNum') or 1),
+                'ownerName': str(msg.get('ownerName') or 'Neighbor')[:24],
+                'fromName': player['name'],
+            })
+
+        elif mtype == 'studio_coop_sync':
+            coop_room = str(msg.get('coopId') or 'global_coop')[:32]
+            entry['coop_room'] = coop_room
+            with clients_lock:
+                targets = [
+                    c for cid, c in clients.items()
+                    if cid != client_id and c.get('coop_room') == coop_room
+                ]
+            pkt = {
+                'type': 'studio_coop_sync',
+                'fromId': client_id,
+                'fromName': player['name'],
+                'coopId': coop_room,
+                'op': msg.get('op'),
+                'payload': msg.get('payload'),
+            }
+            for t in targets:
+                try:
+                    send_to_client(t, pkt)
+                except Exception:
+                    pass
+
+        elif mtype == 'race_finish_announce':
+            broadcast_room('sunset_speedway', {
+                'type': 'player_chat',
+                'id': 'system',
+                'name': '🏁 Grand Prix',
+                'text': f"{player['name']} finished a lap in {msg.get('lapSec', '?')}s! 🏆",
+                'msgId': f"gp_{uuid.uuid4().hex[:6]}",
+            })
+
+        elif mtype == 'radio_broadcast':
+            broadcast_all({
+                'type': 'radio_broadcast',
+                'trackIdx': int(msg.get('trackIdx') or 0),
+                'trackTitle': str(msg.get('trackTitle') or '')[:48],
+                'senderName': player['name'],
+            })
+
+        elif mtype == 'world_boss_hit':
+            dmg = max(1, min(35, int(msg.get('damage') or 10)))
+            broadcast_room(room_id, {
+                'type': 'world_boss_update',
+                'damage': dmg,
+                'attackerName': player['name'],
+            })
+
+        elif mtype == 'party_warp':
+            broadcast_all({
+                'type': 'party_warp',
+                'partyCode': str(msg.get('partyCode') or '')[:16],
+                'roomId': str(msg.get('roomId') or 'lobby')[:48],
+                'senderName': player['name'],
+            })
+
+        elif mtype == 'host_kick_player':
+            target_id = msg.get('targetId')
+            if target_id:
+                send_to_id(target_id, {
+                    'type': 'host_kicked',
+                    'fromName': player['name'],
+                    'reason': 'Host removed you to Grand Lobby.',
                 })
 
 

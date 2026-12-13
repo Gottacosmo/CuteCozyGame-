@@ -246,7 +246,7 @@ export function setupUI({
     if (!listEl) return;
 
     listEl.innerHTML = '';
-    const activeId = character.state.objModelId || 'avatar_cute';
+    const activeId = character.state.objModelId || 'noob_classic';
 
     const items = [
       ...PREMADE_OBJ_AVATARS,
