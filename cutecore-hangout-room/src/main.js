@@ -5,7 +5,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-import { buildPlayerHouse, buildObbyCourse, AESTHETICS } from './room.js';
+import { buildPlayerHouse, buildObbyCourse, getStarterFurnitureForAesthetic, AESTHETICS } from './room.js';
 import { buildOutdoorPlace } from './worldBuilder.js';
 import { getPlace } from './places.js';
 import { RobloxAvatar } from './character.js';
@@ -409,7 +409,7 @@ ui = setupUI({
     const forward = new THREE.Vector3(Math.sin(character.facingAngle), 0, Math.cos(character.facingAngle));
     const px = THREE.MathUtils.clamp(character.root.position.x + forward.x * 1.8, roomData.bounds.minX + 0.6, roomData.bounds.maxX - 0.6);
     const pz = THREE.MathUtils.clamp(character.root.position.z + forward.z * 1.8, roomData.bounds.minZ + 0.6, roomData.bounds.maxZ - 0.6);
-    const py = roomData.hasSecondFloor && character.root.position.y >= 2.1 ? (roomData.secondFloorY || 3.8) : 0;
+    const py = roomData.hasSecondFloor && character.root.position.y >= 2.1 ? (roomData.secondFloorY || 4.2) : 0;
     const uid = 'f_' + Math.random().toString(36).slice(2, 9);
     selectedFurnitureUid = uid;
     multiplayer.decorateHouse('add', { item: { uid, type: typeId, x: Number(px.toFixed(2)), y: py, z: Number(pz.toFixed(2)), rotY: 0 } });
@@ -829,6 +829,8 @@ multiplayer = new MultiplayerClient({
       ui.setObbyHudVisible(false);
       applyHouseLighting((house.theme && house.theme.lighting) || 'sunset');
       character.root.position.set(0, 0, 6.2);
+      character.velocityY = 0;
+      character.isGrounded = true;
       localPet.root.position.set(-0.8, 0, 5.8);
       ui.showToast(`Entered ${house.ownerName}'s Apartment (${house.code})`);
     }
@@ -1342,7 +1344,7 @@ canvas.addEventListener('pointerup', (e) => {
         const pt = floorHits[0].point;
         const item = roomData.getFurnitureItem(selectedFurnitureUid);
         if (item) {
-          const targetY = roomData.hasSecondFloor && pt.y >= 2.0 ? (roomData.secondFloorY || 3.8) : 0;
+          const targetY = roomData.hasSecondFloor && pt.y >= 2.0 ? (roomData.secondFloorY || 4.2) : 0;
           multiplayer.decorateHouse('update', {
             item: {
               uid: item.uid,
@@ -1444,11 +1446,22 @@ function animate() {
 
     camera.position.x = THREE.MathUtils.clamp(camera.position.x, roomData.bounds.minX, roomData.bounds.maxX);
     camera.position.z = THREE.MathUtils.clamp(camera.position.z, roomData.bounds.minZ, roomData.bounds.maxZ);
-    const camFloor = roomData.groundHeightAt ? roomData.groundHeightAt(camera.position.x, camera.position.z) + 0.65 : 0.6;
+    const upperCamFloor =
+      roomData.isHouse && roomData.hasSecondFloor && character.root.position.y >= (roomData.secondFloorY || 4.2) - 0.8
+        ? (roomData.secondFloorY || 4.2) + 0.55
+        : 0.65;
+    const camFloor = roomData.groundHeightAt
+      ? roomData.groundHeightAt(camera.position.x, camera.position.z) + 0.65
+      : upperCamFloor;
+    const camMax = character.isFlying
+      ? 72
+      : (roomData.isObby || roomData.isOutdoor
+        ? 42
+        : (roomData.hasSecondFloor ? 12.2 : 8.2));
     camera.position.y = THREE.MathUtils.clamp(
       camera.position.y,
       roomData.isObby ? -4 : camFloor,
-      character.isFlying ? 72 : (roomData.isObby || roomData.isOutdoor ? 42 : 5.85)
+      camMax
     );
   }
 
@@ -1667,11 +1680,13 @@ function switchLocalOrNetworkPlace(id) {
       ownerName: character.displayName || 'Player',
       isPrivate: false,
       theme: { aesthetic: 'cutecore', layout: 'two_story', wallColor: '#f9c2d6', floorStyle: 'pink_tiles', trimColor: '#ffffff', lighting: 'sunset' },
-      furniture: [],
+      furniture: getStarterFurnitureForAesthetic('cutecore'),
     };
     roomData = buildPlayerHouse(scene, offlineHouse);
     applyHouseLighting(offlineHouse.theme?.lighting || 'sunset');
     character.root.position.set(0, 0, 6.2);
+    character.velocityY = 0;
+    character.isGrounded = true;
     localPet.root.position.set(-0.8, 0, 5.8);
     ui.setObbyHudVisible(false);
     ui.setRoomUI({ roomId: `house:${offlineHouse.code}`, serverInfo: null, house: offlineHouse, isOwner: true });

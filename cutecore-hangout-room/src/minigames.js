@@ -41,6 +41,9 @@ export class MinigamesManager {
   }
 
   setCleanup(fn) {
+    if (this.activeCleanup && this.activeCleanup !== fn) {
+      try { this.activeCleanup(); } catch (_) {}
+    }
     this.activeCleanup = fn || null;
   }
 

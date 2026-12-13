@@ -360,13 +360,13 @@ function addOutdoorScenery(parent, sceneryType) {
     // Golden desert dunes + iconic Great Pyramids + palm trees visible outside!
     const sand = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), plasticMat('#e6b87a', 0.9));
     sand.rotation.x = -Math.PI / 2;
-    sand.position.y = -0.35;
+    sand.position.y = -0.85;
     g.add(sand);
 
     const pyrMat = plasticMat('#d9a45b', 0.85);
     [[-24, 6, -34, 14], [-8, 4.5, -42, 11], [-36, 4, -14, 10]].forEach(([px, py, pz, r]) => {
       const pyr = new THREE.Mesh(new THREE.ConeGeometry(r, py * 2, 4), pyrMat);
-      pyr.position.set(px, py - 0.3, pz);
+      pyr.position.set(px, py - 0.8, pz);
       pyr.rotation.y = Math.PI / 4;
       g.add(pyr);
     });
@@ -526,15 +526,15 @@ export function getStarterFurnitureForAesthetic(aestheticId = 'cutecore') {
     { uid: 'f2', type: `coffeetable_${ed}`, x: -2.0, z: -2.2, rotY: 0.0 },
     { uid: 'f3', type: `rug_${ed}`, x: -2.4, z: -2.2, rotY: 0.0 },
     { uid: 'f4', type: `tvstand_${ed}`, x: 0.3, z: -2.2, rotY: -1.57 },
-    { uid: 'f5', type: `canopybed_${ed}`, x: 7.4, z: -5.4, y: 3.8, rotY: 0.0 },
-    { uid: 'f6', type: `vanity_${ed}`, x: 9.8, z: -1.5, y: 3.8, rotY: -1.57 },
-    { uid: 'f7', type: `beanbag_${ed}`, x: -8.2, z: -4.2, y: 3.8, rotY: 0.8 },
+    { uid: 'f5', type: `canopybed_${ed}`, x: 7.4, z: -5.4, y: 4.2, rotY: 0.0 },
+    { uid: 'f6', type: `vanity_${ed}`, x: 9.8, z: -1.5, y: 4.2, rotY: -1.57 },
+    { uid: 'f7', type: `beanbag_${ed}`, x: -8.2, z: -4.2, y: 4.2, rotY: 0.8 },
     { uid: 'f8', type: `armchair_${ed}`, x: -3.6, z: 5.8, rotY: 2.2 },
     { uid: 'f9', type: `bobacounter_${ed}`, x: -8.4, z: -4.2, rotY: 1.57 },
     { uid: 'f10', type: `bookshelf_${ed}`, x: 9.6, z: 2.2, rotY: -1.57 },
     { uid: 'f11', type: `indoor_tree_${ed}`, x: -9.6, z: -7.2, rotY: 0.0 },
     { uid: 'f12', type: `plant_${ed}`, x: 9.6, z: 7.2, rotY: 0.0 },
-    { uid: 'f13', type: `floorlamp_${ed}`, x: 4.8, z: -7.2, y: 3.8, rotY: 0.0 },
+    { uid: 'f13', type: `floorlamp_${ed}`, x: 4.8, z: -7.2, y: 4.2, rotY: 0.0 },
     { uid: 'f14', type: `neonsign_${ed}`, x: 1.8, z: -8.6, rotY: 0.0 },
     { uid: 'f15', type: `fireplace_${ed}`, x: -2.2, z: -8.5, rotY: 0.0 },
     { uid: 'f16', type: `kitchenette_${ed}`, x: -8.6, z: 5.5, rotY: 1.57 },
@@ -751,8 +751,8 @@ export function buildPlayerHouse(scene, houseData) {
 
   const W = hasMultiRoom ? 24 : 20;
   const D = hasMultiRoom ? 20 : 18;
-  const H = hasSecondFloor ? 8.2 : 6.0;
-  const SECOND_Y = 3.8;
+  const H = hasSecondFloor ? 9.2 : 6.8;
+  const SECOND_Y = 4.2;
   const halfW = W / 2;
   const halfD = D / 2;
 
@@ -902,14 +902,14 @@ export function buildPlayerHouse(scene, houseData) {
       boxColliders.push({ x: rl.x, z: rl.z, hw: rl.w / 2, hd: rl.d / 2, rotY: 0, bottomY: SECOND_Y, topY: SECOND_Y + 1.4 });
     });
 
-    // Walkable Staircase (10 steps climbing from z = 6.2 -> 0.5 at x = -2.85)
+    // Walkable Staircase (12 smooth steps climbing from z = 6.28 -> 0.56 at x = -2.85)
     const stepMat = plasticMat('#f3d5b5', 0.42);
-    const numSteps = 10;
+    const numSteps = 12;
     const stepW = 2.6;
-    const stepD = 0.62;
+    const stepD = 0.52;
     for (let s = 1; s <= numSteps; s++) {
       const sy = (s / numSteps) * SECOND_Y;
-      const sz = 6.4 - s * stepD;
+      const sz = 6.8 - s * stepD;
       const mesh = new THREE.Mesh(new RoundedBoxGeometry(stepW, 0.24, stepD + 0.12, 2, 0.03), stepMat);
       mesh.position.set(-2.85, sy - 0.12, sz);
       mesh.castShadow = true;
@@ -959,7 +959,9 @@ export function buildPlayerHouse(scene, houseData) {
 
   function rebuildFurniture(list) {
     while (furnitureGroup.children.length > 0) {
-      furnitureGroup.remove(furnitureGroup.children[0]);
+      const child = furnitureGroup.children[0];
+      disposeObjectHierarchy(child);
+      furnitureGroup.remove(child);
     }
     seats.length = 0;
     colliders.length = 0;

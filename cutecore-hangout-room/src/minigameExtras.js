@@ -177,7 +177,7 @@ export function launchExtraMinigame(mgr, id) {
               document.getElementById('sm-out').innerHTML = finishBanner('🔮 Mastered 6 Rounds!', 6);
             } else {
               locked = true;
-              window.setTimeout(nextRound, 600);
+              timers.push(window.setTimeout(nextRound, 600));
             }
           }
         } else {
@@ -392,6 +392,7 @@ export function launchExtraMinigame(mgr, id) {
       }
     });
     const iv = window.setInterval(() => {
+      if (!document.getElementById('ty-out')) { clearInterval(iv); return; }
       time--; hud.textContent = `Words: ${count} • ${time}s`;
       if (time <= 0) { clearInterval(iv); inp.disabled = true; document.getElementById('ty-out').innerHTML = finishBanner(`⌨️ Typed ${count} Words!`, Math.max(1, Math.floor(count / 2))); }
     }, 1000);
@@ -422,8 +423,11 @@ export function launchExtraMinigame(mgr, id) {
     mgr.stageEl.innerHTML = `${backBtn('Solved: 0 • 25s')}<div style="text-align:center;padding:12px;"><div id="ms-q" style="font-family:Fredoka,sans-serif;font-size:28px;color:#5c2844;"></div><div id="ms-c" class="chip-row" style="justify-content:center;margin-top:12px;"></div><div id="ms-out"></div></div>`;
     nextQ();
     const iv = window.setInterval(() => {
-      time--; document.getElementById('mg-dyn-hud').textContent = `Solved: ${score} • ${time}s`;
-      if (time <= 0) { clearInterval(iv); document.getElementById('ms-out').innerHTML = finishBanner(`➕ Solved ${score} Equations!`, Math.max(1, Math.floor(score / 2))); }
+      const hudEl = document.getElementById('mg-dyn-hud');
+      const outEl = document.getElementById('ms-out');
+      if (!hudEl || !outEl) { clearInterval(iv); return; }
+      time--; hudEl.textContent = `Solved: ${score} • ${time}s`;
+      if (time <= 0) { clearInterval(iv); outEl.innerHTML = finishBanner(`➕ Solved ${score} Equations!`, Math.max(1, Math.floor(score / 2))); }
     }, 1000);
     mgr.setCleanup(() => clearInterval(iv)); bindBack(); return;
   }
@@ -597,7 +601,9 @@ export function launchExtraMinigame(mgr, id) {
       if (ty < 28 || ty > cv.height - 28) vy = -vy;
       ctx.fillStyle = '#fff5fa'; ctx.fillRect(0, 0, cv.width, cv.height);
       ['#ff3e96', '#ffffff', '#ff3e96'].forEach((c, idx) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(tx, ty, 26 - idx * 8, 0, Math.PI * 2); ctx.fill(); });
-      document.getElementById('mg-dyn-hud').textContent = `Hits: ${hits} • ${Math.ceil(time)}s`;
+      const hudEl = document.getElementById('mg-dyn-hud');
+      if (!hudEl) return;
+      hudEl.textContent = `Hits: ${hits} • ${Math.ceil(time)}s`;
       if (time <= 0) { mgr.stageEl.insertAdjacentHTML('beforeend', finishBanner(`🎯 Hit ${hits} Bullseyes!`, Math.max(1, Math.floor(hits / 2)))); return; }
       raf = requestAnimationFrame(loop);
     };
@@ -623,7 +629,9 @@ export function launchExtraMinigame(mgr, id) {
       }
       meteors = meteors.filter((m) => m.y < cv.height + 20);
       ctx.font = '24px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🚀', rx, cv.height - 26);
-      document.getElementById('mg-dyn-hud').textContent = `Time left: ${Math.ceil(time)}s`;
+      const hudEl = document.getElementById('mg-dyn-hud');
+      if (!hudEl) return;
+      hudEl.textContent = `Time left: ${Math.ceil(time)}s`;
       if (!alive || time <= 0) {
         const earned = alive ? 6 : Math.max(1, Math.floor((22 - time) / 5));
         mgr.stageEl.insertAdjacentHTML('beforeend', finishBanner(alive ? '🚀 Survived the Meteor Shower!' : '💥 Hit a Meteor!', earned));

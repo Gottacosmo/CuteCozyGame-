@@ -2,6 +2,14 @@ import * as THREE from 'three';
 import { MUSIC_TRACKS } from './audio.js';
 import { PLACES } from './places.js';
 
+const esc = (s) =>
+  String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
 const CROPS = [
   { id: 'strawberry', name: 'Strawberry', icon: '🍓', seedCost: 1, growSec: 12, sellStars: 3, color: '#ff427b' },
   { id: 'sunflower', name: 'Sunflower', icon: '🌻', seedCost: 2, growSec: 18, sellStars: 5, color: '#ffd447' },
@@ -890,7 +898,7 @@ export function setupCommunitySystems({
         const el = body.querySelector('#gp-board');
         if (!el) return;
         if (!d.leaderboard?.length) { el.innerHTML = '<p class="tiny-note">No race finishes recorded yet. Complete a lap!</p>'; return; }
-        el.innerHTML = d.leaderboard.map((r, i) => `<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #f4eaf0;"><span>#${i + 1} <b>${r.displayName}</b> (${r.carName})</span><span>🏆 ${r.trophies} • ⚡ ${Number(r.bestLapSec).toFixed(2)}s</span></div>`).join('');
+        el.innerHTML = d.leaderboard.map((r, i) => `<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #f4eaf0;"><span>#${i + 1} <b>${esc(r.displayName)}</b> (${esc(r.carName)})</span><span>🏆 ${Number(r.trophies || 0)} • ⚡ ${Number(r.bestLapSec || 0).toFixed(2)}s</span></div>`).join('');
       }).catch(() => {});
     } else if (activeTab === 'island') {
       const nextEmpty = state.island.plots.findIndex((p) => !p);
@@ -1108,7 +1116,7 @@ export function setupCommunitySystems({
         d.entries.forEach((en, idx) => {
           const r = document.createElement('div');
           r.style.cssText = 'background:#fff;border-radius:12px;padding:10px;display:flex;justify-content:space-between;align-items:center;';
-          r.innerHTML = `<div><b>#${idx + 1} ${en.title}</b> <span class="tiny-note">by ${en.displayName} (${en.kind})</span></div><button class="chip-btn active" type="button">❤️ Vote (${en.votes})</button>`;
+          r.innerHTML = `<div><b>#${idx + 1} ${esc(en.title)}</b> <span class="tiny-note">by ${esc(en.displayName)} (${esc(en.kind)})</span></div><button class="chip-btn active" type="button">❤️ Vote (${Number(en.votes || 0)})</button>`;
           r.querySelector('button').addEventListener('click', async () => {
             try { await apiReq('/api/contests/vote', 'POST', { token: accountClient.token, entryId: en.id }); showToast(`Voted for ${en.title}!`); render(); } catch (e) { showToast(e.message); }
           });
@@ -1268,7 +1276,7 @@ export function setupCommunitySystems({
         d.auctions.forEach((a) => {
           const r = document.createElement('div');
           r.style.cssText = 'background:#fff;border-radius:12px;padding:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;';
-          r.innerHTML = `<div><b>${a.title}</b> <span class="tiny-note">by ${a.sellerDisplay} • Top Bidder: ${a.highestBidderDisplay}</span></div><button class="pastel-pill-btn" type="button">Bid ${a.currentBid + 2} ⭐</button>`;
+          r.innerHTML = `<div><b>${esc(a.title)}</b> <span class="tiny-note">by ${esc(a.sellerDisplay)} • Top Bidder: ${esc(a.highestBidderDisplay)}</span></div><button class="pastel-pill-btn" type="button">Bid ${Number(a.currentBid || 0) + 2} ⭐</button>`;
           r.querySelector('button').addEventListener('click', async () => {
             const nextBid = a.currentBid + 2;
             if (minigames.stars < nextBid) { showToast(`Need ${nextBid} ⭐ to bid!`); return; }

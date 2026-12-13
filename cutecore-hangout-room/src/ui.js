@@ -15,6 +15,13 @@ import { filterChatText } from './moderation.js';
 
 const SAVED_STYLES_KEY = 'cutecore_saved_avatar_styles_v1';
 const CHAT_MOD_KEY = 'cutecore_chat_moderation_v1';
+const escapeHtml = (s) =>
+  String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 
 export const GROCERY_ITEMS = [
   { id: 'milk', label: 'Strawberry Milk', emoji: '🥛', cost: 1 },
@@ -527,7 +534,7 @@ export function setupUI({
       const card = document.createElement('div');
       card.className = 'server-card';
       const info = document.createElement('div');
-      info.innerHTML = `<div class="server-card-name">${entry.name}</div><div class="server-card-meta">${entry.state.torsoShape || 'slim'}</div>`;
+      info.innerHTML = `<div class="server-card-name">${escapeHtml(entry.name)}</div><div class="server-card-meta">${escapeHtml(entry.state.torsoShape || 'slim')}</div>`;
       const actions = document.createElement('div');
       actions.className = 'chip-row';
       const wearBtn = document.createElement('button');

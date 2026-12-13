@@ -75,20 +75,30 @@
       </div>
     </div>
 
-    <!-- Obby HUD Bar (only shown inside Sky Obby) -->
-    <div id="obby-hud" class="obby-hud hidden">
-      <span id="obby-stage-text">Checkpoint 0 / 6</span>
-      <span id="obby-timer-text">00:00.0</span>
-      <button id="obby-respawn-btn" class="chip-btn active" type="button">Respawn</button>
-      <button id="obby-exit-btn" class="chip-btn" type="button">Leave Obby</button>
-    </div>
+    <!-- Top-Center Banner Stack (Obby HUD + Active Job + Pet Trade) -->
+    <div id="hud-banner-stack" class="hud-banner-stack">
+      <!-- Obby HUD Bar (only shown inside Sky Obby) -->
+      <div id="obby-hud" class="obby-hud hidden">
+        <span id="obby-stage-text">Checkpoint 0 / 6</span>
+        <span id="obby-timer-text">00:00.0</span>
+        <button id="obby-respawn-btn" class="chip-btn active" type="button">Respawn</button>
+        <button id="obby-exit-btn" class="chip-btn" type="button">Leave Obby</button>
+      </div>
 
-    <!-- Active Interactive Career Shift HUD -->
-    <div id="job-hud" class="obby-hud hidden" style="top:74px;background:rgba(255,250,253,0.95);border:2px solid #ff8ec7;color:#41263f;gap:10px;">
-      <span id="job-hud-title" style="font-weight:800;">💼 Shift</span>
-      <span id="job-hud-task" style="font-size:13px;">Step 1/3</span>
-      <button id="job-hud-action-btn" class="chip-btn active hidden" type="button">Complete Task [E]</button>
-      <button id="job-hud-cancel-btn" class="chip-btn danger" type="button">End Shift</button>
+      <!-- Active Interactive Career Shift HUD -->
+      <div id="job-hud" class="obby-hud hidden" style="background:rgba(255,250,253,0.95);border:2px solid #ff8ec7;color:#41263f;gap:10px;">
+        <span id="job-hud-title" style="font-weight:800;">💼 Shift</span>
+        <span id="job-hud-task" style="font-size:13px;">Step 1/3</span>
+        <button id="job-hud-action-btn" class="chip-btn active hidden" type="button">Complete Task [E]</button>
+        <button id="job-hud-cancel-btn" class="chip-btn danger" type="button">End Shift</button>
+      </div>
+
+      <!-- Incoming Pet Trade Banner -->
+      <div id="pet-trade-banner" class="obby-hud hidden" style="gap:10px;padding:8px 14px;">
+        <span id="pet-trade-banner-text" style="font-weight:700;">&#129309; Pet Trade Offer!</span>
+        <button id="pet-trade-banner-open-btn" class="chip-btn active" type="button">View Trade</button>
+        <button id="pet-trade-banner-decline-btn" class="chip-btn danger" type="button">Decline</button>
+      </div>
     </div>
 
     <!-- Interactive World Map & Atlas Modal (M) -->
@@ -127,19 +137,22 @@
       </form>
     </div>
 
-    <!-- Interactive Context Prompt (Sit / Fish / Grocery / Apartments / Drive) -->
-    <div id="interaction-prompt" class="interaction-prompt hidden">
-      <span id="interaction-key" class="prompt-key">E</span>
-      <span id="interaction-text">Interact</span>
-    </div>
+    <!-- Bottom-Center HUD Stack (Interaction Prompt + Vehicle Speedometer) -->
+    <div id="hud-bottom-stack" class="hud-bottom-stack">
+      <!-- Interactive Context Prompt (Sit / Fish / Grocery / Apartments / Drive) -->
+      <div id="interaction-prompt" class="interaction-prompt hidden">
+        <span id="interaction-key" class="prompt-key">E</span>
+        <span id="interaction-text">Interact</span>
+      </div>
 
-    <!-- Vehicle Speedometer & Controls HUD -->
-    <div id="vehicle-hud" class="obby-hud hidden" style="bottom:86px;top:auto;gap:10px;padding:7px 14px;">
-      <span id="vehicle-hud-name" style="font-weight:700;">City Coupe</span>
-      <span id="vehicle-hud-speed" style="font-family:Fredoka,sans-serif;color:#ff3e96;font-weight:700;">0 MPH</span>
-      <button id="vehicle-horn-btn" class="chip-btn" type="button">&#128227; Horn (H)</button>
-      <button id="vehicle-lights-btn" class="chip-btn" type="button">&#128161; Lights (L)</button>
-      <button id="vehicle-exit-btn" class="chip-btn danger" type="button">Exit (E)</button>
+      <!-- Vehicle Speedometer & Controls HUD -->
+      <div id="vehicle-hud" class="obby-hud hidden" style="gap:10px;padding:7px 14px;">
+        <span id="vehicle-hud-name" style="font-weight:700;">City Coupe</span>
+        <span id="vehicle-hud-speed" style="font-family:Fredoka,sans-serif;color:#ff3e96;font-weight:700;">0 MPH</span>
+        <button id="vehicle-horn-btn" class="chip-btn" type="button">&#128227; Horn (H)</button>
+        <button id="vehicle-lights-btn" class="chip-btn" type="button">&#128161; Lights (L)</button>
+        <button id="vehicle-exit-btn" class="chip-btn danger" type="button">Exit (E)</button>
+      </div>
     </div>
 
     <!-- PLACES & APARTMENTS DRAWER -->
@@ -275,7 +288,7 @@
 
           <section class="custom-section">
             <h3>Premade .OBJ Avatars</h3>
-            <div class="server-list" id="obj-premade-list"></div>
+            <div class="servers-list" id="obj-premade-list"></div>
           </section>
 
           <section class="custom-section">
@@ -576,12 +589,7 @@
       </div>
     </div>
 
-    <!-- INCOMING PET TRADE BANNER -->
-    <div id="pet-trade-banner" class="obby-hud hidden" style="top:72px;z-index:55;gap:10px;padding:8px 14px;">
-      <span id="pet-trade-banner-text" style="font-weight:700;">&#129309; Pet Trade Offer!</span>
-      <button id="pet-trade-banner-open-btn" class="chip-btn active" type="button">View Trade</button>
-      <button id="pet-trade-banner-decline-btn" class="chip-btn danger" type="button">Decline</button>
-    </div>
+    <!-- INCOMING PET TRADE BANNER IS INSIDE #hud-banner-stack -->
 
     <!-- 648+ PETS, EGGS, CUSTOMIZER & TRADING MODAL -->
     <div id="pets-modal" class="polaroid-modal hidden">

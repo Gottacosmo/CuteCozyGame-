@@ -15,6 +15,14 @@ import {
 } from './placeDesigner.js';
 import { parseRobloxUpload } from './robloxImporter.js';
 
+const escapeHtml = (s) =>
+  String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
 const STUDIO_PAINT_SWATCHES = [
   { label: 'Meadow Green', color: '#8cd98e' },
   { label: 'Sakura Grass', color: '#ffb8db' },
@@ -436,7 +444,7 @@ export function setupPlaceStudio({
 
       const left = document.createElement('div');
       left.style.flex = '1';
-      left.innerHTML = `<div class="server-card-name" style="font-size:12px;">${o.name || meta?.label || o.kind} #${idx + 1}</div>
+      left.innerHTML = `<div class="server-card-name" style="font-size:12px;">${escapeHtml(o.name || meta?.label || o.kind)} #${idx + 1}</div>
         <div class="server-card-meta" style="font-size:10px;">(${o.x}, ${(sampleTerrainHeight(draftSpec, o.x, o.z) + (o.yOffset || 0)).toFixed(1)}, ${o.z})</div>`;
       left.addEventListener('click', () => {
         selectObject(o.uid);
@@ -945,7 +953,7 @@ export function setupPlaceStudio({
         (d.prefabs || []).slice(0, 8).forEach((pf) => {
           const row = document.createElement('div');
           row.className = 'server-card';
-          row.innerHTML = `<div><div class="server-card-name">📦 ${pf.title}</div><div class="server-card-meta">by ${pf.authorDisplay} (${pf.objects?.length || 0} parts)</div></div>`;
+          row.innerHTML = `<div><div class="server-card-name">📦 ${escapeHtml(pf.title)}</div><div class="server-card-meta">by ${escapeHtml(pf.authorDisplay)} (${pf.objects?.length || 0} parts)</div></div>`;
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'chip-btn active';

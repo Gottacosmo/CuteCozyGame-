@@ -55,20 +55,22 @@ body,
 /* Top-Left HUD */
 .hud-top-left {
   position: fixed;
-  top: 16px;
-  left: 16px;
+  top: 14px;
+  left: 14px;
+  max-width: min(295px, 32vw);
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  z-index: 10;
+  gap: 8px;
+  z-index: 16;
   pointer-events: none;
 }
 
 .title-pill {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 14px;
+  gap: 9px;
+  max-width: 100%;
+  padding: 7px 13px;
   background: var(--glass-bg);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
@@ -79,6 +81,18 @@ body,
   cursor: pointer;
   text-align: left;
   transition: transform 0.14s ease;
+}
+
+.pill-text {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.pill-text h1 {
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .title-pill:hover {
@@ -169,41 +183,43 @@ kbd {
 /* Top-Right HUD */
 .hud-top-right {
   position: fixed;
-  top: 16px;
-  right: 16px;
+  top: 14px;
+  right: 14px;
+  max-width: calc(100vw - 328px);
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 8px;
-  z-index: 15;
+  z-index: 16;
 }
 
 .compact-nav-bar {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 6px;
-  padding: 5px;
+  gap: 5px;
+  padding: 4px 6px;
   background: var(--glass-bg);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1.5px solid var(--glass-border);
-  border-radius: 999px;
+  border-radius: 22px;
   box-shadow: var(--shadow-soft);
 }
 
 .nav-pill-btn {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 7px 13px;
+  gap: 4px;
+  padding: 6px 10px;
   border: none;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.72);
   color: var(--ink-rose);
   font-family: "Fredoka", sans-serif;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
   transition: background 0.14s ease, transform 0.12s ease;
 }
@@ -234,17 +250,20 @@ kbd {
 
 .toast-banner {
   position: fixed;
-  top: 18px;
+  top: 78px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 75;
-  padding: 10px 20px;
+  max-width: min(92vw, 540px);
+  text-align: center;
+  pointer-events: none;
+  z-index: 90;
+  padding: 9px 18px;
   border-radius: 999px;
-  background: rgba(92, 40, 68, 0.88);
+  background: rgba(92, 40, 68, 0.9);
   color: #ffffff;
   border: 2px solid #ffc6de;
   font-family: "Fredoka", sans-serif;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   box-shadow: 0 10px 26px rgba(92, 40, 68, 0.3);
 }
@@ -320,23 +339,69 @@ kbd {
   box-shadow: 0 3px 10px rgba(255, 116, 177, 0.35);
 }
 
-/* Interactive Prompt */
-.interaction-prompt {
+/* Top & Bottom Stacked HUDs (Non-overlapping) */
+.hud-banner-stack {
+  position: fixed;
+  top: 74px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: min(94vw, 680px);
+  z-index: 22;
+  pointer-events: none;
+}
+
+.hud-banner-stack .obby-hud {
+  position: static;
+  transform: none;
+  pointer-events: auto;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.pet-trade-float {
+  top: 122px;
+  z-index: 55;
+}
+
+.hud-bottom-stack {
   position: fixed;
   bottom: 84px;
   left: 50%;
   transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: min(94vw, 620px);
+  z-index: 19;
+  pointer-events: none;
+}
+
+.hud-bottom-stack .obby-hud,
+.hud-bottom-stack .interaction-prompt {
+  position: static;
+  transform: none;
+  pointer-events: auto;
+}
+
+/* Interactive Prompt */
+.interaction-prompt {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 18px;
-  background: rgba(255, 245, 250, 0.92);
+  padding: 9px 16px;
+  background: rgba(255, 245, 250, 0.94);
   backdrop-filter: blur(12px);
   border: 2px solid #ffffff;
   border-radius: 999px;
   box-shadow: 0 10px 26px rgba(255, 62, 150, 0.25);
   font-family: "Fredoka", sans-serif;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--ink-rose);
   z-index: 12;
@@ -356,33 +421,33 @@ kbd {
 }
 
 @keyframes floatPrompt {
-  0%, 100% { transform: translate(-50%, 0); }
-  50% { transform: translate(-50%, -4px); }
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
 }
 
 /* Character Customizer Drawer */
 .customizer-panel {
   position: fixed;
-  top: 16px;
+  top: 70px;
   right: 16px;
   width: 318px;
-  max-height: calc(100vh - 96px);
+  max-height: calc(100vh - 150px);
   display: flex;
   flex-direction: column;
-  background: rgba(255, 243, 249, 0.9);
+  background: rgba(255, 243, 249, 0.94);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border: 2px solid #ffffff;
   border-radius: 24px;
   box-shadow: 0 18px 42px rgba(176, 72, 124, 0.28);
-  z-index: 30;
+  z-index: 34;
   overflow: hidden;
   transform: translateX(0);
   transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
 }
 
 .customizer-panel.collapsed {
-  transform: translateX(360px);
+  transform: translateX(calc(100% + 28px));
   opacity: 0;
   pointer-events: none;
 }
@@ -560,15 +625,57 @@ kbd {
   box-shadow: 0 6px 16px rgba(176, 72, 124, 0.25);
 }
 
-/* Polaroid Modal */
-.polaroid-modal {
+/* Modals & Polaroid Overlay */
+.polaroid-modal,
+.minigames-modal {
   position: fixed;
   inset: 0;
+  padding: 14px;
   background: rgba(92, 40, 68, 0.38);
   backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   display: grid;
   place-items: center;
   z-index: 65;
+}
+
+.modal-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1.5px solid var(--pink-100);
+}
+
+.modal-header h2 {
+  margin: 0;
+  font-family: "Fredoka", sans-serif;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ink-rose);
+}
+
+.account-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.polaroid-actions {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.places-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .polaroid-frame {
@@ -1273,17 +1380,33 @@ kbd {
   .hud-top-left {
     top: 10px;
     left: 10px;
+    max-width: 38vw;
   }
   .title-pill {
-    padding: 7px 12px;
+    padding: 6px 10px;
   }
   .title-pill h1 {
-    font-size: 14px;
+    font-size: 13px;
   }
   .hud-top-right {
     top: 10px;
     right: 10px;
-    max-width: 58vw;
+    max-width: 57vw;
+  }
+  .compact-nav-bar {
+    gap: 4px;
+    padding: 4px;
+    border-radius: 16px;
+  }
+  .nav-pill-btn {
+    padding: 5px 8px;
+    font-size: 11px;
+  }
+  .hud-banner-stack {
+    top: 94px;
+  }
+  .toast-banner {
+    top: 96px;
   }
   .pastel-pill-btn {
     padding: 7px 11px;
@@ -1297,19 +1420,44 @@ kbd {
   .customizer-panel.wide {
     width: calc(100vw - 20px);
     right: 10px;
-    top: 10px;
+    top: 66px;
+    max-height: calc(100vh - 140px);
   }
   .chat-widget {
-    left: 12px;
-    bottom: 14px;
-    width: min(260px, calc(100vw - 190px));
+    left: 10px;
+    bottom: 10px;
+    width: min(230px, calc(100vw - 175px));
   }
   .chat-log {
-    max-height: 72px;
+    max-height: 54px;
+  }
+  .touch-joystick {
+    left: 12px;
+    bottom: 118px;
+    width: 102px;
+    height: 102px;
+  }
+  .touch-actions {
+    right: 10px;
+    bottom: 84px;
+    gap: 8px;
+  }
+  .touch-circle-btn {
+    width: 54px;
+    height: 54px;
+    font-size: 11px;
+  }
+  .touch-circle-btn.primary {
+    width: 64px;
+    height: 64px;
+    font-size: 13px;
+  }
+  .hud-bottom-stack {
+    bottom: 118px;
   }
   .music-dock {
-    bottom: 14px;
-    right: 12px;
+    bottom: 12px;
+    right: 10px;
   }
   .music-track-btn {
     display: none;
@@ -1336,6 +1484,8 @@ kbd {
 
 body.in-studio .hud-top-left,
 body.in-studio .hud-top-right,
+body.in-studio .hud-banner-stack,
+body.in-studio .hud-bottom-stack,
 body.in-studio .chat-widget,
 body.in-studio .controls-card,
 body.in-studio .obby-hud,
