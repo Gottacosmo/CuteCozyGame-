@@ -81,14 +81,24 @@ export class MultiplayerClient {
       this.reconnectTimer = null;
     }
 
-    if (window.location.protocol !== 'http:' && window.location.protocol !== 'https:') {
+    let remoteBase = '';
+    try {
+      remoteBase = (localStorage.getItem('cozyverse_server_url_v1') || '').trim().replace(/\/+$/, '');
+    } catch {}
+
+    let wsOrigin = '';
+    if (remoteBase) {
+      wsOrigin = remoteBase.replace(/^https:/i, 'wss:').replace(/^http:/i, 'ws:');
+    } else if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      wsOrigin = `${proto}//${window.location.host}`;
+    } else {
       this._notifyStatus(false);
       return;
     }
 
-    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const tok = this.getAuthToken ? this.getAuthToken() : null;
-    const url = tok ? `${proto}//${window.location.host}/ws?token=${encodeURIComponent(tok)}` : `${proto}//${window.location.host}/ws`;
+    const url = tok ? `${wsOrigin}/ws?token=${encodeURIComponent(tok)}` : `${wsOrigin}/ws`;
 
     try {
       this.ws = new WebSocket(url);

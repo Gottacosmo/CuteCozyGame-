@@ -11,3 +11,8 @@ services:
         value: 0.0.0.0
       - key: NO_OPEN_BROWSER
         value: "1"
+      # To persist accounts permanently across free restarts/redeploys, set ANY ONE of:
+      # 1. Persistent disk mounted at /var/data (COZYVERSE_DB=/var/data/cozyverse.db)
+      # 2. Upstash Redis REST (UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN)
+      # 3. GitHub Private Gist (COZYVERSE_GIST_ID + GITHUB_TOKEN)
+      # 4. Custom JSON Sync Endpoint (COZYVERSE_CLOUD_SYNC_URL + COZYVERSE_CLOUD_SYNC_SECRET)

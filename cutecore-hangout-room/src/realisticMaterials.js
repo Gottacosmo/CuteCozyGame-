@@ -32,7 +32,7 @@ function finalizeTex(canvas, isColor = true, repX = 4, repY = 4) {
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repX, repY);
-  tex.anisotropy = 8;
+  tex.anisotropy = 4;
   tex.needsUpdate = true;
   return tex;
 }
@@ -41,7 +41,7 @@ export function getPbrTexturePair(kind = 'concrete', baseColor = '#ffffff', repX
   const key = `${kind}|${baseColor}|${repX}|${repY}`;
   if (TEX_CACHE.has(key)) return TEX_CACHE.get(key);
 
-  const size = 256;
+  const size = 128;
   const { c, ctx, b, btx } = makeCanvasPair(size);
   const rand = seededRand(kind.length * 997 + baseColor.length * 131);
 
@@ -51,45 +51,45 @@ export function getPbrTexturePair(kind = 'concrete', baseColor = '#ffffff', repX
   btx.fillRect(0, 0, size, size);
 
   if (kind === 'grass') {
-    for (let i = 0; i < 2400; i++) {
+    for (let i = 0; i < 650; i++) {
       const x = rand() * size;
       const y = rand() * size;
-      const len = 3 + rand() * 7;
+      const len = 2 + rand() * 5;
       const light = rand();
       ctx.fillStyle = light > 0.65 ? 'rgba(255,255,255,0.10)' : light < 0.35 ? 'rgba(20,55,22,0.16)' : 'rgba(90,150,70,0.12)';
       ctx.fillRect(x, y, 1.5, len);
       const bv = Math.round(105 + light * 90);
       btx.fillStyle = `rgb(${bv},${bv},${bv})`;
-      btx.fillRect(x, y, 2, len);
+      btx.fillRect(x, y, 1.5, len);
     }
   } else if (kind === 'sand') {
     for (let y = 0; y < size; y += 2) {
-      const wave = Math.sin((y / size) * Math.PI * 12) * 14 + 128;
+      const wave = Math.sin((y / size) * Math.PI * 10) * 14 + 128;
       ctx.fillStyle = `rgba(255,255,255,${((wave - 114) / 28) * 0.08})`;
       ctx.fillRect(0, y, size, 2);
       const bv = Math.round(wave);
       btx.fillStyle = `rgb(${bv},${bv},${bv})`;
       btx.fillRect(0, y, size, 2);
     }
-    for (let i = 0; i < 1600; i++) {
+    for (let i = 0; i < 420; i++) {
       const x = rand() * size;
       const y = rand() * size;
       ctx.fillStyle = rand() > 0.5 ? 'rgba(255,255,255,0.09)' : 'rgba(120,85,45,0.09)';
       ctx.fillRect(x, y, 1.5, 1.5);
     }
   } else if (kind === 'asphalt') {
-    for (let i = 0; i < 3400; i++) {
+    for (let i = 0; i < 850; i++) {
       const x = rand() * size;
       const y = rand() * size;
       const v = rand();
       ctx.fillStyle = v > 0.72 ? 'rgba(255,255,255,0.08)' : v < 0.35 ? 'rgba(0,0,0,0.18)' : 'rgba(130,136,150,0.06)';
-      ctx.fillRect(x, y, 2, 2);
+      ctx.fillRect(x, y, 1.5, 1.5);
       const bv = Math.round(90 + v * 95);
       btx.fillStyle = `rgb(${bv},${bv},${bv})`;
-      btx.fillRect(x, y, 2, 2);
+      btx.fillRect(x, y, 1.5, 1.5);
     }
   } else if (kind === 'cobble') {
-    const step = 32;
+    const step = 16;
     for (let row = 0; row < size / step; row++) {
       const off = (row % 2) * (step * 0.5);
       for (let col = -1; col <= size / step; col++) {
@@ -318,10 +318,16 @@ export function makeRealisticWaterMaterial(color = '#4cc4e0') {
 }
 
 let activePmrem = null;
-let activeEnvRt = null;
+const ENV_RT_CACHE = new Map();
 
 export function updateSceneEnvironment(renderer, scene, { skyTop = '#7cb5ff', skyMid = '#ffb8db', skyHorizon = '#ffe4c9', groundColor = '#8cb88a' } = {}) {
   if (!renderer || !scene) return;
+  const key = `${skyTop}|${skyMid}|${skyHorizon}|${groundColor}`;
+  if (ENV_RT_CACHE.has(key)) {
+    scene.environment = ENV_RT_CACHE.get(key).texture;
+    if ('environmentIntensity' in scene) scene.environmentIntensity = 0.72;
+    return;
+  }
   if (!activePmrem) {
     activePmrem = new THREE.PMREMGenerator(renderer);
     activePmrem.compileEquirectangularShader();
@@ -368,10 +374,14 @@ export function updateSceneEnvironment(renderer, scene, { skyTop = '#7cb5ff', sk
   envScene.add(sunOrb);
 
   const nextRt = activePmrem.fromScene(envScene, 0.04);
+  if (ENV_RT_CACHE.size >= 8) {
+    const oldestKey = ENV_RT_CACHE.keys().next().value;
+    ENV_RT_CACHE.get(oldestKey)?.dispose();
+    ENV_RT_CACHE.delete(oldestKey);
+  }
+  ENV_RT_CACHE.set(key, nextRt);
   scene.environment = nextRt.texture;
   if ('environmentIntensity' in scene) scene.environmentIntensity = 0.72;
-  if (activeEnvRt) activeEnvRt.dispose();
-  activeEnvRt = nextRt;
   skyGeo.dispose();
   skyMat.dispose();
   sunOrb.geometry.dispose();

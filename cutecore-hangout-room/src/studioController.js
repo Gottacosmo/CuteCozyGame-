@@ -940,7 +940,7 @@ export function setupPlaceStudio({
     const anaEl = document.getElementById('studio-analytics-list');
     const verEl = document.getElementById('studio-versions-list');
     if (prefEl) {
-      fetch('/api/prefabs/list').then((r) => r.json()).then((d) => {
+      fetch(accountClient._apiUrl('/api/prefabs/list')).then((r) => r.json()).then((d) => {
         prefEl.innerHTML = '';
         (d.prefabs || []).slice(0, 8).forEach((pf) => {
           const row = document.createElement('div');
@@ -965,14 +965,14 @@ export function setupPlaceStudio({
       }).catch(() => {});
     }
     if (anaEl && accountClient.isSignedIn()) {
-      fetch(`/api/places/analytics?token=${encodeURIComponent(accountClient.token || '')}`).then((r) => r.json()).then((d) => {
+      fetch(accountClient._apiUrl(`/api/places/analytics?token=${encodeURIComponent(accountClient.token || '')}`)).then((r) => r.json()).then((d) => {
         anaEl.innerHTML = (d.analytics || []).length
           ? d.analytics.map((a) => `<div class="tiny-note">📊 <b>${a.name}</b>: ${a.plays} plays • ${a.likes} likes • +${a.starsEarned} ⭐</div>`).join('')
           : '<div class="tiny-note">Publish a place to track plays & Star earnings!</div>';
       }).catch(() => {});
     }
     if (verEl && draftSpec.id) {
-      fetch(`/api/places/versions?placeId=${encodeURIComponent(draftSpec.id)}`).then((r) => r.json()).then((d) => {
+      fetch(accountClient._apiUrl(`/api/places/versions?placeId=${encodeURIComponent(draftSpec.id)}`)).then((r) => r.json()).then((d) => {
         verEl.innerHTML = '';
         (d.versions || []).slice(0, 5).forEach((v) => {
           const b = document.createElement('button');
@@ -980,7 +980,7 @@ export function setupPlaceStudio({
           b.className = 'chip-btn';
           b.textContent = `↺ Restore Backup #${v.versionId} (${new Date(v.createdAt * 1000).toLocaleTimeString()})`;
           b.addEventListener('click', async () => {
-            const res = await fetch(`/api/places/restore_version?versionId=${v.versionId}`).then((r) => r.json());
+            const res = await fetch(accountClient._apiUrl(`/api/places/restore_version?versionId=${v.versionId}`)).then((r) => r.json());
             if (res.place) { open(res.place); showToast(`Restored Cloud Backup #${v.versionId}!`); }
           });
           verEl.appendChild(b);
@@ -1125,7 +1125,7 @@ export function setupPlaceStudio({
   document.getElementById('studio-publish-prefab-btn')?.addEventListener('click', async () => {
     const title = document.getElementById('studio-prefab-name')?.value.trim() || `${draftSpec.name} Pack`;
     if (!draftSpec.objects.length) { showToast('Place at least 1 object to share a Prefab Pack!'); return; }
-    await fetch('/api/prefabs/publish', {
+    await fetch(accountClient._apiUrl('/api/prefabs/publish'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ token: accountClient.token, title, objects: draftSpec.objects.slice(0, 50) }),

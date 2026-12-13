@@ -11,7 +11,8 @@ export class MinigamesManager {
   constructor({ musicPlayer, onStarsChange }) {
     this.musicPlayer = musicPlayer;
     this.onStarsChange = onStarsChange;
-    this.stars = Number(localStorage.getItem(STARS_STORAGE_KEY) || '0') || 0;
+    this.stars = 0;
+    try { localStorage.removeItem(STARS_STORAGE_KEY); } catch {}
 
     this.modal = document.getElementById('minigames-modal');
     this.stageEl = document.getElementById('minigame-stage');
@@ -22,10 +23,7 @@ export class MinigamesManager {
   }
 
   addStars(amount) {
-    this.stars += amount;
-    try {
-      localStorage.setItem(STARS_STORAGE_KEY, String(this.stars));
-    } catch {}
+    this.stars = Math.max(0, this.stars + amount);
     if (this.onStarsChange) this.onStarsChange(this.stars);
   }
 

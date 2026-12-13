@@ -103,7 +103,7 @@ function addShopBuilding(parent, colliders, { x, z, rotY = 0, w = 10, h = 6.2, d
   return { group: g, label };
 }
 
-function buildPrebuiltHouse(
+export function buildPrebuiltHouse(
   parent,
   colliders,
   boxColliders,

@@ -206,7 +206,7 @@ function applyHouseLighting(mood) {
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
 const bloomPass = new UnrealBloomPass(
-  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  new THREE.Vector2(Math.max(1, Math.floor(window.innerWidth / 2)), Math.max(1, Math.floor(window.innerHeight / 2))),
   0.22,
   0.45,
   0.90
@@ -354,13 +354,13 @@ function applyRestoredAccount(acc) {
   }
   if (ui) {
     ui.refreshAvatarUI();
-    ui.setAccountState(acc._needsReauthSync ? null : acc);
+    ui.setAccountState(acc);
   }
   syncFlyUI();
   if (acc.house && ui) ui.setMyHouse(acc.house);
   if (multiplayer) {
     if (acc.house) multiplayer.myHouse = acc.house;
-    if (!acc._needsReauthSync) multiplayer.sendAuthBind(accountClient.token);
+    multiplayer.sendAuthBind(accountClient.token);
     multiplayer.sendAvatarUpdate();
     multiplayer.sendPetUpdate();
   }
@@ -491,11 +491,7 @@ ui = setupUI({
   onAuthLogin: async (username, password) => {
     const acc = await accountClient.login({ username, password });
     applyRestoredAccount(acc);
-    ui.showToast(
-      acc._rehydratedFromBackup
-        ? `Welcome back, ${acc.displayName}! Re-synced your local backup after server restart.`
-        : `Welcome back, ${acc.displayName}! Restored your saves.`
-    );
+    ui.showToast(`Welcome back, ${acc.displayName}! Loaded your account from server.`);
     placeStudio?.refreshSavedPlacesList();
   },
   onAuthRegister: async (username, password) => {
@@ -505,7 +501,7 @@ ui = setupUI({
       initialState: gatherAccountState(),
     });
     applyRestoredAccount(acc);
-    ui.showToast(`Account created for ${acc.displayName}! All progress auto-saves.`);
+    ui.showToast(`Created server account for ${acc.displayName}! All saves stored on server.`);
     placeStudio?.refreshSavedPlacesList();
   },
   onAuthLogout: () => {
@@ -519,7 +515,94 @@ ui = setupUI({
     await accountClient.flushSave();
     ui.showToast('Saved avatar, apartment, stars & places!');
   },
+  onRefreshAccountModal: () => {
+    // Initial server storage status fetched after first frame renders
+queueMicrotask(() => refreshAccountServerUI());
+  },
 });
+
+async function refreshAccountServerUI() {
+  const statusEl = document.getElementById('account-storage-status');
+  const urlInput = document.getElementById('account-server-url-input');
+  if (urlInput && document.activeElement !== urlInput) {
+    urlInput.value = accountClient.getServerUrl();
+  }
+  if (!statusEl) return;
+  try {
+    const st = await accountClient.getStorageStatus();
+    if (st.mode === 'cloud_sync') {
+      statusEl.textContent = `☁️ Cloud DB Sync (${st.cloudProvider}) • ${st.accountCount ?? 0} server accounts`
+        + (st.lastCloudError ? ` • Warning: ${st.lastCloudError}` : '');
+    } else if (st.mode === 'persistent_disk') {
+      statusEl.textContent = `💾 Persistent Server Disk • ${st.accountCount ?? 0} server accounts (${st.dbPath})`;
+    } else {
+      statusEl.textContent = `🖥️ Server SQLite • ${st.accountCount ?? 0} server accounts (${st.dbPath})`;
+    }
+  } catch (err) {
+    statusEl.textContent = '⚠️ Could not reach account server — check Central Server URL below.';
+  }
+}
+
+document.getElementById('account-server-url-btn')?.addEventListener('click', async () => {
+  const input = document.getElementById('account-server-url-input');
+  const nextUrl = accountClient.setServerUrl(input?.value || '');
+  if (input) input.value = nextUrl;
+  ui.showToast(nextUrl ? `Connected to server: ${nextUrl}` : 'Using same-origin server');
+  // Initial server storage status fetched after first frame renders
+queueMicrotask(() => refreshAccountServerUI());
+  if (typeof multiplayer?.connect === 'function') multiplayer.connect();
+  const acc = await accountClient.restoreSession().catch(() => null);
+  if (acc) applyRestoredAccount(acc);
+  else ui.setAccountState(null);
+});
+
+document.getElementById('account-export-btn')?.addEventListener('click', async () => {
+  if (!accountClient.isSignedIn()) {
+    ui.showToast('Sign in first to export your server account backup!');
+    return;
+  }
+  try {
+    const data = await accountClient.exportAccountBackup();
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `cozyverse-account-${accountClient.user?.username || 'backup'}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    ui.showToast('Exported account backup JSON from server!');
+  } catch (err) {
+    ui.showToast(err.message || 'Could not export account backup');
+  }
+});
+
+const accountImportFileInput = document.getElementById('account-import-file');
+document.getElementById('account-import-btn')?.addEventListener('click', () => {
+  accountImportFileInput?.click();
+});
+accountImportFileInput?.addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const parsed = JSON.parse(await file.text());
+    const password = accountClient.isSignedIn()
+      ? ''
+      : (window.prompt('Enter password to set or verify for this account on the server (leave blank if not changing password):', '') || '');
+    const acc = await accountClient.importAccountBackup(parsed, password);
+    if (acc) {
+      applyRestoredAccount(acc);
+      ui.setAccountState(acc);
+      // Initial server storage status fetched after first frame renders
+queueMicrotask(() => refreshAccountServerUI());
+      ui.showToast(`Restored "${acc.username}" onto the server!`);
+    }
+  } catch (err) {
+    ui.showToast(err.message || 'Could not restore account backup onto server');
+  }
+});
+
+// Initial server storage status fetched after first frame renders
+queueMicrotask(() => refreshAccountServerUI());
 
 minigames = new MinigamesManager({
   musicPlayer,
@@ -651,9 +734,6 @@ multiplayer = new MultiplayerClient({
   onChatMessage: (sender, text, isSystem) => ui.addChatMessage(sender, text, isSystem),
   onMyHouseSync: (house) => {
     ui.setMyHouse(house);
-    if (house && accountClient.isSignedIn()) {
-      accountClient.updateLocalBackup({ house });
-    }
   },
   onServersUpdated: (servers, currentRoomId) => {
     ui.setServersList(servers, currentRoomId);
@@ -1219,12 +1299,13 @@ window.addEventListener('keyup', (e) => {
 // Pointer Click: Decorate Furniture OR Sit on Seat
 const raycaster = new THREE.Raycaster();
 const pointerDownPos = new THREE.Vector2();
+const _pointerNdc = new THREE.Vector2();
 canvas.addEventListener('pointerdown', (e) => pointerDownPos.set(e.clientX, e.clientY));
 canvas.addEventListener('pointerup', (e) => {
   if (placeStudio && placeStudio.isOpen()) return;
   if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 6) return;
-  const ndc = new THREE.Vector2((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
-  raycaster.setFromCamera(ndc, camera);
+  _pointerNdc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+  raycaster.setFromCamera(_pointerNdc, camera);
 
   if (decorateMode && roomData.isHouse && isHouseOwner) {
     const furnHits = raycaster.intersectObjects(roomData.furnitureGroup.children, true);
@@ -1274,7 +1355,7 @@ window.addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   renderer.setSize(w, h);
   composer.setSize(w, h);
-  bloomPass.setSize(w, h);
+  bloomPass.setSize(Math.max(1, Math.floor(w / 2)), Math.max(1, Math.floor(h / 2)));
 });
 
 // Main Animation Loop
@@ -1289,7 +1370,7 @@ function animate() {
   const dt = Math.min(clock.getDelta(), 0.05);
   if (dt > 0.036) {
     _slowFrames++;
-    if (_slowFrames > 45 && !window.__COZY_FAST_PERF) {
+    if (_slowFrames > 25 && !window.__COZY_FAST_PERF) {
       window.__COZY_FAST_PERF = true;
     }
   } else if (_slowFrames > 0) {
@@ -1585,12 +1666,7 @@ function switchLocalOrNetworkPlace(id) {
 accountClient.restoreSession().then((acc) => {
   if (acc) {
     applyRestoredAccount(acc);
-    ui.showToast(
-      acc._needsReauthSync
-        ? `Restored ${acc.displayName} locally — sign in to re-sync after server restart!`
-        : `Welcome back, ${acc.displayName}!`,
-      3200
-    );
+    ui.showToast(`Welcome back, ${acc.displayName}! (Synced from Server)`, 3000);
   }
 });
 

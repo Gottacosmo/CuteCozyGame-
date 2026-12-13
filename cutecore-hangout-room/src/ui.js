@@ -58,6 +58,7 @@ export function setupUI({
   onAuthRegister,
   onAuthLogout,
   onAccountSaveNow,
+  onRefreshAccountModal,
 }) {
   const panels = [
     document.getElementById('customizer-panel'),
@@ -1130,6 +1131,7 @@ export function setupUI({
   document.getElementById('account-btn')?.addEventListener('click', () => {
     setAuthError('');
     accountModal.classList.remove('hidden');
+    if (onRefreshAccountModal) onRefreshAccountModal();
   });
   document.getElementById('close-account-btn')?.addEventListener('click', () => accountModal.classList.add('hidden'));
   accountModal?.addEventListener('click', (e) => {
@@ -1191,7 +1193,7 @@ export function setupUI({
       switchPlacesTab('apartments');
     },
     closeAllPanels: () => panels.forEach((p) => p && p.classList.add('collapsed')),
-    openAccountModal: () => { setAuthError(''); accountModal.classList.remove('hidden'); },
+    openAccountModal: () => { setAuthError(''); accountModal.classList.remove('hidden'); if (onRefreshAccountModal) onRefreshAccountModal(); },
     setAccountState,
     refreshAvatarUI,
     getSavedOutfits: () => loadSavedStyles(),

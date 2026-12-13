@@ -6,6 +6,7 @@ Pure Python 3 standard library — ready for local, LAN, Docker, or Cloud HTTPS 
 """
 
 import base64
+import gzip
 import hashlib
 import http.server
 import json
@@ -18,15 +19,196 @@ import sqlite3
 import struct
 import threading
 import time
+import urllib.error
 import urllib.parse
+import urllib.request
 import uuid
 import webbrowser
 
 PORT = int(os.environ.get('PORT', '8123'))
 HOST = os.environ.get('HOST', '0.0.0.0')
 ROOT = os.path.dirname(os.path.abspath(__file__))
-DB_PATH = os.environ.get('COZYVERSE_DB', os.path.join(ROOT, 'data', 'cozyverse.db'))
+
+def _resolve_db_path() -> str:
+    explicit = os.environ.get('COZYVERSE_DB', '').strip()
+    if explicit:
+        return explicit
+    if os.path.isdir('/var/data') and os.access('/var/data', os.W_OK):
+        return '/var/data/cozyverse.db'
+    return os.path.join(ROOT, 'data', 'cozyverse.db')
+
+DB_PATH = _resolve_db_path()
 WS_MAGIC = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
+
+_cloud_sync_lock = threading.Lock()
+_cloud_push_timer = None
+_cloud_last_sync_at = 0.0
+_cloud_last_error = None
+
+
+def _get_cloud_provider():
+    if os.environ.get('UPSTASH_REDIS_REST_URL') and os.environ.get('UPSTASH_REDIS_REST_TOKEN'):
+        return 'upstash_redis'
+    if os.environ.get('COZYVERSE_GIST_ID') and os.environ.get('GITHUB_TOKEN'):
+        return 'github_gist'
+    if os.environ.get('COZYVERSE_CLOUD_SYNC_URL'):
+        return 'custom_webhook'
+    return None
+
+
+def _serialize_full_db_snapshot(conn) -> dict:
+    tables = [
+        'accounts', 'account_sessions', 'custom_places', 'friendships',
+        'direct_messages', 'marketplace_items', 'grand_prix_scores',
+        'clubs', 'club_members', 'contest_entries', 'contest_votes',
+        'player_shops', 'cozygram_posts', 'cozygram_likes',
+        'auctions', 'prefab_packs', 'place_versions', 'place_analytics',
+    ]
+    out = {}
+    for tbl in tables:
+        try:
+            rows = conn.execute(f'SELECT * FROM {tbl}').fetchall()
+            out[tbl] = [dict(r) for r in rows]
+        except Exception:
+            out[tbl] = []
+    return {'version': 1, 'exportedAt': time.time(), 'tables': out}
+
+
+def _restore_full_db_snapshot(conn, snap: dict):
+    tables = (snap or {}).get('tables') if isinstance(snap, dict) else None
+    if not isinstance(tables, dict):
+        return False
+    for tbl, rows in tables.items():
+        if not isinstance(rows, list) or not rows:
+            continue
+        if not tbl.replace('_', '').isalnum():
+            continue
+        cols = [k for k in rows[0].keys() if k.replace('_', '').isalnum()]
+        if not cols:
+            continue
+        placeholders = ','.join(['?'] * len(cols))
+        col_list = ','.join(cols)
+        sql = f'INSERT OR IGNORE INTO {tbl} ({col_list}) VALUES ({placeholders})'
+        for r in rows:
+            try:
+                conn.execute(sql, tuple(r.get(c) for c in cols))
+            except Exception:
+                pass
+    conn.commit()
+    return True
+
+
+def _cloud_push_now():
+    global _cloud_last_sync_at, _cloud_last_error
+    provider = _get_cloud_provider()
+    if not provider:
+        return
+    with db_lock:
+        conn = _get_db()
+        try:
+            snap = _serialize_full_db_snapshot(conn)
+        finally:
+            conn.close()
+    raw_b64 = base64.b64encode(gzip.compress(json.dumps(snap).encode('utf-8'))).decode('ascii')
+    try:
+        if provider == 'upstash_redis':
+            base = os.environ['UPSTASH_REDIS_REST_URL'].rstrip('/')
+            tok = os.environ['UPSTASH_REDIS_REST_TOKEN'].strip()
+            req = urllib.request.Request(
+                f'{base}/set/cozyverse_db_snapshot_v1',
+                data=raw_b64.encode('utf-8'),
+                method='POST',
+                headers={'Authorization': f'Bearer {tok}', 'Content-Type': 'text/plain'},
+            )
+            urllib.request.urlopen(req, timeout=10).read()
+        elif provider == 'github_gist':
+            gid = os.environ['COZYVERSE_GIST_ID'].strip()
+            tok = os.environ['GITHUB_TOKEN'].strip()
+            body = json.dumps({'files': {'cozyverse_db_snapshot.b64': {'content': raw_b64}}}).encode('utf-8')
+            req = urllib.request.Request(
+                f'https://api.github.com/gists/{gid}',
+                data=body,
+                method='PATCH',
+                headers={
+                    'Authorization': f'Bearer {tok}',
+                    'Accept': 'application/vnd.github+json',
+                    'User-Agent': 'CozyVerse-Server',
+                },
+            )
+            urllib.request.urlopen(req, timeout=12).read()
+        elif provider == 'custom_webhook':
+            url = os.environ['COZYVERSE_CLOUD_SYNC_URL'].strip()
+            sec = os.environ.get('COZYVERSE_CLOUD_SYNC_SECRET', '').strip()
+            headers = {'Content-Type': 'application/json'}
+            if sec:
+                headers['Authorization'] = f'Bearer {sec}'
+            req = urllib.request.Request(url, data=json.dumps({'snapshotB64': raw_b64}).encode('utf-8'), method='POST', headers=headers)
+            urllib.request.urlopen(req, timeout=10).read()
+        _cloud_last_sync_at = time.time()
+        _cloud_last_error = None
+    except Exception as e:
+        _cloud_last_error = str(e)
+
+
+def _schedule_cloud_push():
+    global _cloud_push_timer
+    if not _get_cloud_provider():
+        return
+    with _cloud_sync_lock:
+        if _cloud_push_timer:
+            _cloud_push_timer.cancel()
+        _cloud_push_timer = threading.Timer(1.2, _cloud_push_now)
+        _cloud_push_timer.daemon = True
+        _cloud_push_timer.start()
+
+
+def _cloud_pull_snapshot():
+    global _cloud_last_sync_at, _cloud_last_error
+    provider = _get_cloud_provider()
+    if not provider:
+        return None
+    try:
+        raw_b64 = None
+        if provider == 'upstash_redis':
+            base = os.environ['UPSTASH_REDIS_REST_URL'].rstrip('/')
+            tok = os.environ['UPSTASH_REDIS_REST_TOKEN'].strip()
+            req = urllib.request.Request(
+                f'{base}/get/cozyverse_db_snapshot_v1',
+                headers={'Authorization': f'Bearer {tok}'},
+            )
+            res = json.loads(urllib.request.urlopen(req, timeout=5).read().decode('utf-8'))
+            raw_b64 = res.get('result')
+        elif provider == 'github_gist':
+            gid = os.environ['COZYVERSE_GIST_ID'].strip()
+            tok = os.environ['GITHUB_TOKEN'].strip()
+            req = urllib.request.Request(
+                f'https://api.github.com/gists/{gid}',
+                headers={
+                    'Authorization': f'Bearer {tok}',
+                    'Accept': 'application/vnd.github+json',
+                    'User-Agent': 'CozyVerse-Server',
+                },
+            )
+            res = json.loads(urllib.request.urlopen(req, timeout=6).read().decode('utf-8'))
+            fobj = (res.get('files') or {}).get('cozyverse_db_snapshot.b64')
+            if isinstance(fobj, dict):
+                if fobj.get('truncated') and fobj.get('raw_url'):
+                    raw_b64 = urllib.request.urlopen(urllib.request.Request(fobj['raw_url'], headers={'Authorization': f'Bearer {tok}'}), timeout=6).read().decode('utf-8')
+                else:
+                    raw_b64 = fobj.get('content')
+        elif provider == 'custom_webhook':
+            url = os.environ['COZYVERSE_CLOUD_SYNC_URL'].strip()
+            sec = os.environ.get('COZYVERSE_CLOUD_SYNC_SECRET', '').strip()
+            headers = {'Authorization': f'Bearer {sec}'} if sec else {}
+            res = json.loads(urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=5).read().decode('utf-8'))
+            raw_b64 = res.get('snapshotB64')
+        if raw_b64 and isinstance(raw_b64, str):
+            _cloud_last_sync_at = time.time()
+            _cloud_last_error = None
+            return json.loads(gzip.decompress(base64.b64decode(raw_b64)).decode('utf-8'))
+    except Exception as e:
+        _cloud_last_error = str(e)
+    return None
 
 MIME_TYPES = {
     '.html': 'text/html; charset=utf-8',
@@ -360,6 +542,11 @@ def init_db():
                 SELECT token, username, updated_at FROM accounts WHERE token IS NOT NULL AND token != ''
             ''')
             conn.commit()
+            acc_cnt = conn.execute('SELECT COUNT(*) FROM accounts').fetchone()[0]
+            if acc_cnt == 0 and _get_cloud_provider():
+                snap = _cloud_pull_snapshot()
+                if snap:
+                    _restore_full_db_snapshot(conn, snap)
             rows = conn.execute('SELECT id, owner_username, name, data_json FROM custom_places WHERE is_public = 1').fetchall()
             with servers_lock:
                 for r in rows:
@@ -670,10 +857,18 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         pass
 
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.send_header('Access-Control-Allow-Origin', '*')
+        self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+        self.send_header('Access-Control-Allow-Headers', 'Content-Type, Authorization')
+        self.end_headers()
+
     def _send_json(self, status: int, payload: dict):
         body = json.dumps(payload).encode('utf-8')
         self.send_response(status)
         self.send_header('Content-Type', 'application/json; charset=utf-8')
+        self.send_header('Access-Control-Allow-Origin', '*')
         self.send_header('Content-Length', str(len(body)))
         self.send_header('Cache-Control', 'no-cache')
         self.end_headers()
@@ -743,6 +938,7 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
                 finally:
                     conn.close()
             self._send_json(200, {'ok': True, 'token': token, 'account': _serialize_account(row)})
+            _schedule_cloud_push()
             return
 
         if clean_path == '/api/auth/login':
@@ -769,6 +965,7 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
                 finally:
                     conn.close()
             self._send_json(200, {'ok': True, 'token': token, 'account': _serialize_account(row)})
+            _schedule_cloud_push()
             return
 
         if clean_path == '/api/auth/session':
@@ -778,6 +975,7 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
                 self._send_json(401, {'ok': False, 'error': 'Session expired.'})
                 return
             self._send_json(200, {'ok': True, 'token': token, 'account': _serialize_account(row)})
+            _schedule_cloud_push()
             return
 
         if clean_path == '/api/account/save':
@@ -816,6 +1014,7 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
                 finally:
                     conn.close()
             self._send_json(200, {'ok': True, 'updatedAt': now_ts})
+            _schedule_cloud_push()
             return
 
         if clean_path == '/api/places/save':
@@ -880,6 +1079,7 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
                     public_servers.pop(sid, None)
             broadcast_all({'type': 'servers_list', 'servers': get_servers_snapshot()})
             self._send_json(200, {'ok': True, 'placeId': pid, 'isPublic': bool(is_pub)})
+            _schedule_cloud_push()
             return
 
         if clean_path == '/api/places/delete':
@@ -899,6 +1099,87 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
                 public_servers.pop(f"custom:{pid}", None)
             broadcast_all({'type': 'servers_list', 'servers': get_servers_snapshot()})
             self._send_json(200, {'ok': True})
+            _schedule_cloud_push()
+            return
+
+        if clean_path == '/api/account/import':
+            tok_in = str(data.get('token') or '')
+            row = _get_account_by_token(tok_in)
+            payload_src = data.get('backup') if isinstance(data.get('backup'), dict) else data
+            imp_acc = payload_src.get('account') if isinstance(payload_src.get('account'), dict) else None
+            imp_places = payload_src.get('customPlaces') or data.get('customPlaces') or []
+            if not imp_acc:
+                self._send_json(400, {'ok': False, 'error': 'Missing exported account data.'})
+                return
+            uname = _normalize_username(imp_acc.get('username') or (row['username'] if row else ''))
+            if len(uname) < 2:
+                self._send_json(400, {'ok': False, 'error': 'Valid username required to import.'})
+                return
+            uname_key = uname.lower()
+            now_ts = time.time()
+            pw = str(data.get('password') or '')
+            with db_lock:
+                conn = _get_db()
+                try:
+                    existing = conn.execute('SELECT * FROM accounts WHERE username = ?', (uname_key,)).fetchone()
+                    if existing:
+                        signed_as_owner = bool(row and row['username'] == uname_key)
+                        pw_ok = bool(pw and _hash_password(pw, existing['pw_salt']) == existing['pw_hash'])
+                        if not signed_as_owner and not pw_ok:
+                            self._send_json(403, {'ok': False, 'error': 'Sign in as this account or provide its password to restore over it.'})
+                            return
+                        new_tok = tok_in if signed_as_owner else secrets.token_urlsafe(32)
+                        conn.execute(
+                            '''UPDATE accounts SET display_name=?, avatar_json=?, pet_json=?, house_json=?, bag_json=?, updated_at=? WHERE username=?''',
+                            (
+                                str(imp_acc.get('displayName') or existing['display_name'])[:20],
+                                json.dumps(imp_acc.get('avatar')) if imp_acc.get('avatar') is not None else existing['avatar_json'],
+                                json.dumps(imp_acc.get('pet')) if imp_acc.get('pet') is not None else existing['pet_json'],
+                                json.dumps(imp_acc.get('house')) if imp_acc.get('house') is not None else existing['house_json'],
+                                json.dumps(imp_acc.get('bag')) if imp_acc.get('bag') is not None else existing['bag_json'],
+                                now_ts,
+                                uname_key,
+                            ),
+                        )
+                        if not signed_as_owner:
+                            conn.execute('INSERT OR REPLACE INTO account_sessions (token, username, created_at) VALUES (?, ?, ?)', (new_tok, uname_key, now_ts))
+                    else:
+                        if len(pw) < 4:
+                            self._send_json(400, {'ok': False, 'error': 'Set a password (4+ chars) when creating from backup.'})
+                            return
+                        new_tok = secrets.token_urlsafe(32)
+                        salt = secrets.token_hex(16)
+                        pw_hash = _hash_password(pw, salt)
+                        conn.execute(
+                            '''INSERT INTO accounts (username, display_name, pw_salt, pw_hash, token, avatar_json, pet_json, house_json, bag_json, updated_at)
+                               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+                            (
+                                uname_key,
+                                str(imp_acc.get('displayName') or uname)[:20],
+                                salt,
+                                pw_hash,
+                                new_tok,
+                                json.dumps(imp_acc.get('avatar')) if imp_acc.get('avatar') is not None else None,
+                                json.dumps(imp_acc.get('pet')) if imp_acc.get('pet') is not None else None,
+                                json.dumps(imp_acc.get('house')) if imp_acc.get('house') is not None else json.dumps(create_default_house(uname_key, uname)),
+                                json.dumps(imp_acc.get('bag')) if imp_acc.get('bag') is not None else None,
+                                now_ts,
+                            ),
+                        )
+                        conn.execute('INSERT OR REPLACE INTO account_sessions (token, username, created_at) VALUES (?, ?, ?)', (new_tok, uname_key, now_ts))
+                    for cp in imp_places:
+                        if isinstance(cp, dict) and cp.get('id') and cp.get('data'):
+                            conn.execute(
+                                '''INSERT INTO custom_places (id, owner_username, name, data_json, is_public, updated_at)
+                                   VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET name=excluded.name, data_json=excluded.data_json, is_public=excluded.is_public, updated_at=excluded.updated_at''',
+                                (cp['id'], uname_key, str(cp.get('name') or 'Imported Place')[:40], json.dumps(cp['data']), 1 if cp.get('isPublic') else 0, now_ts),
+                            )
+                    conn.commit()
+                    saved_row = conn.execute('SELECT * FROM accounts WHERE username = ?', (uname_key,)).fetchone()
+                finally:
+                    conn.close()
+            _schedule_cloud_push()
+            self._send_json(200, {'ok': True, 'token': new_tok, 'account': _serialize_account(saved_row)})
             return
 
         if clean_path == '/api/places/host':
@@ -1970,6 +2251,42 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
             self._send_json(200, {'ok': True, 'analytics': stats})
             return
 
+        if clean_path == '/api/server/storage-status':
+            with db_lock:
+                conn = _get_db()
+                try:
+                    cnt = conn.execute('SELECT COUNT(*) FROM accounts').fetchone()[0]
+                finally:
+                    conn.close()
+            provider = _get_cloud_provider()
+            mode = 'cloud_sync' if provider else ('persistent_disk' if DB_PATH.startswith('/var/data') or 'COZYVERSE_DB' in os.environ else 'sqlite_server')
+            self._send_json(200, {
+                'ok': True,
+                'mode': mode,
+                'cloudProvider': provider,
+                'dbPath': DB_PATH,
+                'accountCount': cnt,
+                'lastCloudSyncAt': _cloud_last_sync_at or None,
+                'lastCloudError': _cloud_last_error,
+            })
+            return
+
+        if clean_path == '/api/account/export':
+            token = (query.get('token') or [''])[0]
+            acc = _get_account_by_token(token)
+            if not acc:
+                self._send_json(401, {'ok': False, 'error': 'Sign in first to export your server account.'})
+                return
+            with db_lock:
+                conn = _get_db()
+                try:
+                    p_rows = conn.execute('SELECT id, name, data_json, is_public FROM custom_places WHERE owner_username = ?', (acc['username'],)).fetchall()
+                finally:
+                    conn.close()
+            places_out = [{'id': r['id'], 'name': r['name'], 'isPublic': bool(r['is_public']), 'data': json.loads(r['data_json'])} for r in p_rows]
+            self._send_json(200, {'ok': True, 'account': _serialize_account(acc), 'customPlaces': places_out, 'exportedAt': time.time()})
+            return
+
         if clean_path == '/health':
             body = b'OK'
             self.send_response(200)
@@ -1980,6 +2297,10 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
             return
 
         self._serve_static()
+
+    _static_cache = {}
+    _static_cache_lock = threading.Lock()
+    _compressible_exts = {'.html', '.js', '.css', '.json', '.webmanifest', '.obj', '.svg'}
 
     def _serve_static(self):
         req_path = urllib.parse.unquote(self.path.split('?', 1)[0])
@@ -1996,18 +2317,44 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
             self.send_error(404, 'Not Found')
             return
 
+        st = os.stat(file_path)
+        etag = f'"{st.st_mtime_ns}-{st.st_size}"'
+        if self.headers.get('If-None-Match') == etag:
+            self.send_response(304)
+            self.send_header('ETag', etag)
+            self.send_header('Cache-Control', 'public, max-age=600' if safe_rel.startswith('assets') else 'public, max-age=60, must-revalidate')
+            self.end_headers()
+            return
+
         ext = os.path.splitext(file_path)[1].lower()
         content_type = MIME_TYPES.get(ext, 'application/octet-stream')
-        with open(file_path, 'rb') as f:
-            data = f.read()
+        with self._static_cache_lock:
+            entry = self._static_cache.get(file_path)
+            if not entry or entry[0] != st.st_mtime_ns or entry[1] != st.st_size:
+                with open(file_path, 'rb') as f:
+                    raw = f.read()
+                gz = gzip.compress(raw, compresslevel=6) if ext in self._compressible_exts and len(raw) >= 512 else None
+                entry = (st.st_mtime_ns, st.st_size, raw, gz)
+                if len(self._static_cache) > 128:
+                    self._static_cache.clear()
+                self._static_cache[file_path] = entry
+
+        _, _, raw, gz = entry
+        accepts_gzip = 'gzip' in (self.headers.get('Accept-Encoding') or '').lower()
+        use_gzip = gz is not None and accepts_gzip
+        payload = gz if use_gzip else raw
 
         self.send_response(200)
         self.send_header('Content-Type', content_type)
-        self.send_header('Content-Length', str(len(data)))
-        self.send_header('Cache-Control', 'public, max-age=120' if safe_rel.startswith('assets') else 'no-cache')
+        self.send_header('Content-Length', str(len(payload)))
+        self.send_header('ETag', etag)
+        self.send_header('Vary', 'Accept-Encoding')
+        if use_gzip:
+            self.send_header('Content-Encoding', 'gzip')
+        self.send_header('Cache-Control', 'public, max-age=600' if safe_rel.startswith('assets') else 'public, max-age=60, must-revalidate')
         self.end_headers()
         try:
-            self.wfile.write(data)
+            self.wfile.write(payload)
         except (BrokenPipeError, ConnectionResetError):
             pass
 

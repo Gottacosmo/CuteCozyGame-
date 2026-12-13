@@ -55,10 +55,12 @@ const QUESTLINES = [
   },
 ];
 
+let _communityApiUrl = (p) => p;
+
 async function apiReq(path, method = 'GET', body = null) {
   const opts = { method, headers: { 'Content-Type': 'application/json' } };
   if (body) opts.body = JSON.stringify(body);
-  const res = await fetch(path, opts);
+  const res = await fetch(_communityApiUrl(path), opts);
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
   return data;
@@ -82,6 +84,7 @@ export function setupCommunitySystems({
   switchWorld,
   showToast,
 }) {
+  _communityApiUrl = (p) => (accountClient?._apiUrl ? accountClient._apiUrl(p) : p);
   const modal = document.getElementById('community-modal');
   const stage = document.getElementById('community-modal-body');
   const openBtn = document.getElementById('open-community-btn');

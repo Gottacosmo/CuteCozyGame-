@@ -12,8 +12,17 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@500;600;700;800&display=swap"
     rel="stylesheet"
+    media="print"
+    onload="this.media='all'"
   />
+  <noscript>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+  </noscript>
   <link rel="stylesheet" href="styles.css" />
+  <link rel="modulepreload" href="src/main.js" />
   <script type="importmap">
     {
       "imports": {
@@ -604,7 +613,8 @@
           <button id="close-account-btn" class="icon-close-btn" type="button">&times;</button>
         </div>
         <div id="account-signed-out-view">
-          <p class="tiny-note" style="margin-bottom:10px;">Sign in or create an account to permanently save your avatars, apartment, furniture, stars &amp; custom 3D places!</p>
+          <p class="tiny-note" style="margin-bottom:8px;">Sign in or create an account saved directly on the server so your avatar, apartment, furniture, stars, pets &amp; places load on any device!</p>
+          <div id="account-storage-status" class="tiny-note" style="background:rgba(240,248,255,0.9);border-radius:10px;padding:6px 10px;margin-bottom:8px;font-weight:700;">&#9729;&#65039; Checking server account database...</div>
           <div class="account-form">
             <label class="sub-label" for="auth-username-input">Username</label>
             <input id="auth-username-input" class="name-input" type="text" maxlength="20" placeholder="Pick a username..." autocomplete="username" />
@@ -620,15 +630,27 @@
         <div id="account-signed-in-view" class="hidden">
           <div class="house-code-card">
             <div>
-              <div class="code-caption">Signed In As</div>
+              <div class="code-caption">Signed In On Server As</div>
               <div id="account-username-display" class="house-code-value" style="font-size:20px;">Player</div>
             </div>
             <button id="account-logout-btn" class="chip-btn danger" type="button">Sign Out</button>
           </div>
-          <p class="tiny-note" style="margin-top:10px;">Your avatar, apartment, stars, bag, outfits &amp; custom places auto-save to your account whenever you play.</p>
+          <p class="tiny-note" style="margin-top:10px;">Your avatar, apartment, stars, pets, outfits &amp; places are saved strictly on the server database (not on-device).</p>
           <div class="chip-row" style="margin-top:10px;">
             <button id="account-open-studio-btn" class="pastel-pill-btn" style="flex:1;" type="button">&#127959; Open Place Studio</button>
             <button id="account-save-now-btn" class="chip-btn active" type="button">&#128190; Save Now</button>
+          </div>
+          <div class="chip-row" style="margin-top:8px;">
+            <button id="account-export-btn" class="chip-btn" type="button">&#11015;&#65039; Export Server Backup</button>
+            <button id="account-import-btn" class="chip-btn" type="button">&#11014;&#65039; Restore JSON to Server</button>
+            <input id="account-import-file" type="file" accept=".json" class="hidden" />
+          </div>
+        </div>
+        <div style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(155,114,207,0.2);">
+          <label class="sub-label" for="account-server-url-input">Central Server URL (Optional for multi-device / standalone connect)</label>
+          <div style="display:flex;gap:6px;">
+            <input id="account-server-url-input" class="name-input" type="url" placeholder="Same-origin server (e.g. https://your-app.onrender.com)" style="flex:1;font-size:12px;" />
+            <button id="account-server-url-btn" class="chip-btn active" type="button">Connect</button>
           </div>
         </div>
       </div>

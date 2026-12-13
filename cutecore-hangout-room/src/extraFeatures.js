@@ -309,6 +309,21 @@ export function createFeaturesCatalog() {
   return features;
 }
 
+const EXTRA_FEATURE_CATEGORIES = [
+  'Emotes & Dances (1,200)',
+  'Weather & Skies (1,200)',
+  'Held Gear & Items (3,600)',
+  '3D Auras (3,600)',
+  'Camera & FX (6,500)',
+  'Physics & Movement (3,500)',
+  'Soundboard & SFX (4,000)',
+  'Outfits & Accessories (3,000)',
+  'World Props (4,500)',
+  'Avatar Modes (2,500)',
+  'Performance & Lighting (3,500)',
+  'Titles & RP Tools (2,000)',
+];
+
 export class ExtraFeaturesController {
   constructor({ scene, camera, renderer, bloomPass, canvas, character, pet, musicPlayer, skyUniforms, applyCameraPreset, showToast, toggleFly }) {
     this.scene = scene;
@@ -324,7 +339,8 @@ export class ExtraFeaturesController {
     this.showToast = showToast;
     this.toggleFly = toggleFly;
 
-    this.features = createFeaturesCatalog();
+    // Built lazily when the user opens the Features modal so boot stays instant
+    this.features = null;
     this.auraGroup = null;
     this.auraDots = [];
     this.spawnedProps = [];
@@ -600,6 +616,13 @@ export class ExtraFeaturesController {
     this.showToast(`${f.icon} ${f.label}`, 1500);
   }
 
+  _ensureCatalog() {
+    if (!this.features) {
+      this.features = createFeaturesCatalog();
+    }
+    return this.features;
+  }
+
   _initPanel() {
     const modal = document.getElementById('features-modal');
     const grid = document.getElementById('features-hub-grid');
@@ -608,7 +631,7 @@ export class ExtraFeaturesController {
     const countLabel = document.getElementById('features-count-label');
     if (!modal || !grid || !tabs) return;
 
-    const cats = ['All', ...Array.from(new Set(this.features.map((f) => f.cat)))];
+    const cats = ['All', ...EXTRA_FEATURE_CATEGORIES];
     tabs.innerHTML = '';
     const tabButtons = [];
     cats.forEach((cat) => {
@@ -626,10 +649,11 @@ export class ExtraFeaturesController {
     });
 
     const render = () => {
+      const features = this._ensureCatalog();
       const q = (search?.value || '').trim().toLowerCase();
       tabButtons.forEach(({ cat, btn }) => btn.classList.toggle('active', this.activeCategory === cat));
 
-      const filtered = this.features.filter((f) => {
+      const filtered = features.filter((f) => {
         if (this.activeCategory !== 'All' && f.cat !== this.activeCategory) return false;
         if (q && !f.label.toLowerCase().includes(q) && !f.cat.toLowerCase().includes(q)) return false;
         return true;
@@ -639,7 +663,7 @@ export class ExtraFeaturesController {
       const slice = filtered.slice(this.page * this.pageSize, (this.page + 1) * this.pageSize);
 
       if (countLabel) {
-        countLabel.textContent = `Showing ${slice.length} of ${filtered.length.toLocaleString()} (${this.features.length.toLocaleString()} Total) • Page ${this.page + 1}/${totalPages.toLocaleString()}`;
+        countLabel.textContent = `Showing ${slice.length} of ${filtered.length.toLocaleString()} (${features.length.toLocaleString()} Total) • Page ${this.page + 1}/${totalPages.toLocaleString()}`;
       }
 
       grid.innerHTML = '';
