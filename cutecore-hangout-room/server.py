@@ -659,20 +659,74 @@ def create_default_house(owner_id: str, owner_name: str) -> dict:
             'lighting': 'sunset',
         },
         'furniture': [
-            {'uid': 'f1', 'type': 'pastel_sofa', 'x': -2.2, 'z': -2.2, 'y': 0, 'rotY': 1.57},
-            {'uid': 'f2', 'type': 'coffee_table', 'x': 0.0, 'z': -2.2, 'y': 0, 'rotY': 0.0},
-            {'uid': 'f3', 'type': 'fluffy_rug', 'x': -0.4, 'z': -2.2, 'y': 0, 'rotY': 0.0},
-            {'uid': 'f4', 'type': 'tv_stand', 'x': 2.3, 'z': -2.2, 'y': 0, 'rotY': -1.57},
-            {'uid': 'f5', 'type': 'canopy_bed', 'x': 7.4, 'z': -5.4, 'y': 4.2, 'rotY': 0.0},
-            {'uid': 'f6', 'type': 'vanity_mirror', 'x': 9.8, 'z': -1.5, 'y': 4.2, 'rotY': -1.57},
-            {'uid': 'f7', 'type': 'beanbag_pink', 'x': -8.2, 'z': -4.2, 'y': 4.2, 'rotY': 0.8},
-            {'uid': 'f8', 'type': 'beanbag_white', 'x': -3.6, 'z': 5.8, 'y': 0, 'rotY': 2.2},
-            {'uid': 'f9', 'type': 'boba_counter', 'x': -8.4, 'z': -4.2, 'y': 0, 'rotY': 1.57},
-            {'uid': 'f10', 'type': 'bookshelf', 'x': 9.6, 'z': 2.2, 'y': 0, 'rotY': -1.57},
-            {'uid': 'f11', 'type': 'blossom_plant', 'x': -9.6, 'z': -7.2, 'y': 0, 'rotY': 0.0},
-            {'uid': 'f12', 'type': 'blossom_plant', 'x': 9.6, 'z': 7.2, 'y': 0, 'rotY': 0.0},
-            {'uid': 'f13', 'type': 'floor_lamp', 'x': 4.8, 'z': -7.2, 'y': 4.2, 'rotY': 0.0},
-            {'uid': 'f14', 'type': 'neon_heart', 'x': 1.8, 'z': -8.6, 'y': 0, 'rotY': 0.0},
+            # 1F Center Living Hall (18 pieces)
+            {'uid': 'f1', 'type': 'rug_blush', 'x': 1.5, 'z': -4.6, 'y': 0, 'rotY': 0.0},
+            {'uid': 'f2', 'type': 'sofa_blush', 'x': 1.5, 'z': -2.8, 'y': 0, 'rotY': 3.14},
+            {'uid': 'f3', 'type': 'coffeetable_blush', 'x': 1.5, 'z': -4.8, 'y': 0, 'rotY': 0.0},
+            {'uid': 'f4', 'type': 'tvstand_blush', 'x': 1.5, 'z': -7.0, 'y': 0, 'rotY': 0.0},
+            {'uid': 'f5', 'type': 'armchair_blush', 'x': 3.9, 'z': -4.7, 'y': 0, 'rotY': -1.57},
+            {'uid': 'f6', 'type': 'armchair_blush', 'x': -0.9, 'z': -4.7, 'y': 0, 'rotY': 1.57},
+            {'uid': 'f7', 'type': 'sidetable_blush', 'x': 3.4, 'z': -2.8, 'y': 0, 'rotY': 0.0},
+            {'uid': 'f8', 'type': 'fireplace_blush', 'x': -2.0, 'z': -8.9, 'y': 0, 'rotY': 0.0},
+            {'uid': 'f9', 'type': 'floorlamp_blush', 'x': -4.1, 'z': -8.8, 'y': 0, 'rotY': 0.0},
+            {'uid': 'f10', 'type': 'neonsign_blush', 'x': 1.8, 'z': -9.7, 'y': 0, 'rotY': 0.0},
+            {'uid': 'f11', 'type': 'indoor_tree_blush', 'x': 4.1, 'z': -8.9, 'y': 0, 'rotY': 0.0},
+            {'uid': 'f12', 'type': 'plushie_blush', 'x': 3.5, 'z': -7.1, 'y': 0, 'rotY': -0.4},
+            {'uid': 'f13', 'type': 'beanbag_blush', 'x': 3.6, 'z': 5.2, 'y': 0, 'rotY': -2.4},
+            {'uid': 'f14', 'type': 'eggchair_blush', 'x': 3.6, 'z': 7.9, 'y': 0, 'rotY': -2.8},
+            {'uid': 'f15', 'type': 'sidetable_blush', 'x': 1.8, 'z': 8.8, 'y': 0, 'rotY': 3.14},
+            {'uid': 'f16', 'type': 'console_blush', 'x': -0.5, 'z': 9.0, 'y': 0, 'rotY': 3.14},
+            {'uid': 'f17', 'type': 'plant_blush', 'x': -4.2, 'z': 8.8, 'y': 0, 'rotY': 0.0},
+            {'uid': 'f18', 'type': 'chandelier_blush', 'x': 2.2, 'z': 2.8, 'y': 0, 'rotY': 0.0},
+            # 1F West Kitchen & Cafe Wing (17 pieces)
+            {'uid': 'f19', 'type': 'kitchenette_blush', 'x': -9.6, 'z': -8.9, 'y': 0, 'rotY': 0.0},
+            {'uid': 'f20', 'type': 'fridge_blush', 'x': -6.6, 'z': -8.9, 'y': 0, 'rotY': 0.0},
+            {'uid': 'f21', 'type': 'plant_blush', 'x': -11.2, 'z': -8.9, 'y': 0, 'rotY': 0.0},
+            {'uid': 'f22', 'type': 'bobacounter_blush', 'x': -10.5, 'z': -3.9, 'y': 0, 'rotY': 1.57},
+            {'uid': 'f23', 'type': 'barstool_blush', 'x': -9.1, 'z': -4.7, 'y': 0, 'rotY': -1.57},
+            {'uid': 'f24', 'type': 'barstool_blush', 'x': -9.1, 'z': -3.1, 'y': 0, 'rotY': -1.57},
+            {'uid': 'f25', 'type': 'rug_blush', 'x': -8.6, 'z': 4.5, 'y': 0, 'rotY': 0.0},
+            {'uid': 'f26', 'type': 'diningtable_blush', 'x': -8.6, 'z': 4.5, 'y': 0, 'rotY': 0.0},
+            {'uid': 'f27', 'type': 'diningchair_blush', 'x': -10.1, 'z': 4.5, 'y': 0, 'rotY': 1.57},
+            {'uid': 'f28', 'type': 'diningchair_blush', 'x': -7.1, 'z': 4.5, 'y': 0, 'rotY': -1.57},
+            {'uid': 'f29', 'type': 'diningchair_blush', 'x': -8.6, 'z': 3.1, 'y': 0, 'rotY': 0.0},
+            {'uid': 'f30', 'type': 'diningchair_blush', 'x': -8.6, 'z': 5.9, 'y': 0, 'rotY': 3.14},
+            {'uid': 'f31', 'type': 'indoor_tree_blush', 'x': -11.0, 'z': 8.8, 'y': 0, 'rotY': 0.0},
+            {'uid': 'f32', 'type': 'aquarium_blush', 'x': -6.8, 'z': 8.9, 'y': 0, 'rotY': 3.14},
+            {'uid': 'f33', 'type': 'floorlamp_blush', 'x': -11.2, 'z': 0.4, 'y': 0, 'rotY': 0.0},
+            {'uid': 'f34', 'type': 'sidetable_blush', 'x': -11.0, 'z': 2.0, 'y': 0, 'rotY': 1.57},
+            {'uid': 'f35', 'type': 'plushie_blush', 'x': -6.4, 'z': 2.6, 'y': 0, 'rotY': -0.7},
+            # 1F East Study, Music & Arcade Wing (15 pieces -> 50 total on 1F)
+            {'uid': 'f36', 'type': 'bookshelf_blush', 'x': 7.4, 'z': -9.0, 'y': 0, 'rotY': 0.0},
+            {'uid': 'f37', 'type': 'bookshelf_blush', 'x': 10.2, 'z': -9.0, 'y': 0, 'rotY': 0.0},
+            {'uid': 'f38', 'type': 'floorlamp_blush', 'x': 6.1, 'z': -8.9, 'y': 0, 'rotY': 0.0},
+            {'uid': 'f39', 'type': 'gamingdesk_blush', 'x': 8.6, 'z': -6.2, 'y': 0, 'rotY': -1.57},
+            {'uid': 'f40', 'type': 'armchair_blush', 'x': 7.2, 'z': -6.2, 'y': 0, 'rotY': 1.57},
+            {'uid': 'f41', 'type': 'plushie_blush', 'x': 6.3, 'z': -3.0, 'y': 0, 'rotY': 0.8},
+            {'uid': 'f42', 'type': 'rug_blush', 'x': 8.3, 'z': 5.5, 'y': 0, 'rotY': 0.0},
+            {'uid': 'f43', 'type': 'loveseat_blush', 'x': 6.7, 'z': 5.6, 'y': 0, 'rotY': 1.57},
+            {'uid': 'f44', 'type': 'coffeetable_blush', 'x': 8.4, 'z': 5.6, 'y': 0, 'rotY': 0.0},
+            {'uid': 'f45', 'type': 'piano_blush', 'x': 10.6, 'z': 3.4, 'y': 0, 'rotY': -1.57},
+            {'uid': 'f46', 'type': 'clawmachine_blush', 'x': 10.7, 'z': 7.5, 'y': 0, 'rotY': -1.57},
+            {'uid': 'f47', 'type': 'clawmachine_blush', 'x': 9.0, 'z': 8.7, 'y': 0, 'rotY': 3.14},
+            {'uid': 'f48', 'type': 'plant_blush', 'x': 6.2, 'z': 8.8, 'y': 0, 'rotY': 0.0},
+            {'uid': 'f49', 'type': 'sidetable_blush', 'x': 6.8, 'z': 3.8, 'y': 0, 'rotY': 0.0},
+            {'uid': 'f50', 'type': 'chandelier_blush', 'x': 8.8, 'z': 1.2, 'y': 0, 'rotY': 0.0},
+            # 2F Loft & Master Suite (14 pieces -> 64 total)
+            {'uid': 'f51', 'type': 'sectional_blush', 'x': -8.2, 'z': -6.8, 'y': 4.2, 'rotY': 0.0},
+            {'uid': 'f52', 'type': 'rug_blush', 'x': -7.5, 'z': -4.5, 'y': 4.2, 'rotY': 0.0},
+            {'uid': 'f53', 'type': 'coffeetable_blush', 'x': -7.5, 'z': -4.5, 'y': 4.2, 'rotY': 0.0},
+            {'uid': 'f54', 'type': 'tvstand_blush', 'x': -7.5, 'z': -1.8, 'y': 4.2, 'rotY': 3.14},
+            {'uid': 'f55', 'type': 'beanbag_blush', 'x': -10.5, 'z': -2.2, 'y': 4.2, 'rotY': 0.6},
+            {'uid': 'f56', 'type': 'aquarium_blush', 'x': 0.3, 'z': -8.9, 'y': 4.2, 'rotY': 0.0},
+            {'uid': 'f57', 'type': 'eggchair_blush', 'x': -2.8, 'z': -7.7, 'y': 4.2, 'rotY': 0.3},
+            {'uid': 'f58', 'type': 'indoor_tree_blush', 'x': -10.9, 'z': -8.9, 'y': 4.2, 'rotY': 0.0},
+            {'uid': 'f59', 'type': 'neonsign_blush', 'x': -4.5, 'z': -9.6, 'y': 4.2, 'rotY': 0.0},
+            {'uid': 'f60', 'type': 'canopybed_blush', 'x': 7.7, 'z': -6.6, 'y': 4.2, 'rotY': 0.0},
+            {'uid': 'f61', 'type': 'sidetable_blush', 'x': 5.4, 'z': -7.6, 'y': 4.2, 'rotY': 0.0},
+            {'uid': 'f62', 'type': 'vanity_blush', 'x': 10.6, 'z': 3.4, 'y': 4.2, 'rotY': -1.57},
+            {'uid': 'f63', 'type': 'dresser_blush', 'x': 10.7, 'z': -2.0, 'y': 4.2, 'rotY': -1.57},
+            {'uid': 'f64', 'type': 'bathtub_blush', 'x': 5.8, 'z': 7.5, 'y': 4.2, 'rotY': 1.57},
         ],
     }
 
@@ -2671,7 +2725,7 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
                     h['isPrivate'] = msg['isPrivate']
                 if isinstance(msg.get('theme'), dict):
                     h['theme'].update(msg['theme'])
-                if isinstance(msg.get('furniture'), list) and len(msg['furniture']) <= 80:
+                if isinstance(msg.get('furniture'), list) and len(msg['furniture']) <= 160:
                     h['furniture'] = msg['furniture']
                 snapshot = json.loads(json.dumps(h))
 
@@ -2693,7 +2747,7 @@ class HangoutRequestHandler(http.server.BaseHTTPRequestHandler):
 
                 if action == 'add' and isinstance(item, dict):
                     item['uid'] = item.get('uid') or uuid.uuid4().hex[:8]
-                    if len(h['furniture']) < 80:
+                    if len(h['furniture']) < 160:
                         h['furniture'].append(item)
                 elif action == 'update' and isinstance(item, dict):
                     for existing in h['furniture']:

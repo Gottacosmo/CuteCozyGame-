@@ -1063,6 +1063,9 @@ export function setupUI({
   });
 
   addChatMessage('Chat', 'Press / or tap here to chat with everyone!', true);
+  if (window.innerWidth <= 840) {
+    chatWidget.classList.add('collapsed');
+  }
 
   // POLAROID MODAL
   const polaroidModal = document.getElementById('polaroid-modal');

@@ -9,6 +9,7 @@ import {
 } from './furnitureCatalog.js';
 import { AESTHETICS, getAesthetic } from './aesthetics.js';
 import { getPbrTexturePair, disposeObjectHierarchy } from './realisticMaterials.js';
+import { invalidateRoomSpatialGrids } from './spatialHash.js';
 
 export { FURNITURE_CATALOG, FURNITURE_CATEGORIES, getFurnitureMeta, AESTHETICS, getAesthetic };
 
@@ -522,22 +523,77 @@ export function getStarterFurnitureForAesthetic(aestheticId = 'cutecore') {
   const aes = getAesthetic(aestheticId);
   const ed = aes.editionKey || 'blush';
   return [
-    { uid: 'f1', type: `sofa_${ed}`, x: -4.2, z: -2.2, rotY: 1.57 },
-    { uid: 'f2', type: `coffeetable_${ed}`, x: -2.0, z: -2.2, rotY: 0.0 },
-    { uid: 'f3', type: `rug_${ed}`, x: -2.4, z: -2.2, rotY: 0.0 },
-    { uid: 'f4', type: `tvstand_${ed}`, x: 0.3, z: -2.2, rotY: -1.57 },
-    { uid: 'f5', type: `canopybed_${ed}`, x: 7.4, z: -5.4, y: 4.2, rotY: 0.0 },
-    { uid: 'f6', type: `vanity_${ed}`, x: 9.8, z: -1.5, y: 4.2, rotY: -1.57 },
-    { uid: 'f7', type: `beanbag_${ed}`, x: -8.2, z: -4.2, y: 4.2, rotY: 0.8 },
-    { uid: 'f8', type: `armchair_${ed}`, x: -3.6, z: 5.8, rotY: 2.2 },
-    { uid: 'f9', type: `bobacounter_${ed}`, x: -8.4, z: -4.2, rotY: 1.57 },
-    { uid: 'f10', type: `bookshelf_${ed}`, x: 9.6, z: 2.2, rotY: -1.57 },
-    { uid: 'f11', type: `indoor_tree_${ed}`, x: -9.6, z: -7.2, rotY: 0.0 },
-    { uid: 'f12', type: `plant_${ed}`, x: 9.6, z: 7.2, rotY: 0.0 },
-    { uid: 'f13', type: `floorlamp_${ed}`, x: 4.8, z: -7.2, y: 4.2, rotY: 0.0 },
-    { uid: 'f14', type: `neonsign_${ed}`, x: 1.8, z: -8.6, rotY: 0.0 },
-    { uid: 'f15', type: `fireplace_${ed}`, x: -2.2, z: -8.5, rotY: 0.0 },
-    { uid: 'f16', type: `kitchenette_${ed}`, x: -8.6, z: 5.5, rotY: 1.57 },
+    // 1F Center Living Hall (18 pieces)
+    { uid: 'f1', type: `rug_${ed}`, x: 1.5, z: -4.6, y: 0, rotY: 0.0 },
+    { uid: 'f2', type: `sofa_${ed}`, x: 1.5, z: -2.8, y: 0, rotY: 3.14 },
+    { uid: 'f3', type: `coffeetable_${ed}`, x: 1.5, z: -4.8, y: 0, rotY: 0.0 },
+    { uid: 'f4', type: `tvstand_${ed}`, x: 1.5, z: -7.0, y: 0, rotY: 0.0 },
+    { uid: 'f5', type: `armchair_${ed}`, x: 3.9, z: -4.7, y: 0, rotY: -1.57 },
+    { uid: 'f6', type: `armchair_${ed}`, x: -0.9, z: -4.7, y: 0, rotY: 1.57 },
+    { uid: 'f7', type: `sidetable_${ed}`, x: 3.4, z: -2.8, y: 0, rotY: 0.0 },
+    { uid: 'f8', type: `fireplace_${ed}`, x: -2.0, z: -8.9, y: 0, rotY: 0.0 },
+    { uid: 'f9', type: `floorlamp_${ed}`, x: -4.1, z: -8.8, y: 0, rotY: 0.0 },
+    { uid: 'f10', type: `neonsign_${ed}`, x: 1.8, z: -9.7, y: 0, rotY: 0.0 },
+    { uid: 'f11', type: `indoor_tree_${ed}`, x: 4.1, z: -8.9, y: 0, rotY: 0.0 },
+    { uid: 'f12', type: `plushie_${ed}`, x: 3.5, z: -7.1, y: 0, rotY: -0.4 },
+    { uid: 'f13', type: `beanbag_${ed}`, x: 3.6, z: 5.2, y: 0, rotY: -2.4 },
+    { uid: 'f14', type: `eggchair_${ed}`, x: 3.6, z: 7.9, y: 0, rotY: -2.8 },
+    { uid: 'f15', type: `sidetable_${ed}`, x: 1.8, z: 8.8, y: 0, rotY: 3.14 },
+    { uid: 'f16', type: `console_${ed}`, x: -0.5, z: 9.0, y: 0, rotY: 3.14 },
+    { uid: 'f17', type: `plant_${ed}`, x: -4.2, z: 8.8, y: 0, rotY: 0.0 },
+    { uid: 'f18', type: `chandelier_${ed}`, x: 2.2, z: 2.8, y: 0, rotY: 0.0 },
+
+    // 1F West Kitchen & Cafe Wing (17 pieces)
+    { uid: 'f19', type: `kitchenette_${ed}`, x: -9.6, z: -8.9, y: 0, rotY: 0.0 },
+    { uid: 'f20', type: `fridge_${ed}`, x: -6.6, z: -8.9, y: 0, rotY: 0.0 },
+    { uid: 'f21', type: `plant_${ed}`, x: -11.2, z: -8.9, y: 0, rotY: 0.0 },
+    { uid: 'f22', type: `bobacounter_${ed}`, x: -10.5, z: -3.9, y: 0, rotY: 1.57 },
+    { uid: 'f23', type: `barstool_${ed}`, x: -9.1, z: -4.7, y: 0, rotY: -1.57 },
+    { uid: 'f24', type: `barstool_${ed}`, x: -9.1, z: -3.1, y: 0, rotY: -1.57 },
+    { uid: 'f25', type: `rug_${ed}`, x: -8.6, z: 4.5, y: 0, rotY: 0.0 },
+    { uid: 'f26', type: `diningtable_${ed}`, x: -8.6, z: 4.5, y: 0, rotY: 0.0 },
+    { uid: 'f27', type: `diningchair_${ed}`, x: -10.1, z: 4.5, y: 0, rotY: 1.57 },
+    { uid: 'f28', type: `diningchair_${ed}`, x: -7.1, z: 4.5, y: 0, rotY: -1.57 },
+    { uid: 'f29', type: `diningchair_${ed}`, x: -8.6, z: 3.1, y: 0, rotY: 0.0 },
+    { uid: 'f30', type: `diningchair_${ed}`, x: -8.6, z: 5.9, y: 0, rotY: 3.14 },
+    { uid: 'f31', type: `indoor_tree_${ed}`, x: -11.0, z: 8.8, y: 0, rotY: 0.0 },
+    { uid: 'f32', type: `aquarium_${ed}`, x: -6.8, z: 8.9, y: 0, rotY: 3.14 },
+    { uid: 'f33', type: `floorlamp_${ed}`, x: -11.2, z: 0.4, y: 0, rotY: 0.0 },
+    { uid: 'f34', type: `sidetable_${ed}`, x: -11.0, z: 2.0, y: 0, rotY: 1.57 },
+    { uid: 'f35', type: `plushie_${ed}`, x: -6.4, z: 2.6, y: 0, rotY: -0.7 },
+
+    // 1F East Study, Music & Arcade Wing (15 pieces -> 50 total on 1F)
+    { uid: 'f36', type: `bookshelf_${ed}`, x: 7.4, z: -9.0, y: 0, rotY: 0.0 },
+    { uid: 'f37', type: `bookshelf_${ed}`, x: 10.2, z: -9.0, y: 0, rotY: 0.0 },
+    { uid: 'f38', type: `floorlamp_${ed}`, x: 6.1, z: -8.9, y: 0, rotY: 0.0 },
+    { uid: 'f39', type: `gamingdesk_${ed}`, x: 8.6, z: -6.2, y: 0, rotY: -1.57 },
+    { uid: 'f40', type: `armchair_${ed}`, x: 7.2, z: -6.2, y: 0, rotY: 1.57 },
+    { uid: 'f41', type: `plushie_${ed}`, x: 6.3, z: -3.0, y: 0, rotY: 0.8 },
+    { uid: 'f42', type: `rug_${ed}`, x: 8.3, z: 5.5, y: 0, rotY: 0.0 },
+    { uid: 'f43', type: `loveseat_${ed}`, x: 6.7, z: 5.6, y: 0, rotY: 1.57 },
+    { uid: 'f44', type: `coffeetable_${ed}`, x: 8.4, z: 5.6, y: 0, rotY: 0.0 },
+    { uid: 'f45', type: `piano_${ed}`, x: 10.6, z: 3.4, y: 0, rotY: -1.57 },
+    { uid: 'f46', type: `clawmachine_${ed}`, x: 10.7, z: 7.5, y: 0, rotY: -1.57 },
+    { uid: 'f47', type: `clawmachine_${ed}`, x: 9.0, z: 8.7, y: 0, rotY: 3.14 },
+    { uid: 'f48', type: `plant_${ed}`, x: 6.2, z: 8.8, y: 0, rotY: 0.0 },
+    { uid: 'f49', type: `sidetable_${ed}`, x: 6.8, z: 3.8, y: 0, rotY: 0.0 },
+    { uid: 'f50', type: `chandelier_${ed}`, x: 8.8, z: 1.2, y: 0, rotY: 0.0 },
+
+    // 2F Loft & Master Suite (14 pieces -> 64 total)
+    { uid: 'f51', type: `sectional_${ed}`, x: -8.2, z: -6.8, y: 4.2, rotY: 0.0 },
+    { uid: 'f52', type: `rug_${ed}`, x: -7.5, z: -4.5, y: 4.2, rotY: 0.0 },
+    { uid: 'f53', type: `coffeetable_${ed}`, x: -7.5, z: -4.5, y: 4.2, rotY: 0.0 },
+    { uid: 'f54', type: `tvstand_${ed}`, x: -7.5, z: -1.8, y: 4.2, rotY: 3.14 },
+    { uid: 'f55', type: `beanbag_${ed}`, x: -10.5, z: -2.2, y: 4.2, rotY: 0.6 },
+    { uid: 'f56', type: `aquarium_${ed}`, x: 0.3, z: -8.9, y: 4.2, rotY: 0.0 },
+    { uid: 'f57', type: `eggchair_${ed}`, x: -2.8, z: -7.7, y: 4.2, rotY: 0.3 },
+    { uid: 'f58', type: `indoor_tree_${ed}`, x: -10.9, z: -8.9, y: 4.2, rotY: 0.0 },
+    { uid: 'f59', type: `neonsign_${ed}`, x: -4.5, z: -9.6, y: 4.2, rotY: 0.0 },
+    { uid: 'f60', type: `canopybed_${ed}`, x: 7.7, z: -6.6, y: 4.2, rotY: 0.0 },
+    { uid: 'f61', type: `sidetable_${ed}`, x: 5.4, z: -7.6, y: 4.2, rotY: 0.0 },
+    { uid: 'f62', type: `vanity_${ed}`, x: 10.6, z: 3.4, y: 4.2, rotY: -1.57 },
+    { uid: 'f63', type: `dresser_${ed}`, x: 10.7, z: -2.0, y: 4.2, rotY: -1.57 },
+    { uid: 'f64', type: `bathtub_${ed}`, x: 5.8, z: 7.5, y: 4.2, rotY: 1.57 },
   ];
 }
 
@@ -749,8 +805,8 @@ export function buildPlayerHouse(scene, houseData) {
   const hasMultiRoom = layout !== 'studio';
   const hasSecondFloor = layout === 'two_story';
 
-  const W = hasMultiRoom ? 24 : 20;
-  const D = hasMultiRoom ? 20 : 18;
+  const W = 24;
+  const D = 20;
   const H = hasSecondFloor ? 9.2 : 6.8;
   const SECOND_Y = 4.2;
   const halfW = W / 2;
@@ -761,6 +817,8 @@ export function buildPlayerHouse(scene, houseData) {
   const boxColliders = [];
   const platforms = [];
   const floorMeshes = [];
+  const upperFloorMeshes = [];
+  let slabMat = null;
   const furnitureMap = new Map();
 
   const initialAes = getAesthetic(theme.aesthetic || 'cutecore');
@@ -847,7 +905,7 @@ export function buildPlayerHouse(scene, houseData) {
 
   // Second Floor Loft + Walkable Staircase + Glass Safety Railings + 2F Bedroom Divider
   if (hasSecondFloor) {
-    const slabMat = new THREE.MeshStandardMaterial({
+    slabMat = new THREE.MeshStandardMaterial({
       map: createFloorTexture(theme.floorStyle || initialAes.floorStyle),
       roughness: 0.26,
       metalness: 0.04,
@@ -861,6 +919,7 @@ export function buildPlayerHouse(scene, houseData) {
     upperBack.castShadow = true;
     roomGroup.add(upperBack);
     floorMeshes.push(upperBack);
+    upperFloorMeshes.push(upperBack);
     platforms.push({ x: 0, y: SECOND_Y, z: -4.75, hw: W / 2, hd: 5.25, active: true });
 
     // East 2F Suite Wing (x: 3.5..12, z: 0.5..10 -> 8.5 x 9.5)
@@ -870,6 +929,7 @@ export function buildPlayerHouse(scene, houseData) {
     upperEast.castShadow = true;
     roomGroup.add(upperEast);
     floorMeshes.push(upperEast);
+    upperFloorMeshes.push(upperEast);
     platforms.push({ x: 7.75, y: SECOND_Y, z: 5.25, hw: 4.25, hd: 4.75, active: true });
 
     // 2F Upstairs Room Archway Wall (separating 2F Master Bedroom East & 2F Lounge West at x = 3.5)
@@ -917,10 +977,11 @@ export function buildPlayerHouse(scene, houseData) {
       roomGroup.add(mesh);
       platforms.push({ x: -2.85, y: sy, z: sz, hw: stepW / 2, hd: stepD * 0.72, active: true });
     }
-    // Staircase side stringers / glowing step rail
+    // Staircase side stringers / under-stair hitbox (prevents clipping sideways through upper stairs)
     const railPost = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.0, 8), trimMat);
     railPost.position.set(-1.5, 0.5, 6.1);
     roomGroup.add(railPost);
+    boxColliders.push({ x: -2.85, z: 2.35, hw: 1.32, hd: 2.1, rotY: 0, bottomY: 0, topY: 1.65 });
   }
 
   addFairyLights(roomGroup, W, D, H, initialAes.bulbColors);
@@ -956,6 +1017,10 @@ export function buildPlayerHouse(scene, houseData) {
     trophyGroup.add(ped, cup, gem);
   });
   roomGroup.add(trophyGroup);
+  boxColliders.push({ x: halfW - 0.85, z: -2.5, hw: 0.58, hd: 2.62, rotY: 0, bottomY: 0, topY: 1.65 });
+  const staticBoxCount = boxColliders.length;
+
+  let roomApi = null;
 
   function rebuildFurniture(list) {
     while (furnitureGroup.children.length > 0) {
@@ -965,10 +1030,13 @@ export function buildPlayerHouse(scene, houseData) {
     }
     seats.length = 0;
     colliders.length = 0;
+    boxColliders.length = staticBoxCount;
     furnitureMap.clear();
 
     (list || []).forEach((item) => {
-      const iy = hasSecondFloor && Number(item.y) > 2.0 ? SECOND_Y : 0;
+      const wantsUpper = Number(item.y) > 2.0;
+      if (wantsUpper && !hasSecondFloor) return;
+      const iy = hasSecondFloor && wantsUpper ? SECOND_Y : 0;
       const mesh = createFurnitureByType(item.type);
       mesh.position.set(item.x || 0, iy, item.z || 0);
       mesh.rotation.y = item.rotY || 0;
@@ -982,10 +1050,23 @@ export function buildPlayerHouse(scene, houseData) {
         seats[i].seatPos.y += iy;
       }
       const meta = getFurnitureMeta(item.type);
-      if (meta && meta.radius > 0) {
-        colliders.push({ x: item.x, y: iy, z: item.z, radius: meta.radius });
+      if (meta) {
+        if (meta.box) {
+          boxColliders.push({
+            x: item.x || 0,
+            z: item.z || 0,
+            hw: meta.box.hw,
+            hd: meta.box.hd,
+            rotY: item.rotY || 0,
+            bottomY: iy,
+            topY: iy + meta.box.h,
+          });
+        } else if (meta.radius > 0) {
+          colliders.push({ x: item.x || 0, y: iy, z: item.z || 0, radius: meta.radius });
+        }
       }
     });
+    if (roomApi) invalidateRoomSpatialGrids(roomApi);
   }
 
   rebuildFurniture(houseData.furniture || []);
@@ -998,10 +1079,18 @@ export function buildPlayerHouse(scene, houseData) {
       if (floorMat.map) floorMat.map.dispose();
       floorMat.map = createFloorTexture(newTheme.floorStyle);
       floorMat.needsUpdate = true;
+      if (slabMat) {
+        if (slabMat.map) slabMat.map.dispose();
+        slabMat.map = createFloorTexture(newTheme.floorStyle);
+        slabMat.needsUpdate = true;
+      }
     }
     if (newTheme.aesthetic) {
       const aes = getAesthetic(newTheme.aesthetic);
-      if (sceneryGroup) roomGroup.remove(sceneryGroup);
+      if (sceneryGroup) {
+        disposeObjectHierarchy(sceneryGroup);
+        roomGroup.remove(sceneryGroup);
+      }
       sceneryGroup = addOutdoorScenery(roomGroup, aes.scenery);
     }
   }
@@ -1016,10 +1105,11 @@ export function buildPlayerHouse(scene, houseData) {
     selectionRing.visible = true;
   }
 
-  return {
+  roomApi = {
     group: roomGroup,
     floorMesh: floor,
     floorMeshes,
+    upperFloorMeshes,
     furnitureGroup,
     isHouse: true,
     isObby: false,
@@ -1031,6 +1121,7 @@ export function buildPlayerHouse(scene, houseData) {
     colliders,
     boxColliders,
     platforms,
+    groundHeightAt: () => 0,
     bounds: { minX: -halfW + 0.6, maxX: halfW - 0.6, minZ: -halfD + 0.6, maxZ: halfD - 0.6 },
     photoBoothCenter: new THREE.Vector3(1.8, 0, -7.8),
     applyTheme,
@@ -1046,6 +1137,7 @@ export function buildPlayerHouse(scene, houseData) {
       scene.remove(roomGroup);
     },
   };
+  return roomApi;
 }
 
 /**

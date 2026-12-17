@@ -59,31 +59,47 @@ export class SpatialHashGrid {
   }
 }
 
+export function invalidateRoomSpatialGrids(roomData) {
+  if (!roomData) return;
+  roomData._colGrid = null;
+  roomData._boxGrid = null;
+  roomData._platGrid = null;
+  roomData._colGridCount = -1;
+  roomData._boxGridCount = -1;
+  roomData._platGridCount = -1;
+}
+
 export function ensureRoomSpatialGrids(roomData) {
   if (!roomData || roomData.isObby) return;
-  if (!roomData._colGrid && Array.isArray(roomData.colliders)) {
+  const colLen = Array.isArray(roomData.colliders) ? roomData.colliders.length : -1;
+  if ((!roomData._colGrid || roomData._colGridCount !== colLen) && colLen >= 0) {
     const cg = new SpatialHashGrid(6);
-    for (let i = 0; i < roomData.colliders.length; i++) {
+    for (let i = 0; i < colLen; i++) {
       const c = roomData.colliders[i];
       cg.insertCircle(c, c.x, c.z, c.radius || 1.0);
     }
     roomData._colGrid = cg;
+    roomData._colGridCount = colLen;
   }
-  if (!roomData._boxGrid && Array.isArray(roomData.boxColliders)) {
+  const boxLen = Array.isArray(roomData.boxColliders) ? roomData.boxColliders.length : -1;
+  if ((!roomData._boxGrid || roomData._boxGridCount !== boxLen) && boxLen >= 0) {
     const bg = new SpatialHashGrid(10);
-    for (let i = 0; i < roomData.boxColliders.length; i++) {
+    for (let i = 0; i < boxLen; i++) {
       const b = roomData.boxColliders[i];
       bg.insertRect(b, b.x, b.z, b.hw + 0.5, b.hd + 0.5);
     }
     roomData._boxGrid = bg;
+    roomData._boxGridCount = boxLen;
   }
-  if (!roomData._platGrid && Array.isArray(roomData.platforms)) {
+  const platLen = Array.isArray(roomData.platforms) ? roomData.platforms.length : -1;
+  if ((!roomData._platGrid || roomData._platGridCount !== platLen) && platLen >= 0) {
     const pg = new SpatialHashGrid(12);
-    for (let i = 0; i < roomData.platforms.length; i++) {
+    for (let i = 0; i < platLen; i++) {
       const p = roomData.platforms[i];
       const diag = Math.hypot(p.hw || 1, p.hd || 1) + 0.6;
       pg.insertCircle(p, p.x, p.z, diag);
     }
     roomData._platGrid = pg;
+    roomData._platGridCount = platLen;
   }
 }

@@ -393,7 +393,7 @@ ui = setupUI({
   },
   onJoinServer: (serverId) => multiplayer && multiplayer.joinServer(serverId),
   onCreateServer: (name, aestheticId, mood) => multiplayer && multiplayer.createPublicServer(name, aestheticId, mood),
-  onVisitMyHouse: () => multiplayer && multiplayer.joinMyHouse(),
+  onVisitMyHouse: () => switchLocalOrNetworkPlace('my_apartment'),
   onJoinHouseCode: (code) => multiplayer && multiplayer.joinHouseByCode(code),
   onUpdateHouseSettings: (settings) => multiplayer && multiplayer.updateHouseSettings(settings),
   onToggleDecorateMode: (enabled) => {
@@ -846,9 +846,16 @@ multiplayer = new MultiplayerClient({
         roomData.dispose();
         roomData = buildPlayerHouse(scene, house);
         applyHouseLighting((house.theme && house.theme.lighting) || 'sunset');
+        selectedFurnitureUid = null;
+        ui.setSelectedFurnitureVisible(false);
         if (character.root.position.y > 1 && !roomData.hasSecondFloor) {
           character.root.position.set(0, 0, 6.2);
+          character.velocityY = 0;
+          character.isGrounded = true;
+          localPet.root.position.set(-0.8, 0, 5.8);
         }
+        ui.setRoomUI({ roomId: `house:${house.code}`, serverInfo: null, house, isOwner: isHouseOwner });
+        applyCameraPreset('follow');
         return;
       }
       if (house.theme && roomData.applyTheme) {
@@ -858,6 +865,7 @@ multiplayer = new MultiplayerClient({
       if (Array.isArray(house.furniture) && roomData.rebuildFurniture) {
         character.standUp();
         roomData.rebuildFurniture(house.furniture);
+        if (selectedFurnitureUid && roomData.setSelectedUid) roomData.setSelectedUid(selectedFurnitureUid);
       }
     }
   },
@@ -1093,6 +1101,7 @@ function findNearestSeat(maxDist = 1.9) {
   let bestDist = maxDist;
   const p = character.root.position;
   for (const seat of roomData.seats) {
+    if (Math.abs(p.y - (seat.seatPos.y - 0.6)) > 1.85) continue;
     const d = Math.hypot(p.x - seat.seatPos.x, p.z - seat.seatPos.z);
     if (d < bestDist) {
       bestDist = d;
@@ -1320,6 +1329,7 @@ const pointerDownPos = new THREE.Vector2();
 const _pointerNdc = new THREE.Vector2();
 canvas.addEventListener('pointerdown', (e) => pointerDownPos.set(e.clientX, e.clientY));
 canvas.addEventListener('pointerup', (e) => {
+  if (e.target !== canvas) return;
   if (placeStudio && placeStudio.isOpen()) return;
   if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 6) return;
   _pointerNdc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
@@ -1337,7 +1347,13 @@ canvas.addEventListener('pointerup', (e) => {
         return;
       }
     }
-    const hitFloors = roomData.floorMeshes || (roomData.floorMesh ? [roomData.floorMesh] : []);
+    const onSecondFloor = roomData.hasSecondFloor && character.root.position.y >= 2.0;
+    const hitFloors =
+      cameraMode === 'overview'
+        ? (roomData.floorMeshes || (roomData.floorMesh ? [roomData.floorMesh] : []))
+        : onSecondFloor && Array.isArray(roomData.upperFloorMeshes) && roomData.upperFloorMeshes.length > 0
+          ? [...roomData.upperFloorMeshes, roomData.floorMesh].filter(Boolean)
+          : (roomData.floorMesh ? [roomData.floorMesh] : []);
     if (selectedFurnitureUid && hitFloors.length > 0) {
       const floorHits = raycaster.intersectObjects(hitFloors, false);
       if (floorHits.length > 0) {
@@ -1682,6 +1698,10 @@ function switchLocalOrNetworkPlace(id) {
       theme: { aesthetic: 'cutecore', layout: 'two_story', wallColor: '#f9c2d6', floorStyle: 'pink_tiles', trimColor: '#ffffff', lighting: 'sunset' },
       furniture: getStarterFurnitureForAesthetic('cutecore'),
     };
+    if (!multiplayer.myHouse) {
+      multiplayer.myHouse = offlineHouse;
+      ui.setMyHouse(offlineHouse);
+    }
     roomData = buildPlayerHouse(scene, offlineHouse);
     applyHouseLighting(offlineHouse.theme?.lighting || 'sunset');
     character.root.position.set(0, 0, 6.2);

@@ -603,7 +603,7 @@ export class MultiplayerClient {
     }
     if (!this.myHouse) return;
     const list = Array.isArray(this.myHouse.furniture) ? this.myHouse.furniture : (this.myHouse.furniture = []);
-    if (action === 'add' && payload?.item && list.length < 80) {
+    if (action === 'add' && payload?.item && list.length < 160) {
       list.push({ ...payload.item, uid: payload.item.uid || `f_${Date.now().toString(36)}` });
     } else if (action === 'update' && payload?.item) {
       const ex = list.find((f) => f.uid === payload.item.uid);

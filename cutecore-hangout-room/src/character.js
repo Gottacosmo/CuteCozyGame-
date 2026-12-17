@@ -2090,36 +2090,43 @@ export class RobloxAvatar {
       }
     }
 
-    // Room & furniture collisions (accelerated via O(1) spatial hash grid)
+    // Room & furniture collisions (accelerated via O(1) spatial hash grid, 2 solver passes)
     ensureRoomSpatialGrids(roomData);
     const charRadius = 0.42;
     const { bounds, colliders } = roomData;
-    this.root.position.x = THREE.MathUtils.clamp(this.root.position.x, bounds.minX, bounds.maxX);
-    this.root.position.z = THREE.MathUtils.clamp(this.root.position.z, bounds.minZ, bounds.maxZ);
-
     const nearbyCols = roomData._colGrid
       ? roomData._colGrid.query(this.root.position.x, this.root.position.z, 3.5)
       : colliders;
-    for (const col of nearbyCols) {
-      if (typeof col.y === 'number' && Math.abs(col.y - this.root.position.y) > 2.2) continue;
-      const dx = this.root.position.x - col.x;
-      const dz = this.root.position.z - col.z;
-      const dist = Math.hypot(dx, dz);
-      const minDist = col.radius + charRadius;
-      if (dist < minDist && dist > 0.0001) {
-        const push = (minDist - dist) / dist;
-        this.root.position.x += dx * push;
-        this.root.position.z += dz * push;
-      }
-    }
+    const nearbyBoxes = Array.isArray(roomData.boxColliders)
+      ? (roomData._boxGrid
+          ? roomData._boxGrid.query(this.root.position.x, this.root.position.z, 3.5)
+          : roomData.boxColliders)
+      : [];
 
-    if (Array.isArray(roomData.boxColliders)) {
+    for (let pass = 0; pass < 2; pass++) {
+      this.root.position.x = THREE.MathUtils.clamp(this.root.position.x, bounds.minX, bounds.maxX);
+      this.root.position.z = THREE.MathUtils.clamp(this.root.position.z, bounds.minZ, bounds.maxZ);
+
+      for (const col of nearbyCols) {
+        if (typeof col.y === 'number' && Math.abs(col.y - this.root.position.y) > 2.2) continue;
+        const dx = this.root.position.x - col.x;
+        const dz = this.root.position.z - col.z;
+        const dist = Math.hypot(dx, dz);
+        const minDist = col.radius + charRadius;
+        if (dist < minDist) {
+          if (dist > 0.0001) {
+            const push = (minDist - dist) / dist;
+            this.root.position.x += dx * push;
+            this.root.position.z += dz * push;
+          } else {
+            this.root.position.z += minDist;
+          }
+        }
+      }
+
       const py = this.root.position.y;
-      const nearbyBoxes = roomData._boxGrid
-        ? roomData._boxGrid.query(this.root.position.x, this.root.position.z, 3.0)
-        : roomData.boxColliders;
       for (const bc of nearbyBoxes) {
-        if (py + 0.15 >= bc.topY - 0.35 || py + 1.55 <= bc.bottomY) continue;
+        if (py >= bc.topY - 0.08 || py + 1.55 <= bc.bottomY) continue;
         const dx = this.root.position.x - bc.x;
         const dz = this.root.position.z - bc.z;
         const cos = Math.cos(bc.rotY || 0);
@@ -2142,6 +2149,8 @@ export class RobloxAvatar {
         }
       }
     }
+    this.root.position.x = THREE.MathUtils.clamp(this.root.position.x, bounds.minX, bounds.maxX);
+    this.root.position.z = THREE.MathUtils.clamp(this.root.position.z, bounds.minZ, bounds.maxZ);
 
     if (this.autoSpin) {
       this.facingAngle += dt * 4.2;

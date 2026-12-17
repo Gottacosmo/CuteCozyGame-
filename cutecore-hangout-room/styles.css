@@ -1378,35 +1378,48 @@ kbd {
     display: none;
   }
   .hud-top-left {
-    top: 10px;
-    left: 10px;
-    max-width: 38vw;
+    top: 8px;
+    left: 8px;
+    max-width: calc(100vw - 16px);
+    z-index: 17;
   }
   .title-pill {
-    padding: 6px 10px;
+    padding: 5px 11px;
+    gap: 8px;
   }
   .title-pill h1 {
     font-size: 13px;
   }
   .hud-top-right {
-    top: 10px;
-    right: 10px;
-    max-width: 57vw;
+    top: 52px;
+    left: 8px;
+    right: 8px;
+    max-width: none;
+    align-items: stretch;
   }
   .compact-nav-bar {
-    gap: 4px;
-    padding: 4px;
-    border-radius: 16px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    justify-content: flex-start;
+    gap: 5px;
+    padding: 4px 6px;
+    border-radius: 999px;
+  }
+  .compact-nav-bar::-webkit-scrollbar {
+    display: none;
   }
   .nav-pill-btn {
-    padding: 5px 8px;
+    flex-shrink: 0;
+    padding: 5px 9px;
     font-size: 11px;
   }
   .hud-banner-stack {
-    top: 94px;
+    top: 96px;
   }
   .toast-banner {
-    top: 96px;
+    top: 98px;
   }
   .pastel-pill-btn {
     padding: 7px 11px;
@@ -1418,53 +1431,118 @@ kbd {
   }
   .customizer-panel,
   .customizer-panel.wide {
-    width: calc(100vw - 20px);
-    right: 10px;
-    top: 66px;
-    max-height: calc(100vh - 140px);
+    width: calc(100vw - 16px);
+    right: 8px;
+    top: 94px;
+    max-height: calc(100dvh - 104px);
+    z-index: 42;
+  }
+  .minigames-frame {
+    width: min(640px, calc(100vw - 16px));
+    max-height: 88dvh;
+    padding: 12px;
   }
   .chat-widget {
-    left: 10px;
-    bottom: 10px;
-    width: min(230px, calc(100vw - 175px));
+    left: 8px;
+    bottom: 8px;
+    width: auto;
+    max-width: calc(100vw - 148px);
+    z-index: 26;
+  }
+  .chat-widget:not(.collapsed) {
+    bottom: 158px;
+    width: min(270px, calc(100vw - 24px));
+    max-width: calc(100vw - 24px);
+    z-index: 29;
   }
   .chat-log {
-    max-height: 54px;
+    max-height: 78px;
   }
   .touch-joystick {
     left: 12px;
-    bottom: 118px;
-    width: 102px;
-    height: 102px;
+    bottom: 48px;
+    width: 96px;
+    height: 96px;
   }
   .touch-actions {
-    right: 10px;
-    bottom: 84px;
-    gap: 8px;
+    right: 8px;
+    bottom: 50px;
+    grid-template-columns: repeat(3, auto);
+    gap: 6px;
   }
   .touch-circle-btn {
-    width: 54px;
-    height: 54px;
-    font-size: 11px;
+    width: 46px;
+    height: 46px;
+    font-size: 10.5px;
   }
   .touch-circle-btn.primary {
-    width: 64px;
-    height: 64px;
-    font-size: 13px;
+    width: 54px;
+    height: 54px;
+    font-size: 12px;
   }
   .hud-bottom-stack {
-    bottom: 118px;
+    bottom: 162px;
+    max-width: calc(100vw - 20px);
   }
   .music-dock {
-    bottom: 12px;
-    right: 10px;
+    bottom: 8px;
+    right: 8px;
+    z-index: 26;
   }
   .music-track-btn {
     display: none;
   }
   .music-btn {
-    padding: 9px 14px;
-    font-size: 13px;
+    padding: 7px 12px;
+    font-size: 12px;
+  }
+}
+
+@media (max-height: 520px) and (max-width: 940px) {
+  .hud-top-left {
+    top: 6px;
+    left: 8px;
+    max-width: 34vw;
+  }
+  .hud-top-right {
+    top: 6px;
+    left: auto;
+    right: 8px;
+    max-width: calc(100vw - 38vw - 20px);
+    align-items: flex-end;
+  }
+  .hud-banner-stack,
+  .toast-banner {
+    top: 52px;
+  }
+  .customizer-panel,
+  .customizer-panel.wide {
+    top: 50px;
+    max-height: calc(100dvh - 58px);
+  }
+  .touch-joystick {
+    left: 10px;
+    bottom: 44px;
+    width: 82px;
+    height: 82px;
+  }
+  .touch-actions {
+    right: 8px;
+    bottom: 44px;
+    gap: 5px;
+  }
+  .touch-circle-btn {
+    width: 42px;
+    height: 42px;
+    font-size: 10px;
+  }
+  .touch-circle-btn.primary {
+    width: 48px;
+    height: 48px;
+    font-size: 11px;
+  }
+  .hud-bottom-stack {
+    bottom: 138px;
   }
 }
 
